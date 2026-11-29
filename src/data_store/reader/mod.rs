@@ -1301,6 +1301,8 @@ pub fn deserialize_room(
     reader.data.asset_ids.insert(DataAssetType::MapData, asset_ids.maps.store.clone());
     reader.data.asset_ids.insert(DataAssetType::Room, asset_ids.rooms.store.clone());
     reader.data.asset_ids.insert(DataAssetType::SpriteAnimation, asset_ids.animations.store.clone());
+    reader.data.asset_ids.insert(DataAssetType::Enemy, asset_ids.enemies.store.clone());
+    reader.data.asset_ids.insert(DataAssetType::Sfx, asset_ids.sfxs.store.clone());
 
     if let Some((_, asset_structs)) = reader.data.assets.iter().next() && let Some(asset_struct) = asset_structs.first() {
         room::create(room_id, asset_struct, &reader.data)
