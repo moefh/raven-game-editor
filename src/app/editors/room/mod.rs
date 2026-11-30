@@ -911,27 +911,7 @@ impl Editor {
         egui::ComboBox::from_id_salt(format!("editor_{}_ent_prop_type", self.asset_id))
             .selected_text(type_sel.text())
             .show_ui(ui, |ui| {
-                for sel in [
-                    RoomTriggerTypeSel::Unknown,
-                    RoomTriggerTypeSel::Door,
-                    RoomTriggerTypeSel::PlayerSpawn,
-                    RoomTriggerTypeSel::EnemySpawn,
-                    RoomTriggerTypeSel::WallButton,
-                    RoomTriggerTypeSel::DetectorButton,
-                    RoomTriggerTypeSel::UnblockTiles,
-                    RoomTriggerTypeSel::DisableAnimation,
-                    RoomTriggerTypeSel::ChangeTiles,
-                    RoomTriggerTypeSel::RemoveEnemy,
-                    RoomTriggerTypeSel::PlayCutscene,
-                    RoomTriggerTypeSel::PlayAnimation,
-                    RoomTriggerTypeSel::StopAnimation,
-                    RoomTriggerTypeSel::PlaySfx,
-                    RoomTriggerTypeSel::StopSfx,
-                    RoomTriggerTypeSel::GetUpgrade,
-                    RoomTriggerTypeSel::GetCollectable,
-                    RoomTriggerTypeSel::GetPickup,
-                    RoomTriggerTypeSel::OnLoadRoom,
-                ] {
+                for sel in RoomTriggerTypeSel::items() {
                     ui.selectable_value(&mut type_sel, sel, sel.text());
                 }
             });
@@ -1617,18 +1597,7 @@ impl Editor {
         egui::ComboBox::from_id_salt(format!("editor_{}_cs_action_prop_type", self.asset_id))
             .selected_text(type_sel.text())
             .show_ui(ui, |ui| {
-                for sel in [
-                    RoomCutsceneActionTypeSel::Unknown,
-                    RoomCutsceneActionTypeSel::WaitFrames,
-                    RoomCutsceneActionTypeSel::WaitPlayerAnimationEnd,
-                    RoomCutsceneActionTypeSel::DispelDarkness,
-                    RoomCutsceneActionTypeSel::SetPlayerDarkness,
-                    RoomCutsceneActionTypeSel::MovePlayerDarkness,
-                    RoomCutsceneActionTypeSel::ResizePlayerDarkness,
-                    RoomCutsceneActionTypeSel::SetPlayerState,
-                    RoomCutsceneActionTypeSel::ActivateEffect,
-                    RoomCutsceneActionTypeSel::SetHudEnabled,
-                ] {
+                for sel in RoomCutsceneActionTypeSel::items() {
                     ui.selectable_value(&mut type_sel, sel, sel.text());
                 }
             });

@@ -8,17 +8,30 @@ pub enum EnemyTypeSel {
     Chiller,
     Hopper,
     Floater,
+    WallClimber,
     Other,
 }
 
 impl EnemyTypeSel {
+    pub fn items() -> impl Iterator<Item=Self> {
+        [
+            EnemyTypeSel::Walker,
+            EnemyTypeSel::Chiller,
+            EnemyTypeSel::Hopper,
+            EnemyTypeSel::Floater,
+            EnemyTypeSel::WallClimber,
+            EnemyTypeSel::Other,
+        ].into_iter()
+    }
+
     pub fn text(&self) -> &'static str {
         match self {
-            EnemyTypeSel::Walker  => { "walker" }
+            EnemyTypeSel::Walker => { "walker" }
             EnemyTypeSel::Chiller => { "chiller" }
-            EnemyTypeSel::Hopper  => { "hopper" }
+            EnemyTypeSel::Hopper => { "hopper" }
             EnemyTypeSel::Floater => { "floater" }
-            EnemyTypeSel::Other   => { "other..." }
+            EnemyTypeSel::WallClimber => { "wall climber" }
+            EnemyTypeSel::Other => { "other..." }
         }
     }
 }
@@ -26,10 +39,11 @@ impl EnemyTypeSel {
 impl From<EnemyType> for EnemyTypeSel {
     fn from(value: EnemyType) -> Self {
         match value {
-            EnemyType::Walker   => { EnemyTypeSel::Walker }
-            EnemyType::Chiller  => { EnemyTypeSel::Chiller }
-            EnemyType::Hopper   => { EnemyTypeSel::Hopper }
-            EnemyType::Floater  => { EnemyTypeSel::Floater }
+            EnemyType::Walker => { EnemyTypeSel::Walker }
+            EnemyType::Chiller => { EnemyTypeSel::Chiller }
+            EnemyType::Hopper => { EnemyTypeSel::Hopper }
+            EnemyType::Floater => { EnemyTypeSel::Floater }
+            EnemyType::WallClimber => { EnemyTypeSel::WallClimber }
             EnemyType::Other(_) => { EnemyTypeSel::Other }
         }
     }
@@ -38,11 +52,12 @@ impl From<EnemyType> for EnemyTypeSel {
 impl From<EnemyTypeSel> for EnemyType {
     fn from(value: EnemyTypeSel) -> Self {
         match value {
-            EnemyTypeSel::Walker   => { EnemyType::Walker }
-            EnemyTypeSel::Chiller  => { EnemyType::Chiller }
-            EnemyTypeSel::Hopper   => { EnemyType::Hopper }
-            EnemyTypeSel::Floater  => { EnemyType::Floater }
-            EnemyTypeSel::Other    => { EnemyType::Other(4) }
+            EnemyTypeSel::Walker => { EnemyType::Walker }
+            EnemyTypeSel::Chiller => { EnemyType::Chiller }
+            EnemyTypeSel::Hopper => { EnemyType::Hopper }
+            EnemyTypeSel::Floater => { EnemyType::Floater }
+            EnemyTypeSel::WallClimber => { EnemyType::WallClimber }
+            EnemyTypeSel::Other => { EnemyType::Other(4) }
         }
     }
 }

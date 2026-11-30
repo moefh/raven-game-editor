@@ -8,16 +8,18 @@ pub enum EnemyType {
     Chiller,
     Hopper,
     Floater,
+    WallClimber,
     Other(u16),
 }
 
 impl EnemyType {
     pub fn value(self) -> u16 {
         match self {
-            EnemyType::Walker   => { 0 }
-            EnemyType::Chiller  => { 1 }
-            EnemyType::Hopper   => { 2 }
-            EnemyType::Floater  => { 3 }
+            EnemyType::Walker => { 0 }
+            EnemyType::Chiller => { 1 }
+            EnemyType::Hopper => { 2 }
+            EnemyType::Floater => { 3 }
+            EnemyType::WallClimber => { 4 }
             EnemyType::Other(n) => { n }
         }
     }
@@ -30,6 +32,7 @@ impl From<u16> for EnemyType {
             1 => { EnemyType::Chiller }
             2 => { EnemyType::Hopper }
             3 => { EnemyType::Floater }
+            4 => { EnemyType::WallClimber }
             n => { EnemyType::Other(n) }
         }
     }

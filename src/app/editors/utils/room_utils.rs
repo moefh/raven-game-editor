@@ -93,6 +93,30 @@ pub enum RoomTriggerTypeSel {
 }
 
 impl RoomTriggerTypeSel {
+    pub fn items() -> impl Iterator<Item=Self> {
+        [
+            RoomTriggerTypeSel::Unknown,
+            RoomTriggerTypeSel::Door,
+            RoomTriggerTypeSel::PlayerSpawn,
+            RoomTriggerTypeSel::EnemySpawn,
+            RoomTriggerTypeSel::WallButton,
+            RoomTriggerTypeSel::DetectorButton,
+            RoomTriggerTypeSel::UnblockTiles,
+            RoomTriggerTypeSel::DisableAnimation,
+            RoomTriggerTypeSel::ChangeTiles,
+            RoomTriggerTypeSel::RemoveEnemy,
+            RoomTriggerTypeSel::PlayAnimation,
+            RoomTriggerTypeSel::StopAnimation,
+            RoomTriggerTypeSel::PlayCutscene,
+            RoomTriggerTypeSel::PlaySfx,
+            RoomTriggerTypeSel::StopSfx,
+            RoomTriggerTypeSel::GetUpgrade,
+            RoomTriggerTypeSel::GetCollectable,
+            RoomTriggerTypeSel::GetPickup,
+            RoomTriggerTypeSel::OnLoadRoom,
+        ].into_iter()
+    }
+
     pub fn from_trigger_type(trigger_type: &RoomTriggerType) -> Self {
         match trigger_type {
             RoomTriggerType::Unknown { .. } => { RoomTriggerTypeSel::Unknown }
@@ -342,6 +366,21 @@ pub enum RoomCutsceneActionTypeSel {
 }
 
 impl RoomCutsceneActionTypeSel {
+    pub fn items() -> impl Iterator<Item=Self> {
+        [
+            RoomCutsceneActionTypeSel::Unknown,
+            RoomCutsceneActionTypeSel::WaitFrames,
+            RoomCutsceneActionTypeSel::WaitPlayerAnimationEnd,
+            RoomCutsceneActionTypeSel::DispelDarkness,
+            RoomCutsceneActionTypeSel::SetPlayerDarkness,
+            RoomCutsceneActionTypeSel::MovePlayerDarkness,
+            RoomCutsceneActionTypeSel::ResizePlayerDarkness,
+            RoomCutsceneActionTypeSel::SetPlayerState,
+            RoomCutsceneActionTypeSel::ActivateEffect,
+            RoomCutsceneActionTypeSel::SetHudEnabled,
+        ].into_iter()
+    }
+
     pub fn from_action_type(action_type: &RoomCutsceneActionType) -> Self {
         match action_type {
             RoomCutsceneActionType::Unknown { .. } => { RoomCutsceneActionTypeSel::Unknown }

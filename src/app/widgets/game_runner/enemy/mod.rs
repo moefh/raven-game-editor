@@ -2,6 +2,7 @@ mod walker;
 mod chiller;
 mod hopper;
 mod floater;
+mod wall_climber;
 
 use crate::data_store::{
     self,
@@ -31,12 +32,28 @@ use walker::Walker;
 use chiller::Chiller;
 use hopper::Hopper;
 use floater::Floater;
+use wall_climber::WallClimber;
+
+enum WalkResult {
+    Free,
+    Fall,
+    UpRamp,
+    Bump,
+}
+
+enum VertWalkResult {
+    Free,
+    Fall,
+    Bump,
+}
 
 #[allow(unused)]
 #[derive(Clone, Copy)]
 pub enum EnemyAnimLoop {
     Stand,
     Run,
+    ClimbUp,
+    ClimbDown,
     Jump,
     Fall,
     Look,
@@ -51,17 +68,19 @@ pub enum EnemyAnimLoop {
 impl EnemyAnimLoop {
     pub fn index(self) -> usize {
         match self {
-            EnemyAnimLoop::Stand    => { 0 }
-            EnemyAnimLoop::Run      => { 1 }
-            EnemyAnimLoop::Jump     => { 2 }
-            EnemyAnimLoop::Fall     => { 3 }
-            EnemyAnimLoop::Look     => { 4 }
-            EnemyAnimLoop::Blink    => { 5 }
-            EnemyAnimLoop::Splat    => { 6 }
-            EnemyAnimLoop::PrepJump => { 7 }
-            EnemyAnimLoop::Explode  => { 8 }
-            EnemyAnimLoop::Float    => { 9 }
-            EnemyAnimLoop::Die      => { 10 }
+            EnemyAnimLoop::Stand => { 0 }
+            EnemyAnimLoop::Run => { 1 }
+            EnemyAnimLoop::ClimbUp => { 2 }
+            EnemyAnimLoop::ClimbDown => { 3 }
+            EnemyAnimLoop::Jump => { 4 }
+            EnemyAnimLoop::Fall => { 5 }
+            EnemyAnimLoop::Look => { 6 }
+            EnemyAnimLoop::Blink => { 7 }
+            EnemyAnimLoop::Splat => { 8 }
+            EnemyAnimLoop::PrepJump => { 9 }
+            EnemyAnimLoop::Explode => { 10 }
+            EnemyAnimLoop::Float => { 11 }
+            EnemyAnimLoop::Die => { 12 }
         }
     }
 }
@@ -71,6 +90,7 @@ enum EnemyBehavior {
     Chiller(Chiller),
     Hopper(Hopper),
     Floater(Floater),
+    WallClimber(WallClimber),
     Unknown,
 }
 
@@ -82,6 +102,7 @@ impl EnemyBehavior {
                 EnemyType::Chiller => { return EnemyBehavior::Chiller(Chiller::new(enemy, game_assets, anim, store)) }
                 EnemyType::Hopper => { return EnemyBehavior::Hopper(Hopper::new(enemy, game_assets, anim, store)) }
                 EnemyType::Floater => { return EnemyBehavior::Floater(Floater::new(enemy, game_assets, anim, store)) }
+                EnemyType::WallClimber => { return EnemyBehavior::WallClimber(WallClimber::new(enemy, game_assets, anim, store)) }
                 EnemyType::Other(_) => {}
             }
         }
@@ -103,6 +124,7 @@ impl EnemyBehavior {
             EnemyBehavior::Chiller(chiller) => { chiller.update(enemy, player, game_state, game_assets, anim); }
             EnemyBehavior::Hopper(hopper) => { hopper.update(enemy, player, game_state, game_assets, anim); }
             EnemyBehavior::Floater(floater) => { floater.update(enemy, player, game_state, game_assets, anim); }
+            EnemyBehavior::WallClimber(wall_climber) => { wall_climber.update(enemy, player, game_state, game_assets, anim); }
             EnemyBehavior::Unknown => {}
         }
     }
@@ -173,13 +195,13 @@ impl EnemyInfo {
         }
     }
 
-    fn walk_but_turn_on_bump_or_edge(
+    fn try_walk(
         &mut self,
         dx: i32,
         dy: i32,
         game_state: &GameRunnerState,
         anim: &SpriteAnimation,
-    ) -> bool {
+    ) -> WalkResult {
         let mut fall_rect = CollisionRect {
             x: self.x + self.direction.dx() * anim.clip_rect.w,
             y: self.y,
@@ -187,9 +209,7 @@ impl EnemyInfo {
             h: anim.clip_rect.h,
         };
         if collision_move(&mut fall_rect, &game_state.room, 0, 1) == 0 {
-            self.direction = self.direction.flip();
-            self.anim_frame = 0;
-            return true;
+            return WalkResult::Fall;
         }
 
         let mut move_rect = CollisionRect {
@@ -201,12 +221,64 @@ impl EnemyInfo {
         let col_flags = collision_move(&mut move_rect, &game_state.room, dx, dy);
         self.x = move_rect.x;
         self.y = move_rect.y;
-        if (col_flags & !COLLISION_FLAGS_RAMP) != 0 {
-            self.direction = self.direction.flip();
-            self.anim_frame = 0;
-            true
+        if (col_flags & COLLISION_FLAGS_RAMP) != 0 {
+            WalkResult::UpRamp
+        } else if col_flags != 0 {
+            WalkResult::Bump
         } else {
-            false
+            WalkResult::Free
+        }
+    }
+
+    fn try_vert_walk(
+        &mut self,
+        dx: i32,
+        dy: i32,
+        game_state: &GameRunnerState,
+        anim: &SpriteAnimation,
+    ) -> VertWalkResult {
+        let mut check_wall_rect = CollisionRect {
+            x: self.x - self.direction.dx(),
+            y: self.y,
+            w: anim.clip_rect.w,
+            h: anim.clip_rect.h,
+        };
+        if collision_move(&mut check_wall_rect, &game_state.room, 0, 1) == 0 {
+            return VertWalkResult::Fall;
+        }
+
+        let mut move_rect = CollisionRect {
+            x: self.x,
+            y: self.y,
+            w: anim.clip_rect.w,
+            h: anim.clip_rect.h,
+        };
+        let col_flags = collision_move(&mut move_rect, &game_state.room, dx, dy);
+        self.x = move_rect.x;
+        self.y = move_rect.y;
+        if col_flags != 0 {
+            VertWalkResult::Bump
+        } else {
+            VertWalkResult::Free
+        }
+    }
+
+    fn walk_but_turn_on_bump_or_edge(
+        &mut self,
+        dx: i32,
+        dy: i32,
+        game_state: &GameRunnerState,
+        anim: &SpriteAnimation,
+    ) -> bool {
+        match self.try_walk(dx, dy, game_state, anim) {
+            WalkResult::UpRamp | WalkResult::Free => {
+                self.direction = self.direction.flip();
+                self.anim_frame = 0;
+                true
+            }
+            _ => {
+                false
+            }
         }
     }
 

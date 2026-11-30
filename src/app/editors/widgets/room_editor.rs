@@ -739,6 +739,7 @@ impl RoomEditorWidget {
             EnemyType::Chiller => { animation.loops.iter().find(|aloop| aloop.name_id == "stand") }
             EnemyType::Hopper => { animation.loops.iter().find(|aloop| aloop.name_id == "stand") }
             EnemyType::Floater => { animation.loops.iter().find(|aloop| aloop.name_id == "float") }
+            EnemyType::WallClimber => { animation.loops.iter().find(|aloop| aloop.name_id == "wall_climb") }
             EnemyType::Other(_) => { animation.loops.first() }
         };
         aloop

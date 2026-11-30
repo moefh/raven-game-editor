@@ -1023,6 +1023,11 @@ impl GameRunnerWidget {
             }
     }
 
+    fn check_room_size(&self, game_assets: &GameAssets, store: &DataStore) -> bool {
+        let room_size = RoomSize::from_room(game_assets.room, &store.assets.maps);
+        self.state.room.width == room_size.width && self.state.room.height == room_size.height
+    }
+
     pub fn show(&mut self, ui: &mut egui::Ui, wc: &mut WindowContext, window_id: egui::Id, store: &DataStore) {
         let room_id = match self.room_id {
             None => { return; }
@@ -1037,6 +1042,10 @@ impl GameRunnerWidget {
                 return;
             }
         };
+
+        if ! self.check_room_size(&game_assets, store) {
+            self.load_room(&game_assets, store);
+        }
 
         if self.advance_frame_counter(wc) {
             if wc.is_window_on_top(window_id) {

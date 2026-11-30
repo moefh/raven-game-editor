@@ -168,11 +168,9 @@ impl Editor {
                         egui::ComboBox::from_id_salt(format!("editor_{}_enemy_type", self.asset_id))
                             .selected_text(enemy_type_sel.text())
                             .show_ui(ui, |ui| {
-                                ui.selectable_value(&mut enemy_type_sel, EnemyTypeSel::Walker,  EnemyTypeSel::Walker.text());
-                                ui.selectable_value(&mut enemy_type_sel, EnemyTypeSel::Chiller, EnemyTypeSel::Chiller.text());
-                                ui.selectable_value(&mut enemy_type_sel, EnemyTypeSel::Hopper,  EnemyTypeSel::Hopper.text());
-                                ui.selectable_value(&mut enemy_type_sel, EnemyTypeSel::Floater, EnemyTypeSel::Floater.text());
-                                ui.selectable_value(&mut enemy_type_sel, EnemyTypeSel::Other,   EnemyTypeSel::Other.text());
+                                for item in EnemyTypeSel::items() {
+                                    ui.selectable_value(&mut enemy_type_sel, item, item.text());
+                                }
                             });
                         ui.end_row();
                         if enemy_type_sel != EnemyTypeSel::from(enemy.enemy_type) {
