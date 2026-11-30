@@ -563,24 +563,6 @@ pub fn serialize_project(
     ProjectDataWriter::new(store, metadata, logger).serialize()
 }
 
-fn serialize_asset_ids(writer: &ProjectDataWriter, store: &DataStore) -> Result<()> {
-    writer.write_asset_ids_for(store.asset_ids.fonts.iter(), DataAssetType::Font, "FONT")?;
-    writer.write_asset_ids_for(store.asset_ids.prop_fonts.iter(), DataAssetType::PropFont, "PROP_FONT")?;
-    writer.write_asset_ids_for(store.asset_ids.mods.iter(), DataAssetType::ModData, "MOD")?;
-    writer.write_asset_ids_for(store.asset_ids.sfxs.iter(), DataAssetType::Sfx, "SFX")?;
-    writer.write_asset_ids_for(store.asset_ids.tilesets.iter(), DataAssetType::Tileset, "TILESET")?;
-    writer.write_asset_ids_for(store.asset_ids.sprites.iter(), DataAssetType::Sprite, "SPRITE")?;
-    writer.write_asset_ids_for(store.asset_ids.pal_sprites.iter(), DataAssetType::PalSprite, "PAL_SPRITE")?;
-    writer.write_asset_ids_for(store.asset_ids.maps.iter(), DataAssetType::MapData, "MAP")?;
-    writer.write_asset_ids_for(store.asset_ids.animations.iter(), DataAssetType::SpriteAnimation, "SPRITE_ANIMATION")?;
-    writer.write_asset_ids_for(store.asset_ids.rooms.iter(), DataAssetType::Room, "ROOM")?;
-    writer.write_asset_ids_for(store.asset_ids.worlds.iter(), DataAssetType::World, "WORLD")?;
-    writer.write_asset_ids_for(store.asset_ids.player_chars.iter(), DataAssetType::PlayerChar, "PLAYER_CHAR")?;
-    writer.write_asset_ids_for(store.asset_ids.enemies.iter(), DataAssetType::Enemy, "ENEMY")?;
-    writer.write_asset_ids_for(store.asset_ids.tile_anims.iter(), DataAssetType::TileAnimation, "TILE_ANIMATION")?;
-    Ok(())
-}
-
 pub fn serialize_map(
     map_id: DataAssetId,
     store: &DataStore,
@@ -591,7 +573,6 @@ pub fn serialize_map(
     writer.gen_unique_asset_names()?;
 
     writer.write_header()?;
-    serialize_asset_ids(&writer, store)?;
     map_data::write_map_item_names(&writer, &[map_id])?;
 
     writer.write_data_start()?;
@@ -611,7 +592,6 @@ pub fn serialize_room(
     writer.gen_unique_asset_names()?;
 
     writer.write_header()?;
-    serialize_asset_ids(&writer, store)?;
     room::write_room_item_names(&writer, &[room_id])?;
 
     writer.write_data_start()?;
@@ -632,7 +612,6 @@ pub fn serialize_world(
     writer.gen_unique_asset_names()?;
 
     writer.write_header()?;
-    serialize_asset_ids(&writer, store)?;
     world::write_world_item_names(&writer, &[world_id])?;
 
     writer.write_data_start()?;
@@ -652,7 +631,6 @@ pub fn serialize_sprite_animation(
     writer.gen_unique_asset_names()?;
 
     writer.write_header()?;
-    serialize_asset_ids(&writer, store)?;
     let info = sprite_animation::get_animation_info(&writer, &[animation_id])?;
     sprite_animation::write_animation_names(&writer, &[animation_id], &info)?;
 
@@ -673,7 +651,6 @@ pub fn serialize_tile_animation(
     writer.gen_unique_asset_names()?;
 
     writer.write_header()?;
-    serialize_asset_ids(&writer, store)?;
 
     writer.write_data_start()?;
     tile_animation::write_tile_animations(&writer, &[tile_anim_id])?;

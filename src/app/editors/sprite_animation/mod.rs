@@ -2,7 +2,6 @@ mod properties;
 
 use crate::misc::IMAGES;
 use crate::data_store::{
-    self,
     SpriteAnimation,
     SpriteAnimationFrame,
     Sprite,
@@ -18,8 +17,6 @@ use super::{
     ImageZoomOption,
     AssetEditorBase,
     WindowContext,
-    SysDialogResponse,
-    SysDialogOpenFile,
     SpriteFrameFixer,
     EditorAction,
 };
@@ -145,7 +142,6 @@ impl Dialogs {
 
 struct Editor {
     asset_id: DataAssetId,
-    import_sys_dlg_id: String,
     panel_id_menu_bar: egui::Id,
     panel_id_loops: egui::Id,
     panel_id_tab_header: egui::Id,
@@ -171,7 +167,6 @@ impl Editor {
     pub fn new(asset_id: DataAssetId) -> Self {
         Editor {
             asset_id,
-            import_sys_dlg_id: format!("editor_{}_import_sprite_animation", asset_id),
             panel_id_menu_bar: egui::Id::unique(format!("editor_panel_{}_top", asset_id)),
             panel_id_loops: egui::Id::unique(format!("editor_panel_{}_left", asset_id)),
             panel_id_tab_header: egui::Id::unique(format!("editor_panel_{}_tabs", asset_id)),
@@ -572,34 +567,6 @@ impl Editor {
         });
     }
 
-    fn import_sprite_animation(
-        &mut self,
-        wc: &mut WindowContext,
-        file: SysDialogOpenFile,
-        animation: &mut SpriteAnimation,
-        asset_ids: &AssetIdCollection
-    ) {
-        let result = file.read_string().and_then(|content| {
-            data_store::deserialize_sprite_animation(&content, self.asset_id, asset_ids, wc.logger)
-        });
-        match result {
-            Ok(mut new_animation) => {
-                // replace everything except the name:
-                new_animation.asset.name.replace_range(.., &animation.asset.name);
-                std::mem::swap(animation, &mut new_animation)
-            }
-
-            Err(e) => {
-                wc.logger.log(format!("ERROR reading sprite animation file from {}:", file.filename()));
-                wc.logger.log(format!("{}", e));
-                wc.open_message_box(
-                    "Error importing Sprite Animation",
-                    "Error importing sprite animation file.\n\nConsult the log window for more information."
-                );
-            }
-        }
-    }
-
     pub fn show(
         &mut self,
         ui: &mut egui::Ui,
@@ -609,9 +576,6 @@ impl Editor {
         asset_ids: &AssetIdCollection,
         sprites: &mut DataAssetList<Sprite>
     ) {
-        if let Some(SysDialogResponse::File(file)) = wc.sys_dialogs.get_response_for(&self.import_sys_dlg_id) {
-            self.import_sprite_animation(wc, file, animation, asset_ids);
-        }
         if sprites.get(&animation.sprite_id).is_none() {
             return;  // animation has an invalid sprite id
         }
@@ -621,16 +585,7 @@ impl Editor {
             egui::MenuBar::new().ui(ui, |ui| {
                 ui.menu_button("Animation", |ui| {
                     if ui.add(menu_item(IMAGES.import, " Import...")).clicked() {
-                        wc.sys_dialogs.open_file(
-                            Some(wc.egui.window),
-                            self.import_sys_dlg_id.clone(),
-                            "sprite_animation",
-                            "Import Sprite Animation file",
-                            &[
-                                ("Raven Map files (*.ravanim)", &["ravanim"]),
-                                ("All files (*.*)", &["*"]),
-                            ]
-                        );
+                        wc.add_editor_action(EditorAction::ImportSpriteAnimation { animation_id: self.asset_id });
                     }
 
                     if ui.add(menu_item(IMAGES.export, " Export...")).clicked() {

@@ -191,6 +191,25 @@ pub enum DataAssetType {
 }
 
 impl DataAssetType {
+    pub fn items() -> impl Iterator<Item=Self> {
+        [
+            DataAssetType::Tileset,
+            DataAssetType::MapData,
+            DataAssetType::Room,
+            DataAssetType::World,
+            DataAssetType::Sprite,
+            DataAssetType::PalSprite,
+            DataAssetType::SpriteAnimation,
+            DataAssetType::TileAnimation,
+            DataAssetType::Sfx,
+            DataAssetType::ModData,
+            DataAssetType::Font,
+            DataAssetType::PropFont,
+            DataAssetType::PlayerChar,
+            DataAssetType::Enemy,
+        ].into_iter()
+    }
+
     pub fn name(&self) -> &'static str {
         match self {
             DataAssetType::Tileset => "tileset",

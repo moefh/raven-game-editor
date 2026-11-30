@@ -5,7 +5,6 @@ mod tile_change_properties;
 use core::fmt::NumBuffer;
 
 use crate::data_store::{
-    self,
     DataAssetList,
     AssetIdCollection,
     DataAssetId,
@@ -23,8 +22,6 @@ use crate::misc::{
 use super::{
     AssetEditorBase,
     WindowContext,
-    SysDialogResponse,
-    SysDialogOpenFile,
     MapLayer,
     MapTileFixer,
     DialogResult,
@@ -233,7 +230,6 @@ impl Dialogs {
 
 struct Editor {
     asset_id: DataAssetId,
-    import_sys_dlg_id: String,
     selected_tab: EditorTab,
     selected_tile_changes_tab: TileChangesTab,
     selected_tile_change: Option<usize>,
@@ -254,7 +250,6 @@ impl Editor {
     pub fn new(asset_id: DataAssetId) -> Self {
         Editor {
             asset_id,
-            import_sys_dlg_id: format!("editor_{}_import_map", asset_id),
             selected_tab: EditorTab::Tiles,
             selected_tile_changes_tab: TileChangesTab::Tiles,
             selected_tile_change: None,
@@ -341,16 +336,7 @@ impl Editor {
                 egui::MenuBar::new().ui(ui, |ui| {
                     ui.menu_button("Map", |ui| {
                         if ui.add(menu_item(IMAGES.import, " Import...")).clicked() {
-                            wc.sys_dialogs.open_file(
-                                Some(wc.egui.window),
-                                self.import_sys_dlg_id.clone(),
-                                "map",
-                                "Import Map file",
-                                &[
-                                    ("Raven Map files (*.ravmap)", &["ravmap"]),
-                                    ("All files (*.*)", &["*"]),
-                                ]
-                            );
+                            wc.add_editor_action(EditorAction::ImportMap { map_id: self.asset_id });
                         }
 
                         if ui.add(menu_item(IMAGES.export, " Export...")).clicked() {
@@ -724,25 +710,6 @@ impl Editor {
             });
             ui.add_space(0.0);  // don't remove this, it's necessary
         });
-    }
-
-    fn import_map(&mut self, wc: &mut WindowContext, file: SysDialogOpenFile, map_data: &mut MapData, asset_ids: &AssetIdCollection) {
-        let result = file.read_string().and_then(|content| {
-            data_store::deserialize_map(&content, self.asset_id, asset_ids, wc.logger)
-        });
-        match result {
-            Ok(mut new_map_data) => {
-                // replace everything except the name:
-                new_map_data.asset.name.replace_range(.., &map_data.asset.name);
-                std::mem::swap(map_data, &mut new_map_data)
-            }
-
-            Err(e) => {
-                wc.logger.log(format!("ERROR reading map file from {}:", file.filename()));
-                wc.logger.log(format!("{}", e));
-                wc.open_message_box("Error importing Map", "Error importing map file.\n\nConsult the log window for more information.");
-            }
-        }
     }
 
     fn show_tiles_tab(
@@ -1154,9 +1121,6 @@ impl Editor {
             self.select_tile_change(None, map_data);
         } else if self.selected_tile_change.is_none() && ! map_data.tile_changes.is_empty() {
             self.select_tile_change(Some(0), map_data);
-        }
-        if let Some(SysDialogResponse::File(file)) = wc.sys_dialogs.get_response_for(&self.import_sys_dlg_id) {
-            self.import_map(wc, file, map_data, asset_ids);
         }
         if dialogs.confirmation_dialog.open &&
             dialogs.confirmation_dialog.show(wc) == DialogResult::Yes &&

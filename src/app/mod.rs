@@ -5,7 +5,7 @@ mod windows;
 mod editors;
 mod settings;
 mod recent_projects;
-mod asset_exporter;
+mod asset_io;
 mod asset_utils;
 pub mod checker;
 pub mod project_comparer;
@@ -68,7 +68,7 @@ pub use settings::{
     get_setting_zoom,
     AppSettings,
 };
-pub use asset_exporter::{*};
+pub use asset_io::{*};
 pub use asset_utils::{*};
 pub use crate::platform::{
     KeyboardPressed,
@@ -131,7 +131,7 @@ pub struct RavenEditorApp {
     gamepad_manager: GamepadManager,
     window_tracker: AppWindowTracker,
     asset_tree: widgets::StoreAssetTree,
-    asset_exporter: AssetExporter,
+    asset_io: AssetImportExport,
     user_confirmed_close: bool,
 }
 
@@ -167,7 +167,7 @@ impl RavenEditorApp {
             window_tracker: AppWindowTracker::new(),
             asset_tree: widgets::StoreAssetTree::new(),
             recent_projects: recent_projects::RecentProjects::new(),
-            asset_exporter: AssetExporter::new(),
+            asset_io: AssetImportExport::new(),
             user_confirmed_close: false,
             wasm_editor_is_dirty: Arc::new(Mutex::new(false)),
         };
@@ -991,7 +991,6 @@ impl RavenEditorApp {
                     &mut self.store.assets.rooms,
                     &self.store.assets.maps,
                     &self.store.assets.tilesets,
-                    &self.store.asset_ids
                 );
                 editor.show(&mut win_ctx, world, &mut assets);
             }
@@ -1063,7 +1062,7 @@ impl RavenEditorApp {
         let window_actions = self.windows.show(&mut win_ctx, &mut self.store);
 
         for editor_action in std::mem::take(&mut win_ctx.editor_actions) {
-            editor_action.run(&mut win_ctx, &mut self.store, &mut self.editors, &mut self.windows, &mut self.asset_exporter);
+            editor_action.run(&mut win_ctx, &mut self.store, &mut self.editors, &mut self.windows, &mut self.asset_io);
         }
 
         self.map_clipboard = win_ctx.map_clipboard.take();
@@ -1101,10 +1100,10 @@ impl eframe::App for RavenEditorApp {
         if let Some(SysDialogResponse::File(file)) = self.sys_dialogs.get_response_for(Self::EXPORT_HEADER_SYS_DLG_ID) {
             self.export_header(ui.ctx(), file);
         }
-        if self.asset_exporter.check_dialog_response(&mut self.sys_dialogs, &self.store, &self.metadata, &mut self.logger) {
+        if self.asset_io.check_dialog_response(&mut self.sys_dialogs, &mut self.store, &self.metadata, &mut self.logger) {
             self.open_message_box(
-                "Error Exportint Asset",
-                "Error exporting asset.\n\nConsult the log window for details."
+                "Error",
+                "Error importing or exporting asset.\n\nConsult the log window for details."
             );
             self.windows.open_log_window(ui.ctx());
         }

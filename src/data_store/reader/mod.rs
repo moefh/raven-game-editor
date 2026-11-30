@@ -1270,17 +1270,40 @@ pub fn deserialize_project(input: &str, logger: &mut StringLogger) -> Result<Pro
     })
 }
 
+fn add_asset_ids(
+    project_data: &mut ProjectData,
+    store: &DataStore,
+) {
+    for asset_type in DataAssetType::items() {
+        let asset_type_upper_name = get_asset_type_upper_name(asset_type);
+        let asset_ids = store.asset_ids.ids_of_type(asset_type).copied().collect::<Vec<_>>();
+        let enum_name = format!("{}{}_IDS", project_data.prefix_upper, asset_type_upper_name);
+        let enum_values = asset_ids.iter().map(|&asset_id| {
+            if let Some(asset) = store.assets.get_asset(asset_id) {
+                let name_id = super::DataAsset::name_to_identifier(&asset.name);
+                let name_id_upper = name_id.to_ascii_uppercase();
+                format!("{}{}_ID_{}", project_data.prefix_upper, asset_type_upper_name, name_id_upper)
+            } else {
+                // add invalid name to preserve the number of assets in the enum list:
+                format!("{}{}_ID_?", project_data.prefix_upper, asset_type_upper_name)
+            }
+        }).collect::<Vec<_>>();
+
+        project_data.enums.insert(enum_name, enum_values);
+        project_data.asset_ids.insert(asset_type, asset_ids);
+    }
+}
+
 pub fn deserialize_map(
     input: &str,
     map_id: DataAssetId,
-    asset_ids: &super::AssetIdCollection,
+    store: &DataStore,
     logger: &mut StringLogger
 ) -> Result<super::MapData> {
     let mut reader = ProjectDataReader::new(input, logger);
     reader.read_data()?;
 
-    reader.data.asset_ids.insert(DataAssetType::Tileset, asset_ids.tilesets.store.clone());
-    reader.data.asset_ids.insert(DataAssetType::TileAnimation, asset_ids.tile_anims.store.clone());
+    add_asset_ids(&mut reader.data, store);
 
     if let Some((_, asset_structs)) = reader.data.assets.iter().next() && let Some(asset_struct) = asset_structs.first() {
         map_data::create(map_id, asset_struct, &reader.data)
@@ -1292,17 +1315,13 @@ pub fn deserialize_map(
 pub fn deserialize_room(
     input: &str,
     room_id: DataAssetId,
-    asset_ids: &super::AssetIdCollection,
+    store: &DataStore,
     logger: &mut StringLogger
 ) -> Result<super::Room> {
     let mut reader = ProjectDataReader::new(input, logger);
     reader.read_data()?;
 
-    reader.data.asset_ids.insert(DataAssetType::MapData, asset_ids.maps.store.clone());
-    reader.data.asset_ids.insert(DataAssetType::Room, asset_ids.rooms.store.clone());
-    reader.data.asset_ids.insert(DataAssetType::SpriteAnimation, asset_ids.animations.store.clone());
-    reader.data.asset_ids.insert(DataAssetType::Enemy, asset_ids.enemies.store.clone());
-    reader.data.asset_ids.insert(DataAssetType::Sfx, asset_ids.sfxs.store.clone());
+    add_asset_ids(&mut reader.data, store);
 
     if let Some((_, asset_structs)) = reader.data.assets.iter().next() && let Some(asset_struct) = asset_structs.first() {
         room::create(room_id, asset_struct, &reader.data)
@@ -1314,13 +1333,13 @@ pub fn deserialize_room(
 pub fn deserialize_world(
     input: &str,
     world_id: DataAssetId,
-    asset_ids: &super::AssetIdCollection,
+    store: &DataStore,
     logger: &mut StringLogger
 ) -> Result<super::World> {
     let mut reader = ProjectDataReader::new(input, logger);
     reader.read_data()?;
 
-    reader.data.asset_ids.insert(DataAssetType::Room, asset_ids.rooms.store.clone());
+    add_asset_ids(&mut reader.data, store);
 
     if let Some((_, asset_structs)) = reader.data.assets.iter().next() && let Some(asset_struct) = asset_structs.first() {
         world::create(world_id, asset_struct, &reader.data)
@@ -1332,13 +1351,13 @@ pub fn deserialize_world(
 pub fn deserialize_sprite_animation(
     input: &str,
     animation_id: DataAssetId,
-    asset_ids: &super::AssetIdCollection,
+    store: &DataStore,
     logger: &mut StringLogger
 ) -> Result<super::SpriteAnimation> {
     let mut reader = ProjectDataReader::new(input, logger);
     reader.read_data()?;
 
-    reader.data.asset_ids.insert(DataAssetType::Sprite, asset_ids.sprites.store.clone());
+    add_asset_ids(&mut reader.data, store);
 
     if let Some((_, asset_structs)) = reader.data.assets.iter().next() && let Some(asset_struct) = asset_structs.first() {
         sprite_animation::create(animation_id, asset_struct, &reader.data)
@@ -1350,14 +1369,13 @@ pub fn deserialize_sprite_animation(
 pub fn deserialize_tile_animation(
     input: &str,
     tile_anim_id: DataAssetId,
-    asset_ids: &super::AssetIdCollection,
+    store: &DataStore,
     logger: &mut StringLogger
 ) -> Result<super::TileAnimation> {
     let mut reader = ProjectDataReader::new(input, logger);
     reader.read_data()?;
 
-    reader.data.asset_ids.insert(DataAssetType::TileAnimation, Vec::from([tile_anim_id]));
-    reader.data.asset_ids.insert(DataAssetType::Tileset, asset_ids.tilesets.store.clone());
+    add_asset_ids(&mut reader.data, store);
 
     if let Some((_, asset_structs)) = reader.data.assets.iter().next() && let Some(asset_struct) = asset_structs.first() {
         tile_animation::create(tile_anim_id, asset_struct, &reader.data)

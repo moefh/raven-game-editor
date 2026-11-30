@@ -2,7 +2,6 @@ mod properties;
 
 use crate::misc::IMAGES;
 use crate::data_store::{
-    self,
     DataAssetId,
     GenericAsset,
     DataAssetList,
@@ -19,8 +18,6 @@ use super::{
     ImageZoomOption,
     AssetEditorBase,
     WindowContext,
-    SysDialogResponse,
-    SysDialogOpenFile,
     TilesetTileFixer,
     TilesetTileShuffler,
     EditorAction,
@@ -88,7 +85,7 @@ impl TileAnimationEditor {
 
         self.base.show_window(wc, tanim, [500.0, 400.0], [500.0, 400.0], |ui, wc, tanim, base| {
             Self::show_footer(ui, wc, &self.editor, tanim, base);
-            self.editor.show(ui, wc, &mut self.dialogs, tanim, tilesets, asset_ids);
+            self.editor.show(ui, wc, &mut self.dialogs, tanim, tilesets);
         });
     }
 }
@@ -132,7 +129,6 @@ impl Dialogs {
 
 struct Editor {
     asset_id: DataAssetId,
-    import_sys_dlg_id: String,
     header_panel_id: egui::Id,
     display_toolbar_panel_id: egui::Id,
     parent_tile_picker_panel_id: egui::Id,
@@ -153,7 +149,6 @@ impl Editor {
     pub fn new(asset_id: DataAssetId) -> Self {
         Editor {
             asset_id,
-            import_sys_dlg_id: format!("editor_{}_import_map", asset_id),
             header_panel_id: egui::Id::unique(format!("editor_panel_{}_header", asset_id)),
             display_toolbar_panel_id: egui::Id::unique(format!("editor_panel_{}_display_toolbar", asset_id)),
             parent_tile_picker_panel_id: egui::Id::unique(format!("editor_panel_{}_parent_tile_picker", asset_id)),
@@ -193,16 +188,7 @@ impl Editor {
             egui::MenuBar::new().ui(ui, |ui| {
                 ui.menu_button("Tile Animation", |ui| {
                     if ui.add(menu_item(IMAGES.import, " Import...")).clicked() {
-                        wc.sys_dialogs.open_file(
-                            Some(wc.egui.window),
-                            self.import_sys_dlg_id.clone(),
-                            "tile_animation",
-                            "Import Tile Animation file",
-                            &[
-                                ("Raven Tile Animation files (*.ravtanim)", &["ravtanim"]),
-                                ("All files (*.*)", &["*"]),
-                            ]
-                        );
+                        wc.add_editor_action(EditorAction::ImportTileAnimation { tile_anim_id: self.asset_id });
                     }
 
                     if ui.add(menu_item(IMAGES.export, " Export...")).clicked() {
@@ -341,28 +327,6 @@ impl Editor {
             }
     }
 
-    fn import_tile_anim(&mut self, wc: &mut WindowContext, file: SysDialogOpenFile, tanim: &mut TileAnimation, asset_ids: &AssetIdCollection) {
-        let result = file.read_string().and_then(|content| {
-            data_store::deserialize_tile_animation(&content, self.asset_id, asset_ids, wc.logger)
-        });
-        match result {
-            Ok(mut new_tanim) => {
-                // replace everything except the name:
-                new_tanim.asset.name.replace_range(.., &tanim.asset.name);
-                std::mem::swap(tanim, &mut new_tanim);
-            }
-
-            Err(e) => {
-                wc.logger.log(format!("ERROR reading tile animation file from {}:", file.filename()));
-                wc.logger.log(format!("{}", e));
-                wc.open_message_box(
-                    "Error importing Tile Animation",
-                    "Error importing tile animation file.\n\nConsult the log window for more information."
-                );
-            }
-        }
-    }
-
     pub fn show(
         &mut self,
         ui: &mut egui::Ui,
@@ -370,12 +334,7 @@ impl Editor {
         dialogs: &mut Dialogs,
         tanim: &mut TileAnimation,
         tilesets: &mut DataAssetList<Tileset>,
-        asset_ids: &AssetIdCollection,
     ) {
-        if let Some(SysDialogResponse::File(file)) = wc.sys_dialogs.get_response_for(&self.import_sys_dlg_id) {
-            self.import_tile_anim(wc, file, tanim, asset_ids);
-        }
-
         self.fix_frame_indices(tanim.anim_tileset_id, tilesets);
         self.ensure_valid_selected_tiles(tanim, tilesets);
         let selected_tile = self.parent_tile_picker.get_selected_image_l().unwrap_or(0xff);

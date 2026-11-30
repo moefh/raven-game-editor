@@ -37,8 +37,6 @@ use crate::data_store::{
 use super::{
     AssetEditorBase,
     WindowContext,
-    SysDialogResponse,
-    SysDialogOpenFile,
     RoomSize,
     RoomTriggerTypeSel,
     RoomCutsceneActionTypeSel,
@@ -283,7 +281,6 @@ impl Dialogs {
 
 struct Editor {
     asset_id: DataAssetId,
-    import_sys_dlg_id: String,
     selected_tab: EditorTab,
     selected_cutscene: usize,
     selected_action: usize,
@@ -305,7 +302,6 @@ impl Editor {
     fn new(asset_id: DataAssetId) -> Self {
         Editor {
             asset_id,
-            import_sys_dlg_id: format!("editor_{}_import_room", asset_id),
             selected_tab: EditorTab::Maps,
             selected_cutscene: 0,
             selected_action: 0,
@@ -350,16 +346,7 @@ impl Editor {
             egui::MenuBar::new().ui(ui, |ui| {
                 ui.menu_button("Room", |ui| {
                     if ui.add(menu_item(IMAGES.import, " Import...")).clicked() {
-                        wc.sys_dialogs.open_file(
-                            Some(wc.egui.window),
-                            self.import_sys_dlg_id.clone(),
-                            "sfx",
-                            "Import Room file",
-                            &[
-                                ("Raven Room files (*.ravroom)", &["ravroom"]),
-                                ("All files (*.*)", &["*"]),
-                            ]
-                        );
+                        wc.add_editor_action(EditorAction::ImportRoom { room_id: self.asset_id });
                     }
 
                     if ui.add(menu_item(IMAGES.export, " Export...")).clicked() {
@@ -422,28 +409,6 @@ impl Editor {
                 }
             });
         });
-    }
-
-    fn import_room(&mut self, wc: &mut WindowContext, file: SysDialogOpenFile, room: &mut Room, asset_ids: &AssetIdCollection) {
-        let result = file.read_string().and_then(|content| {
-            data_store::deserialize_room(&content, self.asset_id, asset_ids, wc.logger)
-        });
-        match result {
-            Ok(mut new_room) => {
-                // replace everything except the name:
-                new_room.asset.name.replace_range(.., &room.asset.name);
-                std::mem::swap(room, &mut new_room)
-            }
-
-            Err(e) => {
-                wc.logger.log(format!("ERROR reading room file from {}:", file.filename()));
-                wc.logger.log(format!("{}", e));
-                wc.open_message_box(
-                    "Error importing Room",
-                    "Error importing room file.\n\nConsult the log window for more information."
-                );
-            }
-        }
     }
 
     fn get_new_trigger_name_id(triggers: &[RoomTrigger], base: &str) -> String {
@@ -2019,9 +1984,6 @@ impl Editor {
         asset_ids: &AssetIdCollection,
         assets: &RoomEditorAssetLists
     ) {
-        if let Some(SysDialogResponse::File(file)) = wc.sys_dialogs.get_response_for(&self.import_sys_dlg_id) {
-            self.import_room(wc, file, room, asset_ids);
-        }
         self.sort_ids(asset_ids, assets);
         if room.parallax.tileset_id.is_none() && matches!(self.selected_tab, EditorTab::Parallax) {
             self.selected_tab = EditorTab::Maps;

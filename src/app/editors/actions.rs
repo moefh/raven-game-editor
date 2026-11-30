@@ -23,12 +23,17 @@ use super::super::{
     add_asset,
     make_unique_asset_name,
     AppWindows,
-    AssetExporter,
+    AssetImportExport,
 };
 
 pub enum EditorAction {
     StartGameRunnerOnMap { map_id: DataAssetId },
     StartGameRunnerOnRoom { room_id: DataAssetId },
+    ImportMap { map_id: DataAssetId },
+    ImportRoom { room_id: DataAssetId },
+    ImportWorld { world_id: DataAssetId },
+    ImportSpriteAnimation { animation_id: DataAssetId },
+    ImportTileAnimation { tile_anim_id: DataAssetId },
     ExportMap { map_id: DataAssetId },
     ExportRoom { room_id: DataAssetId },
     ExportWorld { world_id: DataAssetId },
@@ -53,7 +58,7 @@ impl EditorAction {
         store: &mut DataStore,
         editors: &mut EditorStore,
         windows: &mut AppWindows,
-        exporter: &mut AssetExporter
+        asset_io: &mut AssetImportExport,
     ) {
         match self {
             EditorAction::StartGameRunnerOnMap { map_id } => {
@@ -78,10 +83,25 @@ impl EditorAction {
                 windows.collection.game_runner.open(wc.egui.ctx);
             }
 
+            EditorAction::ImportMap { map_id } => {
+                let request_id = format!("import_map_{}", map_id);
+                asset_io.add_import_request(request_id.clone(), map_id);
+                wc.sys_dialogs.open_file(
+                    Some(wc.egui.window),
+                    request_id,
+                    "map",
+                    "Import Map",
+                    &[
+                        ("Raven Map files (*.ravmap)", &["ravmap"]),
+                        ("All files (*.*)", &["*"]),
+                    ]
+                );
+            }
+
             EditorAction::ExportMap { map_id } => {
                 if let Some(map_data) = store.assets.maps.get(&map_id) {
                     let request_id = format!("export_map_{}", map_id);
-                    exporter.add_request(request_id.clone(), map_id);
+                    asset_io.add_export_request(request_id.clone(), map_id);
                     wc.sys_dialogs.save_file(
                         Some(wc.egui.window),
                         request_id,
@@ -96,10 +116,25 @@ impl EditorAction {
                 }
             }
 
+            EditorAction::ImportRoom { room_id } => {
+                let request_id = format!("import_room_{}", room_id);
+                asset_io.add_import_request(request_id.clone(), room_id);
+                wc.sys_dialogs.open_file(
+                    Some(wc.egui.window),
+                    request_id,
+                    "room",
+                    "Import Room",
+                    &[
+                        ("Raven Room files (*.ravroom)", &["ravroom"]),
+                        ("All files (*.*)", &["*"]),
+                    ]
+                );
+            }
+
             EditorAction::ExportRoom { room_id } => {
                 if let Some(room) = store.assets.rooms.get(&room_id) {
                     let request_id = format!("export_room_{}", room_id);
-                    exporter.add_request(request_id.clone(), room_id);
+                    asset_io.add_export_request(request_id.clone(), room_id);
                     wc.sys_dialogs.save_file(
                         Some(wc.egui.window),
                         request_id,
@@ -114,10 +149,25 @@ impl EditorAction {
                 }
             }
 
+            EditorAction::ImportWorld { world_id } => {
+                let request_id = format!("import_world_{}", world_id);
+                asset_io.add_import_request(request_id.clone(), world_id);
+                wc.sys_dialogs.open_file(
+                    Some(wc.egui.window),
+                    request_id,
+                    "world",
+                    "Import World",
+                    &[
+                        ("Raven World files (*.ravworld)", &["ravworld"]),
+                        ("All files (*.*)", &["*"]),
+                    ]
+                );
+            }
+
             EditorAction::ExportWorld { world_id } => {
                 if let Some(world) = store.assets.worlds.get(&world_id) {
                     let request_id = format!("export_world_{}", world_id);
-                    exporter.add_request(request_id.clone(), world_id);
+                    asset_io.add_export_request(request_id.clone(), world_id);
                     wc.sys_dialogs.save_file(
                         Some(wc.egui.window),
                         request_id,
@@ -132,10 +182,25 @@ impl EditorAction {
                 }
             }
 
+            EditorAction::ImportSpriteAnimation { animation_id } => {
+                let request_id = format!("import_animation_{}", animation_id);
+                asset_io.add_import_request(request_id.clone(), animation_id);
+                wc.sys_dialogs.open_file(
+                    Some(wc.egui.window),
+                    request_id,
+                    "sprite_animation",
+                    "Import Sprite Animation",
+                    &[
+                        ("Raven sprite animation files (*.ravanim)", &["ravanim"]),
+                        ("All files (*.*)", &["*"]),
+                    ]
+                );
+            }
+
             EditorAction::ExportSpriteAnimation { animation_id } => {
                 if let Some(animation) = store.assets.animations.get(&animation_id) {
                     let request_id = format!("export_sprite_animation_{}", animation_id);
-                    exporter.add_request(request_id.clone(), animation_id);
+                    asset_io.add_export_request(request_id.clone(), animation_id);
                     wc.sys_dialogs.save_file(
                         Some(wc.egui.window),
                         request_id,
@@ -150,10 +215,25 @@ impl EditorAction {
                 }
             }
 
+            EditorAction::ImportTileAnimation { tile_anim_id } => {
+                let request_id = format!("import_tile_animation_{}", tile_anim_id);
+                asset_io.add_import_request(request_id.clone(), tile_anim_id);
+                wc.sys_dialogs.open_file(
+                    Some(wc.egui.window),
+                    request_id,
+                    "tile_animation",
+                    "Import Tile Animation",
+                    &[
+                        ("Raven tile animation files (*.ravtanim)", &["ravtanim"]),
+                        ("All files (*.*)", &["*"]),
+                    ]
+                );
+            }
+
             EditorAction::ExportTileAnimation { tile_anim_id } => {
                 if let Some(tanim) = store.assets.tile_anims.get(&tile_anim_id) {
                     let request_id = format!("export_tile_animation_{}", tile_anim_id);
-                    exporter.add_request(request_id.clone(), tile_anim_id);
+                    asset_io.add_export_request(request_id.clone(), tile_anim_id);
                     wc.sys_dialogs.save_file(
                         Some(wc.egui.window),
                         request_id,
