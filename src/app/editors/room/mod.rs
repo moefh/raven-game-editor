@@ -1659,6 +1659,7 @@ impl Editor {
                     RoomCutsceneActionTypeSel::DispelDarkness,
                     RoomCutsceneActionTypeSel::SetPlayerDarkness,
                     RoomCutsceneActionTypeSel::MovePlayerDarkness,
+                    RoomCutsceneActionTypeSel::ResizePlayerDarkness,
                     RoomCutsceneActionTypeSel::SetPlayerState,
                     RoomCutsceneActionTypeSel::ActivateEffect,
                     RoomCutsceneActionTypeSel::SetHudEnabled,
@@ -1719,6 +1720,16 @@ impl Editor {
 
                 ui.label("Offset y:");
                 ui.add(egui::DragValue::new(off_y).speed(1.0).range(i8::MIN..=i8::MAX));
+                ui.end_row();
+
+                ui.label("Speed:");
+                ui.add(egui::DragValue::new(speed).speed(1.0).range(1..=u16::MAX));
+                ui.end_row();
+            }
+
+            RoomCutsceneActionType::ResizePlayerDarkness { radius, speed } => {
+                ui.label("Radius:");
+                ui.add(egui::DragValue::new(radius).speed(1.0).range(i8::MIN..=i8::MAX));
                 ui.end_row();
 
                 ui.label("Speed:");

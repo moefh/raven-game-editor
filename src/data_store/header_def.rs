@@ -175,6 +175,7 @@ enum $<PREFIX>_ROOM_ACTION_TYPE {
    $<PREFIX>_ROOM_ACTION_TYPE_DISPEL_DARKNESS,
    $<PREFIX>_ROOM_ACTION_TYPE_SET_PLAYER_DARKNESS,
    $<PREFIX>_ROOM_ACTION_TYPE_MOVE_PLAYER_DARKNESS,
+   $<PREFIX>_ROOM_ACTION_TYPE_RESIZE_PLAYER_DARKNESS,
    $<PREFIX>_ROOM_ACTION_TYPE_SET_PLAYER_STATE,
    $<PREFIX>_ROOM_ACTION_TYPE_ACTIVATE_EFFECT,
    $<PREFIX>_ROOM_ACTION_TYPE_SET_HUD_ENABLED,
@@ -238,6 +239,10 @@ struct $<PREFIX>_ROOM_CUTSCENE_ACTION {
             int8_t off_y;
             uint16_t speed;
         } move_player_darkness;
+        struct {
+            int16_t radius;
+            uint16_t speed;
+        } resize_player_darkness;
         struct {
             uint8_t state;
         } set_player_state;
@@ -325,6 +330,7 @@ struct $<PREFIX>_ROOM_TRIGGER_INFO {
         struct {
             uint16_t anim_index;  // $<prefix>_sprite_animations[]
             uint16_t anim_num;
+            uint8_t direction;
             uint8_t layer;
             uint16_t on_effect_id;
             uint16_t set_effect_id;
@@ -332,6 +338,7 @@ struct $<PREFIX>_ROOM_TRIGGER_INFO {
         } play_animation;
         struct {
             uint16_t anim_num;
+            uint16_t on_effect_id;
         } stop_animation;
         struct {
             uint16_t cutscene_index;

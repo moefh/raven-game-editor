@@ -310,6 +310,7 @@ pub fn fix_after_data_table_item_removed(
                     RoomCutsceneActionType::DispelDarkness {..} |
                     RoomCutsceneActionType::SetPlayerDarkness {..} |
                     RoomCutsceneActionType::MovePlayerDarkness {..} |
+                    RoomCutsceneActionType::ResizePlayerDarkness {..} |
                     RoomCutsceneActionType::SetPlayerState {..} |
                     RoomCutsceneActionType::WaitPlayerAnimationEnd {..} |
                     RoomCutsceneActionType::WaitFrames {..} => {
@@ -465,6 +466,7 @@ pub fn fix_after_data_table_items_swapped(
                     RoomCutsceneActionType::DispelDarkness {..} |
                     RoomCutsceneActionType::SetPlayerDarkness {..} |
                     RoomCutsceneActionType::MovePlayerDarkness {..} |
+                    RoomCutsceneActionType::ResizePlayerDarkness {..} |
                     RoomCutsceneActionType::SetPlayerState {..} |
                     RoomCutsceneActionType::WaitPlayerAnimationEnd {..} |
                     RoomCutsceneActionType::WaitFrames {..} => {

@@ -335,6 +335,7 @@ pub enum RoomCutsceneActionTypeSel {
     DispelDarkness,
     SetPlayerDarkness,
     MovePlayerDarkness,
+    ResizePlayerDarkness,
     SetPlayerState,
     ActivateEffect,
     SetHudEnabled,
@@ -349,6 +350,7 @@ impl RoomCutsceneActionTypeSel {
             RoomCutsceneActionType::DispelDarkness { .. } => { RoomCutsceneActionTypeSel::DispelDarkness }
             RoomCutsceneActionType::SetPlayerDarkness { .. } => { RoomCutsceneActionTypeSel::SetPlayerDarkness }
             RoomCutsceneActionType::MovePlayerDarkness { .. } => { RoomCutsceneActionTypeSel::MovePlayerDarkness }
+            RoomCutsceneActionType::ResizePlayerDarkness { .. } => { RoomCutsceneActionTypeSel::ResizePlayerDarkness }
             RoomCutsceneActionType::SetPlayerState { .. } => { RoomCutsceneActionTypeSel::SetPlayerState }
             RoomCutsceneActionType::ActivateEffect { .. } => { RoomCutsceneActionTypeSel::ActivateEffect }
             RoomCutsceneActionType::SetHudEnabled { .. } => { RoomCutsceneActionTypeSel::SetHudEnabled }
@@ -419,6 +421,16 @@ impl RoomCutsceneActionTypeSel {
                 };
                 true
             }
+            RoomCutsceneActionTypeSel::ResizePlayerDarkness if ! matches!(
+                action_type,
+                RoomCutsceneActionType::ResizePlayerDarkness {..}
+            ) => {
+                *action_type = RoomCutsceneActionType::ResizePlayerDarkness {
+                    radius: 30,
+                    speed: 256,
+                };
+                true
+            }
             RoomCutsceneActionTypeSel::SetPlayerState if ! matches!(
                 action_type,
                 RoomCutsceneActionType::SetPlayerState {..}
@@ -458,6 +470,7 @@ impl RoomCutsceneActionTypeSel {
             RoomCutsceneActionTypeSel::DispelDarkness => { "dispel darkness" }
             RoomCutsceneActionTypeSel::SetPlayerDarkness => { "set player darkness" }
             RoomCutsceneActionTypeSel::MovePlayerDarkness => { "move player darkness" }
+            RoomCutsceneActionTypeSel::ResizePlayerDarkness => { "resize player darkness" }
             RoomCutsceneActionTypeSel::SetPlayerState => { "set player state" }
             RoomCutsceneActionTypeSel::ActivateEffect => { "activate effect" }
             RoomCutsceneActionTypeSel::SetHudEnabled => { "hud visibility" }

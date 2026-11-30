@@ -275,6 +275,13 @@ fn write_room_cutscenes(writer: &ProjectDataWriter, room: &Room, name_id: &str) 
                         speed,
                     ));
                 }
+                RoomCutsceneActionType::ResizePlayerDarkness { radius, speed } => {
+                    writer.write(format!(
+                        "    .resize_player_darkness = {{ {}, {} }}\n",
+                        radius,
+                        speed,
+                    ));
+                }
                 RoomCutsceneActionType::SetPlayerState { state } => {
                     writer.write(format!(
                         "    .set_player_state = {{ {} }}\n",

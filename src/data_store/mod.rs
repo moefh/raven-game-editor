@@ -452,6 +452,7 @@ impl AssetCollection {
                         RoomCutsceneActionType::DispelDarkness {..} |
                         RoomCutsceneActionType::SetPlayerDarkness {..} |
                         RoomCutsceneActionType::MovePlayerDarkness {..} |
+                        RoomCutsceneActionType::ResizePlayerDarkness {..} |
                         RoomCutsceneActionType::SetPlayerState {..} |
                         RoomCutsceneActionType::ActivateEffect {..} => {
                             false

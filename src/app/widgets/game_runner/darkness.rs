@@ -180,6 +180,20 @@ impl DarknessState {
         self.control_enabled = true;
     }
 
+    pub fn resize_at_player(&mut self, radius: u16, speed: u16) {
+        if ! self.enabled { return; }
+        let radius = (radius as i32) << 8;
+        let speed = speed as i32;
+
+        self.target_radius = radius;
+        self.delta_radius = (radius - self.radius).signum() * speed;
+        if ! self.control_enabled {
+            self.delta_offset_x = 0;
+            self.delta_offset_y = 0;
+        }
+        self.control_enabled = true;
+    }
+
     fn dark_rect(
         ui: &mut egui::Ui,
         draw_info: &DrawInfo,

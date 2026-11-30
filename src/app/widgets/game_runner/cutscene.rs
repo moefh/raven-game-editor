@@ -77,6 +77,11 @@ impl CutsceneState {
                     true
                 }
 
+                RoomCutsceneActionType::ResizePlayerDarkness { radius, speed } => {
+                    data.darkness.resize_at_player(radius, speed);
+                    true
+                }
+
                 RoomCutsceneActionType::SetPlayerState { state } => {
                     data.player.set_state(PlayerState::from_value(state));
                     true

@@ -227,6 +227,7 @@ pub enum RoomCutsceneActionType {
     DispelDarkness { speed: u16 },
     SetPlayerDarkness { radius: u16, fall_off: u8, off_x: i8, off_y: i8 },
     MovePlayerDarkness { off_x: i8, off_y: i8, speed: u16 },
+    ResizePlayerDarkness { radius: u16, speed: u16 },
     SetPlayerState { state: u8 },
     ActivateEffect { set_effect_id: u16 },
     SetHudEnabled { enabled: u8 },
@@ -324,12 +325,17 @@ impl super::HashedData for Room {
                         hasher.add_i8(off_y);
                         hasher.add_u16(speed);
                     }
-                    RoomCutsceneActionType::SetPlayerState { state } => {
+                    RoomCutsceneActionType::ResizePlayerDarkness { radius, speed } => {
                         hasher.add_u8(6);
+                        hasher.add_u16(radius);
+                        hasher.add_u16(speed);
+                    }
+                    RoomCutsceneActionType::SetPlayerState { state } => {
+                        hasher.add_u8(7);
                         hasher.add_u8(state);
                     }
                     RoomCutsceneActionType::ActivateEffect { set_effect_id } => {
-                        hasher.add_u8(7);
+                        hasher.add_u8(8);
                         hasher.add_u16(set_effect_id);
                     }
                     RoomCutsceneActionType::SetHudEnabled { enabled } => {
@@ -623,6 +629,7 @@ pub enum RoomCutsceneActionTypeIdent {
     DispelDarkness,
     SetPlayerDarkness,
     MovePlayerDarkness,
+    ResizePlayerDarkness,
     SetPlayerState,
     ActivateEffect,
     SetHudEnabled,
@@ -637,6 +644,7 @@ impl RoomCutsceneActionTypeIdent {
             RoomCutsceneActionType::DispelDarkness {..} => { RoomCutsceneActionTypeIdent::DispelDarkness }
             RoomCutsceneActionType::SetPlayerDarkness {..} => { RoomCutsceneActionTypeIdent::SetPlayerDarkness }
             RoomCutsceneActionType::MovePlayerDarkness {..} => { RoomCutsceneActionTypeIdent::MovePlayerDarkness }
+            RoomCutsceneActionType::ResizePlayerDarkness {..} => { RoomCutsceneActionTypeIdent::ResizePlayerDarkness }
             RoomCutsceneActionType::SetPlayerState {..} => { RoomCutsceneActionTypeIdent::SetPlayerState }
             RoomCutsceneActionType::ActivateEffect {..} => { RoomCutsceneActionTypeIdent::ActivateEffect }
             RoomCutsceneActionType::SetHudEnabled {..} => { RoomCutsceneActionTypeIdent::SetHudEnabled }
@@ -651,6 +659,7 @@ impl RoomCutsceneActionTypeIdent {
             RoomCutsceneActionTypeIdent::DispelDarkness => { "ROOM_ACTION_TYPE_DISPEL_DARKNESS" }
             RoomCutsceneActionTypeIdent::SetPlayerDarkness => { "ROOM_ACTION_TYPE_SET_PLAYER_DARKNESS" }
             RoomCutsceneActionTypeIdent::MovePlayerDarkness => { "ROOM_ACTION_TYPE_MOVE_PLAYER_DARKNESS" }
+            RoomCutsceneActionTypeIdent::ResizePlayerDarkness => { "ROOM_ACTION_TYPE_RESIZE_PLAYER_DARKNESS" }
             RoomCutsceneActionTypeIdent::SetPlayerState => { "ROOM_ACTION_TYPE_SET_PLAYER_STATE" }
             RoomCutsceneActionTypeIdent::ActivateEffect => { "ROOM_ACTION_TYPE_ACTIVATE_EFFECT" }
             RoomCutsceneActionTypeIdent::SetHudEnabled => { "ROOM_ACTION_TYPE_SET_HUD_ENABLED" }

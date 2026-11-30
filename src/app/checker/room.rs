@@ -211,6 +211,7 @@ fn check_room_project_table_refs(
                 RoomCutsceneActionType::DispelDarkness {..} => {}
                 RoomCutsceneActionType::SetPlayerDarkness {..} => {}
                 RoomCutsceneActionType::MovePlayerDarkness {..} => {}
+                RoomCutsceneActionType::ResizePlayerDarkness {..} => {}
                 RoomCutsceneActionType::SetPlayerState {..} => {}
                 RoomCutsceneActionType::ActivateEffect { set_effect_id } => {
                     check_room_action_effect(set_effect_id, tables, cutscene_index, action_index, errors);
