@@ -25,6 +25,7 @@ use super::{
 use super::widgets::{
     ImagePickerWidget,
     ImagePickerSelection,
+    ImagePickerDisplayOptions,
     ImageEditorWidget,
     SpriteFrameListView,
     TilePickerPopupWidget,
@@ -305,7 +306,16 @@ impl Editor {
                     self.reload_edit_loop = true;
                 }
                 self.parent_tile_picker.display = self.image_editor.display;
-                self.parent_tile_picker.show(ui, wc, anim_tileset, None);
+                let image_picker_display = ImagePickerDisplayOptions {
+                    image_marker: Some(&|item: u32, ui: &mut egui::Ui, pos: egui::Pos2| {
+                        if let Some(tloop) = tanim.loops.get(item as usize) && tloop.len != 0 {
+                            let rect = egui::Rect::from_min_size(pos, egui::Vec2::splat(24.0));
+                            egui::Image::new(IMAGES.tile_anim).paint_at(ui, rect);
+                        }
+                    }),
+                    ..ImagePickerDisplayOptions::default()
+                };
+                self.parent_tile_picker.show(ui, wc, anim_tileset, Some(image_picker_display));
                 if self.parent_tile_picker.image_l_picked {
                     self.reload_edit_loop = true;
                 }
@@ -404,7 +414,7 @@ impl Editor {
         if let Some(anim_tileset) = tilesets.get_mut(&tanim.anim_tileset_id) {
             egui::Panel::bottom(self.anim_tile_picker_panel_id).show(ui, |ui| {
                 ui.add_space(5.0);
-                if let Some(tloop) = tanim.loops.get(selected_tile as usize) && tloop.len != 0{
+                if let Some(tloop) = tanim.loops.get(selected_tile as usize) && tloop.len != 0 {
                     if tloop.start as usize == self.anim_tile_view.selected_frame {
                         ui.label(format!("Loop start: {}", tloop.start));
                     } else {

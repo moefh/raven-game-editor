@@ -39,6 +39,24 @@ impl ImagePickerSelection {
     }
 }
 
+pub type ImageMarker<'a> = &'a dyn Fn(u32, &mut egui::Ui, egui::Pos2);
+
+#[derive(Default)]
+pub struct ImagePickerDisplayOptions<'a> {
+    pub image_indices: Option<&'a [u32]>,
+    pub image_marker: Option<ImageMarker<'a>>,
+}
+
+fn display_image_indices<'a>(options: &Option<ImagePickerDisplayOptions<'a>>) -> Option<&'a [u32]> {
+    options.as_ref().and_then(|opt| opt.image_indices)
+}
+
+fn display_image_marker<'a>(
+    options: &Option<ImagePickerDisplayOptions<'a>>
+) -> Option<ImageMarker<'a>> {
+    options.as_ref().and_then(|opt| opt.image_marker)
+}
+
 pub struct ImagePickerWidget {
     pub num_empty_selections: u32,
     pub allow_r_selection: bool,
@@ -194,14 +212,14 @@ impl ImagePickerWidget {
         painter.rect_stroke(sel_in_rect, egui::CornerRadius::ZERO, in_stroke, egui::StrokeKind::Inside);
     }
 
-    pub fn show(
+    pub fn show<'a>(
         &mut self,
         ui: &mut egui::Ui,
         wc: &mut WindowContext,
         image: &impl ImageCollection,
-        image_indices: Option<&[u32]>,
+        display: Option<ImagePickerDisplayOptions<'a>>,
     ) {
-        let num_items_shown = image_indices.map(|indices| indices.len() as u32).unwrap_or(image.num_items());
+        let num_items_shown = display_image_indices(&display).map(|indices| indices.len() as u32).unwrap_or(image.num_items());
         let bg_color = self.custom_bg_color.unwrap_or(
             if self.display.is_transparent() || self.num_empty_selections < 2 {
                 wc.settings.image_bg_color
@@ -227,10 +245,10 @@ impl ImagePickerWidget {
         // scroll to selected image if changed
         if let Some(scroll_to_pos) = if self.selected_image_l_changed {
             self.selected_image_l_changed = false;
-            Some(self.selection_to_ui_pos(self.get_selected_image_l(), image_indices))
+            Some(self.selection_to_ui_pos(self.get_selected_image_l(), display_image_indices(&display)))
         } else if self.selected_image_r_changed {
             self.selected_image_r_changed = false;
-            Some(self.selection_to_ui_pos(self.get_selected_image_r(), image_indices))
+            Some(self.selection_to_ui_pos(self.get_selected_image_r(), display_image_indices(&display)))
         } else {
             None
         } {
@@ -263,15 +281,24 @@ impl ImagePickerWidget {
             // draw items
             let slot = image.texture_slot(self.display.is_transparent(), false);
             let texture = image.texture(wc.tex_man, wc.egui.ctx, slot);
-            if let Some(image_indices) = image_indices && ! image_indices.is_empty() {
+            if let Some(image_indices) = display_image_indices(&display) && ! image_indices.is_empty() {
                 for (i, &item) in image_indices.iter().enumerate() {
                     let uv = image.get_item_uv(item);
                     let pos = Vec2::new(0.0, i as f32 * zoomed_item_size.y);
                     let item_rect = Rect::from_min_size(images_rect.min + pos, zoomed_item_size);
                     egui::Image::from_texture((texture.id(), shown_image_size)).uv(uv).paint_at(ui, item_rect);
+                    if let Some(marker) = display_image_marker(&display) {
+                        marker(item, ui, item_rect.min);
+                    }
                 }
             } else {
                 egui::Image::from_texture((texture.id(), shown_image_size)).uv(super::FULL_UV).paint_at(ui, images_rect);
+                if let Some(marker) = display_image_marker(&display) {
+                    for item in 0..image.num_items() {
+                        let pos = Vec2::new(0.0, item as f32 * zoomed_item_size.y);
+                        marker(item, ui, images_rect.min + pos);
+                    }
+                }
             }
             if self.num_empty_selections > 1 {
                 let image = STATIC_IMAGES.no_change_tile();
@@ -290,7 +317,7 @@ impl ImagePickerWidget {
                     &painter,
                     Rect::from_min_size(canvas_rect.min, zoomed_item_size),
                     self.get_selected_image_r(),
-                    image_indices,
+                    display_image_indices(&display),
                     3.0,
                     (Color32::RED, Color32::WHITE)
                 );
@@ -299,7 +326,7 @@ impl ImagePickerWidget {
                 &painter,
                 Rect::from_min_size(canvas_rect.min, zoomed_item_size),
                 self.get_selected_image_l(),
-                image_indices,
+                display_image_indices(&display),
                 0.0,
                 (Color32::BLUE, Color32::WHITE)
             );
@@ -314,7 +341,7 @@ impl ImagePickerWidget {
                 let frame_size = zoom * image.get_item_size();
                 let selection = self.ui_pos_to_selection(
                     f32::min((pos.y / frame_size.y).floor(), (num_items_shown + self.num_empty_selections - 1) as f32),
-                    image_indices
+                    display_image_indices(&display)
                 );
                 if resp.inner.dragged_by(egui::PointerButton::Primary) {
                     self.selected_image_l.insert(self.selection_set, selection);

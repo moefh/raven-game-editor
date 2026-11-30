@@ -34,6 +34,7 @@ use super::widgets::{
     ColorPickerWidget,
     ColorPickerResponse,
     ImagePickerWidget,
+    ImagePickerDisplayOptions,
     ImagePickerSelection,
     ImageEditorWidget,
     ImageDrawingTool,
@@ -515,10 +516,13 @@ impl Editor {
             ui.add_space(2.0);
             self.image_picker.zoom = Some(80.0 / sprite.width as f32);
             self.image_picker.display = self.image_editor.display;
-            let image_indices = if self.frame_collection_indices.is_empty() { None } else {
-                Some(self.frame_collection_indices.as_ref())
+            let image_picker_display = ImagePickerDisplayOptions {
+                image_indices: if self.frame_collection_indices.is_empty() { None } else {
+                    Some(self.frame_collection_indices.as_ref())
+                },
+                ..ImagePickerDisplayOptions::default()
             };
-            self.image_picker.show(ui, wc, sprite, image_indices);
+            self.image_picker.show(ui, wc, sprite, Some(image_picker_display));
             if let ImagePickerSelection::Some(selected_image) = self.image_picker.get_selected_image_l() {
                 self.image_editor.set_selected_image(selected_image, sprite);
             }
