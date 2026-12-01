@@ -59,6 +59,11 @@ impl DarknessState {
         }
     }
 
+    pub fn clear(&mut self) {
+        self.enabled = false;
+        self.control_enabled = false;
+    }
+
     pub fn tick_engine(&mut self) {
         if ! self.control_enabled {
             return;

@@ -716,6 +716,7 @@ impl GameRunnerWidget {
         self.map_animation_step = 0;
         self.state.clear();
         self.cutscene.clear();
+        self.darkness.clear();
         self.player.clear();
         self.enemies.clear();
         self.bullets.clear();
