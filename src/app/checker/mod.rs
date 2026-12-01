@@ -10,7 +10,7 @@ mod world;
 use std::collections::BTreeMap;
 
 pub const SCREEN_WIDTH: u32 = 320;
-pub const SCREEN_HEIGHT: u32 = 240;
+pub const SCREEN_HEIGHT: u32 = 240 - 32;
 
 use crate::platform::current_time_as_string;
 use crate::data_store::{
