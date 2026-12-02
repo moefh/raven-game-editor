@@ -85,7 +85,7 @@ impl WallClimber {
                 if self.wait <= 0 {
                     self.go_state(State::Blink, enemy, 0);
                 } else {
-                    match enemy.try_walk(enemy.direction.dx(), 0, game_state, anim) {
+                    match enemy.try_h_walk(enemy.direction.dx(), 0, game_state, anim) {
                         WalkResult::Free | WalkResult::UpRamp => {}
                         WalkResult::Fall => {
                             enemy.direction = enemy.direction.flip();
@@ -106,7 +106,7 @@ impl WallClimber {
                 }
             }
             State::ClimbUp => {
-                match enemy.try_vert_walk(0, -1, game_state, anim) {
+                match enemy.try_v_walk(0, -1, game_state, anim) {
                     VertWalkResult::Free => {}
                     VertWalkResult::Fall => {
                         self.go_state(State::Fall, enemy, 0);
@@ -117,7 +117,7 @@ impl WallClimber {
                 }
             }
             State::ClimbDown => {
-                match enemy.try_vert_walk(0, 1, game_state, anim) {
+                match enemy.try_v_walk(0, 1, game_state, anim) {
                     VertWalkResult::Free => {}
                     VertWalkResult::Fall => {
                         self.go_state(State::Fall, enemy, 0);

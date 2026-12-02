@@ -195,7 +195,7 @@ impl EnemyInfo {
         }
     }
 
-    fn try_walk(
+    fn try_h_walk(
         &mut self,
         dx: i32,
         dy: i32,
@@ -230,7 +230,7 @@ impl EnemyInfo {
         }
     }
 
-    fn try_vert_walk(
+    fn try_v_walk(
         &mut self,
         dx: i32,
         dy: i32,
@@ -270,14 +270,14 @@ impl EnemyInfo {
         game_state: &GameRunnerState,
         anim: &SpriteAnimation,
     ) -> bool {
-        match self.try_walk(dx, dy, game_state, anim) {
+        match self.try_h_walk(dx, dy, game_state, anim) {
             WalkResult::UpRamp | WalkResult::Free => {
+                false
+            }
+            _ => {
                 self.direction = self.direction.flip();
                 self.anim_frame = 0;
                 true
-            }
-            _ => {
-                false
             }
         }
     }
