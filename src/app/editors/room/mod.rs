@@ -1625,7 +1625,7 @@ impl Editor {
 
             RoomCutsceneActionType::SetPlayerDarkness { radius, fall_off, off_x, off_y } => {
                 ui.label("Radius:");
-                ui.add(egui::DragValue::new(radius).speed(1.0).range(0..=u16::MAX));
+                ui.add(egui::DragValue::new(radius).speed(1.0).range(0..=1000));
                 ui.end_row();
 
                 ui.label("Fall off:");
@@ -1657,7 +1657,7 @@ impl Editor {
 
             RoomCutsceneActionType::ResizePlayerDarkness { radius, speed } => {
                 ui.label("Radius:");
-                ui.add(egui::DragValue::new(radius).speed(1.0).range(0..=u16::MAX));
+                ui.add(egui::DragValue::new(radius).speed(1.0).range(0..=1000));
                 ui.end_row();
 
                 ui.label("Speed:");
