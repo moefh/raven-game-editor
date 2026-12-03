@@ -208,7 +208,6 @@ fn check_room_project_table_refs(
                 RoomCutsceneActionType::SetHudEnabled {..} => {}
                 RoomCutsceneActionType::WaitFrames {..} => {}
                 RoomCutsceneActionType::WaitPlayerAnimationEnd {} => {}
-                RoomCutsceneActionType::DispelDarkness {..} => {}
                 RoomCutsceneActionType::SetPlayerDarkness {..} => {}
                 RoomCutsceneActionType::MovePlayerDarkness {..} => {}
                 RoomCutsceneActionType::ResizePlayerDarkness {..} => {}

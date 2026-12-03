@@ -225,9 +225,6 @@ static CUTSCENE_ACTION_VALUE_TYPES: LazyLock<HashMap<String,ValueDefStruct>> = L
         ])),
         (String::from("wait_player_anim_end"), ValueDefStruct::new(vec![
         ])),
-        (String::from("dispel_darkness"), ValueDefStruct::new(vec![
-            (String::from("speed"), ValueDef::U16),
-        ])),
         (String::from("set_player_darkness"), ValueDefStruct::new(vec![
             (String::from("radius"), ValueDef::U16),
             (String::from("fall_off"), ValueDef::U8),
@@ -609,13 +606,6 @@ fn conv_action_wait_player_animation_end(_data: &ValueStruct, _project_data: &Pr
     Ok(RoomCutsceneActionType::WaitPlayerAnimationEnd {})
 }
 
-fn conv_action_dispel_darkness(data: &ValueStruct, _project_data: &ProjectData) -> Result<RoomCutsceneActionType> {
-    let speed = data.get_u16("speed")?;
-    Ok(RoomCutsceneActionType::DispelDarkness {
-        speed,
-    })
-}
-
 fn conv_action_set_player_darkness(data: &ValueStruct, _project_data: &ProjectData) -> Result<RoomCutsceneActionType> {
     let radius = data.get_u16("radius")?;
     let fall_off = data.get_u8("fall_off")?;
@@ -681,8 +671,6 @@ fn conv_action(action: &ValueStruct, project_data: &ProjectData) -> Result<RoomC
         conv_action_wait_frames(type_data, project_data)?
     } else if RoomCutsceneActionTypeIdent::WaitPlayerAnimationEnd.matches_enum_ident(&action_type.name, prefix) {
         conv_action_wait_player_animation_end(type_data, project_data)?
-    } else if RoomCutsceneActionTypeIdent::DispelDarkness.matches_enum_ident(&action_type.name, prefix) {
-        conv_action_dispel_darkness(type_data, project_data)?
     } else if RoomCutsceneActionTypeIdent::SetPlayerDarkness.matches_enum_ident(&action_type.name, prefix) {
         conv_action_set_player_darkness(type_data, project_data)?
     } else if RoomCutsceneActionTypeIdent::MovePlayerDarkness.matches_enum_ident(&action_type.name, prefix) {

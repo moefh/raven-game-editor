@@ -46,7 +46,7 @@ impl Bullet {
             for enemy in enemies.iter_mut() {
                 if enemy.info.health != 0 &&
                     enemy.info.health != u16::MAX &&
-                    let Some(e_anim) = store.assets.animations.get(&enemy.info.anim_id) {
+                    let Some(e_anim) = enemy.info.anim.get_anim(store) {
                         let e_rect = CollisionRect::new(enemy.info.x, enemy.info.y, e_anim.clip_rect.w, e_anim.clip_rect.h);
                         if rect.intersects_rect(&e_rect) {
                             enemy.damage(self.damage);

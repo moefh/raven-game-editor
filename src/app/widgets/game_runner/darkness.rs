@@ -65,10 +65,10 @@ impl DarknessState {
     }
 
     pub fn tick_engine(&mut self) {
-        if ! self.control_enabled {
+        if ! self.enabled || ! self.control_enabled {
             return;
         }
-        if ! self.enabled || (self.delta_radius == 0 && self.delta_offset_x == 0 && self.delta_offset_y == 0) {
+        if self.delta_radius == 0 && self.delta_offset_x == 0 && self.delta_offset_y == 0 {
             self.control_enabled = false;
             return;
         }
@@ -80,7 +80,7 @@ impl DarknessState {
                     self.radius = self.target_radius;
                     self.delta_radius = 0;
                 }
-            if self.radius>>8 >= GameRunnerWidget::WIDTH {
+            if self.radius <= 0 || self.radius>>8 >= GameRunnerWidget::WIDTH {
                 self.enabled = false;
             } else {
                 self.load_circle(self.radius >> 8);
@@ -113,9 +113,9 @@ impl DarknessState {
     }
 
     fn load_circle(&mut self, radius: i32) {
-        if radius <= 0 { return; }
         let radius = radius.clamp(0, Self::MAX_RADIUS as i32);
         self.radius = radius << 8;
+        if self.radius == 0 { return; }
 
         self.shape_changed = true;
         self.shape.pixels.width = (2*radius + 1) as u32;
@@ -145,17 +145,6 @@ impl DarknessState {
                 x -= 1;
             }
         }
-    }
-
-    pub fn dispel(&mut self, speed: u16) {
-        if ! self.enabled { return; }
-        self.delta_radius = speed as i32;
-        self.target_radius = 320<<8;
-        if ! self.control_enabled {
-            self.delta_offset_x = 0;
-            self.delta_offset_y = 0;
-        }
-        self.control_enabled = true;
     }
 
     pub fn set_at_player(&mut self, radius: u16, fall_off: u8, off_x: i8, off_y: i8) {
@@ -222,6 +211,14 @@ impl DarknessState {
         player: &Player,
         draw_info: &DrawInfo,
     ) {
+        if self.radius <= 0 {
+            const WIDTH: i32 = GameRunnerWidget::WIDTH;
+            const HEIGHT: i32 = GameRunnerWidget::HEIGHT;
+            let screen_x = draw_info.room_pos.0;
+            let screen_y = draw_info.room_pos.1;
+            Self::dark_rect(ui, draw_info, screen_x, screen_y, screen_x + WIDTH, screen_y + HEIGHT);
+            return;
+        }
         let image_size = egui::Vec2::new(self.shape.pixels.width as f32, self.shape.pixels.height as f32);
         let image_uv = self.shape.get_item_uv(0);
 

@@ -40,6 +40,10 @@ impl CutsceneState {
         }
     }
 
+    pub fn is_enabled(&self) -> bool {
+        self.cutscene_index.is_some()
+    }
+
     pub fn clear(&mut self) {
         self.cutscene_index = None;
     }
@@ -59,11 +63,6 @@ impl CutsceneState {
         if let Some(action) = cutscene.actions.get(self.action_index) {
             match action.action_type {
                 RoomCutsceneActionType::Unknown {..} => {
-                    true
-                }
-
-                RoomCutsceneActionType::DispelDarkness { speed } => {
-                    data.darkness.dispel(speed);
                     true
                 }
 

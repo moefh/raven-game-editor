@@ -61,6 +61,15 @@ impl Animation {
         self.aloop = 0;
     }
 
+    pub fn is_at_end(&self, anim: &SpriteAnimation) -> bool {
+        if let Some(cur_loop) = anim.loops.get(self.aloop).or_else(|| anim.loops.first()) {
+            let loop_frame = (self.frame + cur_loop.frame_speed as u32) >> 8;
+            loop_frame as usize >= cur_loop.frame_indices.len()
+        } else {
+            true
+        }
+    }
+
     pub fn get_anim<'a>(&self, store: &'a DataStore) -> Option<&'a SpriteAnimation> {
         self.sprite_anim_id.and_then(|anim_id| store.assets.animations.get(&anim_id))
     }
@@ -104,6 +113,18 @@ impl Animation {
         store: &DataStore,
         draw_info: &DrawInfo,
     ) {
+        self.draw_tinted(ui, wc, draw, store, draw_info, None);
+    }
+
+    pub fn draw_tinted(
+        &mut self,
+        ui: &mut egui::Ui,
+        wc: &mut WindowContext,
+        draw: &AnimationDrawInfo,
+        store: &DataStore,
+        draw_info: &DrawInfo,
+        tint: Option<egui::Color32>,
+    ) {
         if let Some(anim_id) = self.sprite_anim_id &&
             let Some(anim) = store.assets.animations.get(&anim_id) &&
             let Some(sprite) = store.assets.sprites.get(&anim.sprite_id) {
@@ -133,7 +154,14 @@ impl Animation {
                     draw_info.zoom * sprite_size
                 );
                 let texture = sprite.texture(wc.tex_man, wc.egui.ctx, TextureSlot::Transparent);
-                egui::Image::from_texture((texture.id(), sprite_size)).uv(sprite_uv).paint_at(ui, draw_rect);
+                match tint {
+                    Some(tint) => {
+                        egui::Image::from_texture((texture.id(), sprite_size)).tint(tint).uv(sprite_uv).paint_at(ui, draw_rect);
+                    }
+                    None => {
+                        egui::Image::from_texture((texture.id(), sprite_size)).uv(sprite_uv).paint_at(ui, draw_rect);
+                    }
+                }
             }
     }
 }

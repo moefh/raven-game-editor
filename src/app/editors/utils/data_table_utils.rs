@@ -307,7 +307,6 @@ pub fn fix_after_data_table_item_removed(
                     }
                     RoomCutsceneActionType::Unknown {..} |
                     RoomCutsceneActionType::SetHudEnabled {..} |
-                    RoomCutsceneActionType::DispelDarkness {..} |
                     RoomCutsceneActionType::SetPlayerDarkness {..} |
                     RoomCutsceneActionType::MovePlayerDarkness {..} |
                     RoomCutsceneActionType::ResizePlayerDarkness {..} |
@@ -463,7 +462,6 @@ pub fn fix_after_data_table_items_swapped(
                     }
                     RoomCutsceneActionType::Unknown {..} |
                     RoomCutsceneActionType::SetHudEnabled {..} |
-                    RoomCutsceneActionType::DispelDarkness {..} |
                     RoomCutsceneActionType::SetPlayerDarkness {..} |
                     RoomCutsceneActionType::MovePlayerDarkness {..} |
                     RoomCutsceneActionType::ResizePlayerDarkness {..} |

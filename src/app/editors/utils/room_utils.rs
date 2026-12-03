@@ -356,7 +356,6 @@ pub enum RoomCutsceneActionTypeSel {
     Unknown,
     WaitFrames,
     WaitPlayerAnimationEnd,
-    DispelDarkness,
     SetPlayerDarkness,
     MovePlayerDarkness,
     ResizePlayerDarkness,
@@ -371,7 +370,6 @@ impl RoomCutsceneActionTypeSel {
             RoomCutsceneActionTypeSel::Unknown,
             RoomCutsceneActionTypeSel::WaitFrames,
             RoomCutsceneActionTypeSel::WaitPlayerAnimationEnd,
-            RoomCutsceneActionTypeSel::DispelDarkness,
             RoomCutsceneActionTypeSel::SetPlayerDarkness,
             RoomCutsceneActionTypeSel::MovePlayerDarkness,
             RoomCutsceneActionTypeSel::ResizePlayerDarkness,
@@ -386,7 +384,6 @@ impl RoomCutsceneActionTypeSel {
             RoomCutsceneActionType::Unknown { .. } => { RoomCutsceneActionTypeSel::Unknown }
             RoomCutsceneActionType::WaitFrames { .. } => { RoomCutsceneActionTypeSel::WaitFrames }
             RoomCutsceneActionType::WaitPlayerAnimationEnd { .. } => { RoomCutsceneActionTypeSel::WaitPlayerAnimationEnd }
-            RoomCutsceneActionType::DispelDarkness { .. } => { RoomCutsceneActionTypeSel::DispelDarkness }
             RoomCutsceneActionType::SetPlayerDarkness { .. } => { RoomCutsceneActionTypeSel::SetPlayerDarkness }
             RoomCutsceneActionType::MovePlayerDarkness { .. } => { RoomCutsceneActionTypeSel::MovePlayerDarkness }
             RoomCutsceneActionType::ResizePlayerDarkness { .. } => { RoomCutsceneActionTypeSel::ResizePlayerDarkness }
@@ -426,15 +423,6 @@ impl RoomCutsceneActionTypeSel {
                 RoomCutsceneActionType::WaitPlayerAnimationEnd {..}
             ) => {
                 *action_type = RoomCutsceneActionType::WaitPlayerAnimationEnd {};
-                true
-            }
-            RoomCutsceneActionTypeSel::DispelDarkness if ! matches!(
-                action_type,
-                RoomCutsceneActionType::DispelDarkness {..}
-            ) => {
-                *action_type = RoomCutsceneActionType::DispelDarkness {
-                    speed: 256,
-                };
                 true
             }
             RoomCutsceneActionTypeSel::SetPlayerDarkness if ! matches!(
@@ -506,7 +494,6 @@ impl RoomCutsceneActionTypeSel {
             RoomCutsceneActionTypeSel::Unknown => { "any" }
             RoomCutsceneActionTypeSel::WaitFrames => { "wait" }
             RoomCutsceneActionTypeSel::WaitPlayerAnimationEnd => { "wait player anim" }
-            RoomCutsceneActionTypeSel::DispelDarkness => { "dispel darkness" }
             RoomCutsceneActionTypeSel::SetPlayerDarkness => { "set player darkness" }
             RoomCutsceneActionTypeSel::MovePlayerDarkness => { "move player darkness" }
             RoomCutsceneActionTypeSel::ResizePlayerDarkness => { "resize player darkness" }

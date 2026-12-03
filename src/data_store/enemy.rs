@@ -43,6 +43,8 @@ pub struct Enemy {
     pub anim_id: DataAssetId,
     pub enemy_type: EnemyType,
     pub health: u16,
+    pub damage1: u16,
+    pub damage2: u16,
 }
 
 impl Enemy {
@@ -52,6 +54,8 @@ impl Enemy {
             anim_id,
             enemy_type: EnemyType::Walker,
             health: 16,
+            damage1: 1,
+            damage2: 1,
         }
     }
 }
@@ -62,6 +66,8 @@ impl super::HashedData for Enemy {
         hasher.add_asset_id(self.anim_id);
         hasher.add_u16(self.enemy_type.value());
         hasher.add_u16(self.health);
+        hasher.add_u16(self.damage1);
+        hasher.add_u16(self.damage2);
     }
 }
 
@@ -72,6 +78,8 @@ impl super::DuplicableAsset<Enemy> for Enemy {
             anim_id: self.anim_id,
             enemy_type: self.enemy_type,
             health: self.health,
+            damage1: self.damage1,
+            damage2: self.damage2,
         }
     }
 }
@@ -80,7 +88,7 @@ impl super::GenericAsset for Enemy {
     fn asset(&self) -> &super::DataAsset { &self.asset }
 
     fn data_size(&self) -> usize {
-        // sprite_animation_index(2) + enemy_type(2) + health(2)
-        2 + 2 + 2
+        // sprite_animation_index(2) + u16(2) * (type + health + damage1 + damage2)
+        2usize + 2usize * 4
     }
 }

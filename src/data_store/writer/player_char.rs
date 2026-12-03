@@ -113,6 +113,8 @@ pub fn write_player_chars(writer: &ProjectDataWriter, player_char_ids: &[DataAss
                 font_type_lower, font_ident
             ));
             writer.write(format!("    {},\n", gamepad_sprite_ident));
+            writer.write(format!("    {},\n", player_char.base_health));
+            writer.write(format!("    {},\n", player_char.health_pickup_id));
             writer.write(format!(
                 "    {}, {}, {}_player_char_suits_{}, {}_player_char_weapons_{}\n",
                 player_char.suits.len(),

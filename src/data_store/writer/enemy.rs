@@ -24,10 +24,12 @@ pub fn write_enemies(writer: &ProjectDataWriter, enemy_ids: &[DataAssetId]) -> R
         if let Some(enemy) = writer.store.assets.enemies.get(id) {
             let anim_ident = writer.ident.get_asset_ident(DataAssetType::SpriteAnimation, enemy.anim_id)?;
             writer.write(format!(
-                "  {{ {}, {}, {} }},\n",
+                "  {{ {}, {}, {}, {}, {} }},\n",
                 enemy.enemy_type.value(),
                 anim_ident,
                 enemy.health,
+                enemy.damage1,
+                enemy.damage2,
             ));
         }
     }

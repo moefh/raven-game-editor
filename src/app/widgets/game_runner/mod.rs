@@ -41,6 +41,7 @@ use crate::data_store::{
     PlayerChar,
 };
 use crate::image::{
+    colors,
     ImageCollection,
     TextureSlot,
 };
@@ -137,6 +138,9 @@ struct RoomChangeInfo {
 }
 
 pub enum GameRunnerAction {
+    DamagePlayer {
+        damage: u16,
+    },
     ActivateEffect {
         effect_id: u16,
     },
@@ -614,6 +618,9 @@ impl GameRunnerWidget {
         store: &DataStore
     ) {
         match action {
+            GameRunnerAction::DamagePlayer { damage } => {
+                self.player.damage(*damage);
+            }
             GameRunnerAction::ActivateEffect { effect_id } => {
                 self.state.activate_effect(*effect_id, game_assets, &mut self.enemies, store);
             }
@@ -653,17 +660,27 @@ impl GameRunnerWidget {
         }
     }
 
+    fn stop_cutscene(&mut self, abort: bool) {
+        self.cutscene.clear();
+        self.state.hud_disabled = false;
+        if self.darkness.enabled && (abort || (! self.darkness.control_enabled || self.darkness.delta_radius <= 0)) {
+            self.darkness.enabled = false;
+        }
+    }
+
     fn tick_engine(
         &mut self,
         wc: &mut WindowContext,
         game_assets: &mut GameAssets,
         store: &DataStore
     ) -> Option<RoomChangeInfo> {
-        if self.cutscene.tick_engine(game_assets, store, &mut self.state, &mut self.player, &mut self.enemies, &mut self.darkness) {
-            self.cutscene.clear();
-            self.state.hud_disabled = false;
+        if self.cutscene.is_enabled() &&
+            self.cutscene.tick_engine(game_assets, store, &mut self.state, &mut self.player, &mut self.enemies, &mut self.darkness) {
+                self.stop_cutscene(false);
+            }
+        if self.darkness.enabled {
+            self.darkness.tick_engine();
         }
-        self.darkness.tick_engine();
 
         for delay in self.state.acquired_pickups.values_mut() {
             if *delay != 0 && *delay != u16::MAX { *delay -= 1; }
@@ -791,14 +808,31 @@ impl GameRunnerWidget {
         }
     }
 
+    fn draw_rect(
+        ui: &mut egui::Ui,
+        x: i16,
+        y: i16,
+        width: i16,
+        height: i16,
+        color: u8,
+        draw_info: &DrawInfo,
+    ) {
+        let rect = egui::Rect::from_min_size(
+            draw_info.pos + draw_info.zoom * egui::Vec2::new(x as f32, y as f32),
+            draw_info.zoom * egui::Vec2::new(width as f32, height as f32),
+        );
+        ui.painter().rect_filled(rect, egui::CornerRadius::ZERO, colors::color_to_rgb(color));
+    }
+
     fn draw_sprite(
-        &self,
         ui: &mut egui::Ui,
         wc: &mut WindowContext,
         sprite: &Sprite,
-        sprite_pos: Vec2,
+        x: i16,
+        y: i16,
         draw_info: &DrawInfo,
     ) {
+        let sprite_pos = egui::Vec2::new(x as f32, y as f32);
         let sprite_size = egui::Vec2::new(sprite.width as f32, sprite.height as f32);
         let sprite_uv = sprite.get_item_uv(0);
 
@@ -819,7 +853,6 @@ impl GameRunnerWidget {
         draw_info: &DrawInfo,
     ) {
         for trigger in &game_assets.room.triggers {
-            let trigger_pos = Vec2::new(trigger.x as f32, trigger.y as f32);
             match trigger.trigger_type {
                 RoomTriggerType::GetUpgrade { get_upgrade_id, req_flag_id } => {
                     let has_flag_requirements = req_flag_id == u16::MAX || self.state.is_flag_set(req_flag_id);
@@ -827,7 +860,7 @@ impl GameRunnerWidget {
                         ! self.state.acquired_upgrade_ids.contains(&get_upgrade_id) &&
                         let Some(item) = store.tables.upgrade.items.get(get_upgrade_id as usize) &&
                         let Some(sprite) = store.assets.sprites.get(&item.sprite_id) {
-                            self.draw_sprite(ui, wc, sprite, trigger_pos, draw_info);
+                            Self::draw_sprite(ui, wc, sprite, trigger.x, trigger.y, draw_info);
                         }
                 }
 
@@ -837,7 +870,7 @@ impl GameRunnerWidget {
                         ! self.state.acquired_collectable_ids.contains(&get_collectable_id) &&
                         let Some(item) = store.tables.collectable.items.get(get_collectable_id as usize) &&
                         let Some(sprite) = store.assets.sprites.get(&item.sprite_id) {
-                            self.draw_sprite(ui, wc, sprite, trigger_pos, draw_info);
+                            Self::draw_sprite(ui, wc, sprite, trigger.x, trigger.y, draw_info);
                         }
                 }
 
@@ -845,7 +878,7 @@ impl GameRunnerWidget {
                     if self.state.acquired_pickups.get(&trigger.trigger_id).unwrap_or(&u16::MAX) == &0 &&
                         let Some(item) = store.tables.pickup.items.get(get_pickup_id as usize) &&
                         let Some(sprite) = store.assets.sprites.get(&item.sprite_id) {
-                            self.draw_sprite(ui, wc, sprite, trigger_pos, draw_info);
+                            Self::draw_sprite(ui, wc, sprite, trigger.x, trigger.y, draw_info);
                         }
                 }
 
@@ -924,6 +957,32 @@ impl GameRunnerWidget {
         egui::Vec2::new(para_x as f32, para_y as f32)
     }
 
+    fn draw_hud(&mut self,
+        ui: &mut egui::Ui,
+        wc: &mut WindowContext,
+        store: &DataStore,
+        game_assets: &GameAssets,
+        draw_info: &DrawInfo,
+    ) {
+        let header_rect = Rect::from_min_size(
+            draw_info.pos,
+            draw_info.zoom * Vec2::new(Self::WIDTH as f32, Self::HUD_HEIGHT as f32),
+        );
+        ui.painter().rect_filled(header_rect, egui::CornerRadius::ZERO, egui::Color32::from_rgb(0, 0, 0));
+        if ! self.state.hud_disabled {
+            let energy_x = 2;
+            let energy_y = 0;
+            if self.player.health != 0 {
+                let energy_bar_h = (16 * self.player.health / game_assets.player_char.base_health).clamp(1, 16) as i16;
+                let energy_bar_y = (16 - energy_bar_h).clamp(0, 16) + 8;
+                Self::draw_rect(ui, energy_x, energy_y + energy_bar_y, 32, energy_bar_h, 0x07, draw_info);
+            }
+            if let Some(energy_sprite) = self.screen_ui.energy_sprite.and_then(|id| store.assets.sprites.get(&id)) {
+                Self::draw_sprite(ui, wc, energy_sprite, energy_x, energy_y, draw_info);
+            }
+        }
+    }
+
     fn draw_screen(
         &mut self,
         ui: &mut egui::Ui,
@@ -986,7 +1045,7 @@ impl GameRunnerWidget {
         }
         self.player.draw_weapon(ui, wc, store, game_assets, &draw_info);
         for enemy in self.enemies.iter_mut() {
-            enemy.draw(ui, wc, store, draw_map_info.pos, zoom);
+            enemy.draw(ui, wc, store, &draw_info);
         }
         self.draw_room_fg(ui, wc, game_assets, store, &draw_map_info);
         for fx_display in self.fx_display.iter_mut() {
@@ -1005,23 +1064,7 @@ impl GameRunnerWidget {
 
         draw_room_trigger_prompts(ui, wc, &self.state, game_assets, &self.player, store, &draw_info);
 
-        // header
-        let header_rect = Rect::from_min_max(
-            screen_rect.min,
-            Pos2::new(screen_rect.max.x, screen_rect.min.y + room_top)
-        );
-        ui.painter().rect_filled(header_rect, egui::CornerRadius::ZERO, egui::Color32::from_rgb(0, 0, 0));
-        if ! self.state.hud_disabled &&
-            let Some(sprite) = self.screen_ui.energy_sprite.and_then(|id| store.assets.sprites.get(&id)) {
-                let sprite_uv = sprite.get_item_uv(0);
-                let sprite_size = egui::Vec2::new(sprite.width as f32, sprite.height as f32);
-                let draw_rect = egui::Rect::from_min_size(
-                    full_draw_info.pos + full_draw_info.zoom * egui::Vec2::new(2.0, 0.0),
-                    full_draw_info.zoom * sprite_size
-                );
-                let texture = sprite.texture(wc.tex_man, wc.egui.ctx, TextureSlot::Opaque);
-                egui::Image::from_texture((texture.id(), sprite_size)).uv(sprite_uv).paint_at(ui, draw_rect);
-            }
+        self.draw_hud(ui, wc, store, game_assets, &full_draw_info);
     }
 
     fn check_room_size(&self, game_assets: &GameAssets, store: &DataStore) -> bool {
@@ -1052,7 +1095,11 @@ impl GameRunnerWidget {
             if wc.is_window_on_top(window_id) {
                 self.controller.update(ui, wc);
             }
-            if self.cutscene.cutscene_index.is_none() {
+            if self.cutscene.is_enabled() {
+                if self.controller.held(INTERACT_BUTTON) {
+                    self.stop_cutscene(true);
+                }
+            } else {
                 self.player.control(&self.controller, self.frame_counter, &game_assets);
             }
             if let Some(room_change) = self.tick_engine(wc, &mut game_assets, store) &&

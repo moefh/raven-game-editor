@@ -172,7 +172,6 @@ enum $<PREFIX>_ROOM_ACTION_TYPE {
    $<PREFIX>_ROOM_ACTION_TYPE_UNKNOWN,
    $<PREFIX>_ROOM_ACTION_TYPE_WAIT_FRAMES,
    $<PREFIX>_ROOM_ACTION_TYPE_WAIT_PLAYER_ANIM_END,
-   $<PREFIX>_ROOM_ACTION_TYPE_DISPEL_DARKNESS,
    $<PREFIX>_ROOM_ACTION_TYPE_SET_PLAYER_DARKNESS,
    $<PREFIX>_ROOM_ACTION_TYPE_MOVE_PLAYER_DARKNESS,
    $<PREFIX>_ROOM_ACTION_TYPE_RESIZE_PLAYER_DARKNESS,
@@ -225,9 +224,6 @@ struct $<PREFIX>_ROOM_CUTSCENE_ACTION {
         } wait_frames;
         struct {
         } wait_player_anim_end;
-        struct {
-            uint16_t speed;
-        } dispel_darkness;
         struct {
             uint16_t radius;
             uint8_t fall_off;

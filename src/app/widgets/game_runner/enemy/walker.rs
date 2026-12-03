@@ -9,7 +9,10 @@ use super::{
     EnemyAnimLoop,
     GameAssets,
 };
-use super::super::GameRunnerState;
+use super::super::{
+    GameRunnerState,
+    GameRunnerAction,
+};
 
 pub struct Walker {}
 
@@ -22,11 +25,16 @@ impl Walker {
     pub fn update(
         &mut self,
         enemy: &mut EnemyInfo,
-        _player: &Player,
-        game_state: &GameRunnerState,
+        player: &Player,
+        store: &DataStore,
+        game_state: &mut GameRunnerState,
         _game_assets: &GameAssets,
         anim: &SpriteAnimation,
     ) {
         enemy.walk_but_turn_on_bump_or_edge(enemy.direction.dx(), 0, game_state, anim);
+
+        if player.damage_frames_left == 0 && enemy.check_player_collision(player, store) {
+            game_state.actions.push(GameRunnerAction::DamagePlayer { damage: enemy.damage });
+        }
     }
 }

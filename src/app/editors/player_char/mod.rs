@@ -566,6 +566,19 @@ impl Editor {
                             &mut player_char.gamepad_sprite_id
                         );
                         ui.end_row();
+
+                        ui.label("Base health:");
+                        ui.add(egui::DragValue::new(&mut player_char.base_health).speed(1.0).range(0..=u16::MAX));
+                        ui.end_row();
+
+                        ui.label("Health pickup:");
+                        Self::show_table_item_id_editor(
+                            ui,
+                            "weapon_ammo_pickup",
+                            &mut player_char.health_pickup_id,
+                            &assets.tables.pickup
+                        );
+                        ui.end_row();
                     });
             });
         });

@@ -1623,12 +1623,6 @@ impl Editor {
             RoomCutsceneActionType::WaitPlayerAnimationEnd {} => {
             }
 
-            RoomCutsceneActionType::DispelDarkness { speed } => {
-                ui.label("Speed:");
-                ui.add(egui::DragValue::new(speed).speed(1.0).range(0..=u16::MAX));
-                ui.end_row();
-            }
-
             RoomCutsceneActionType::SetPlayerDarkness { radius, fall_off, off_x, off_y } => {
                 ui.label("Radius:");
                 ui.add(egui::DragValue::new(radius).speed(1.0).range(0..=u16::MAX));
@@ -1663,7 +1657,7 @@ impl Editor {
 
             RoomCutsceneActionType::ResizePlayerDarkness { radius, speed } => {
                 ui.label("Radius:");
-                ui.add(egui::DragValue::new(radius).speed(1.0).range(i8::MIN..=i8::MAX));
+                ui.add(egui::DragValue::new(radius).speed(1.0).range(0..=u16::MAX));
                 ui.end_row();
 
                 ui.label("Speed:");

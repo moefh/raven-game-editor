@@ -31,6 +31,7 @@ impl Floater {
         &mut self,
         enemy: &mut EnemyInfo,
         _player: &Player,
+        _store: &DataStore,
         _game_state: &GameRunnerState,
         _game_assets: &GameAssets,
         _anim: &SpriteAnimation,

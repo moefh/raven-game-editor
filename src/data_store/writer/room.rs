@@ -252,12 +252,6 @@ fn write_room_cutscenes(writer: &ProjectDataWriter, room: &Room, name_id: &str) 
                         "    .wait_player_anim_end = {}\n",
                     );
                 }
-                RoomCutsceneActionType::DispelDarkness { speed } => {
-                    writer.write(format!(
-                        "    .dispel_darkness = {{ {} }}\n",
-                        speed,
-                    ));
-                }
                 RoomCutsceneActionType::SetPlayerDarkness { radius, fall_off, off_x, off_y } => {
                     writer.write(format!(
                         "    .set_player_darkness = {{ {}, {}, {}, {} }}\n",

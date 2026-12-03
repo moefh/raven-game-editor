@@ -97,6 +97,8 @@ pub struct PlayerChar {
     pub asset: super::DataAsset,
     pub font_id: FontDataAssetId,
     pub gamepad_sprite_id: DataAssetId,
+    pub base_health: u16,
+    pub health_pickup_id: u16,   // pickup table item or 0xffff
     pub suits: Vec<PlayerCharSuit>,
     pub weapons: Vec<PlayerCharWeapon>,
 }
@@ -107,6 +109,8 @@ impl PlayerChar {
             asset: super::DataAsset::new(super::DataAssetType::PlayerChar, id, name),
             font_id: FontDataAssetId::Fixed(font_id),
             gamepad_sprite_id,
+            base_health: 100,
+            health_pickup_id: u16::MAX,
             suits: Vec::new(),
             weapons: Vec::new(),
         }
@@ -118,6 +122,8 @@ impl super::HashedData for PlayerChar {
         hasher.add_data_asset(&self.asset);
         hasher.add_font_asset_id(self.font_id);
         hasher.add_asset_id(self.gamepad_sprite_id);
+        hasher.add_u16(self.base_health);
+        hasher.add_u16(self.health_pickup_id);
 
         for suit in &self.suits {
             hasher.add_str(&suit.name);
@@ -155,6 +161,8 @@ impl super::DuplicableAsset<PlayerChar> for PlayerChar {
             asset: self.asset.duplicate(dup_id, dup_name),
             font_id: self.font_id,
             gamepad_sprite_id: self.gamepad_sprite_id,
+            base_health: self.base_health,
+            health_pickup_id: self.health_pickup_id,
             suits: self.suits.clone(),
             weapons: self.weapons.clone(),
         }
@@ -165,8 +173,9 @@ impl super::GenericAsset for PlayerChar {
     fn asset(&self) -> &super::DataAsset { &self.asset }
 
     fn data_size(&self) -> usize {
-        // header: (font_index, gamepad_sprite_index) * u16(2) + num_suits(2) + num_weapons(2) + (suits, weapons) * pointer(4)
-        let header = 2usize * 2 + 2usize + 2usize + 4usize * 2;
+        // header: u16(2) * (font_index, gamepad_sprite_index) + u16(2) * (base_health, pad) +
+        //         u16(2) * (num_suits + num_weapons) + pointer(4) * (suits, weapons)
+        let header = 2usize * 2 + 2usize * 2 + 2usize * 2 + 4usize * 2;
 
         // suit: animation_index(2) + req_upgrade_id(2) + pad(2)
         let suits = (2 + 2 + 2) * self.suits.len();

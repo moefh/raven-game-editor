@@ -10,13 +10,8 @@ use crate::data_store::{
     DataAssetId,
     EnemyType,
     RoomEntityDirection,
-    Sprite,
     SpriteAnimation,
     Tileset,
-};
-use crate::image::{
-    ImageCollection,
-    TextureSlot,
 };
 
 use super::{
@@ -25,6 +20,9 @@ use super::{
     Player,
     GameRunnerState,
     GameAssets,
+    Animation,
+    AnimationDrawInfo,
+    DrawInfo,
 };
 use super::collision::{*};
 
@@ -96,7 +94,7 @@ enum EnemyBehavior {
 
 impl EnemyBehavior {
     pub fn new(enemy_type: EnemyType, enemy: &mut EnemyInfo, game_assets: &GameAssets, store: &DataStore) -> Self {
-        if let Some(anim) = store.assets.animations.get(&enemy.anim_id) {
+        if let Some(anim) = enemy.anim.get_anim(store) {
             match enemy_type {
                 EnemyType::Walker => { return EnemyBehavior::Walker(Walker::new(enemy, game_assets, anim, store)) }
                 EnemyType::Chiller => { return EnemyBehavior::Chiller(Chiller::new(enemy, game_assets, anim, store)) }
@@ -107,7 +105,7 @@ impl EnemyBehavior {
             }
         }
         enemy.anim_loop = EnemyAnimLoop::Stand;
-        enemy.anim_frame = 0;
+        enemy.anim.reset();
         EnemyBehavior::Unknown
     }
 
@@ -115,16 +113,17 @@ impl EnemyBehavior {
         &mut self,
         enemy: &mut EnemyInfo,
         player: &Player,
-        game_state: &GameRunnerState,
+        store: &DataStore,
+        game_state: &mut GameRunnerState,
         game_assets: &GameAssets,
         anim: &SpriteAnimation,
     ) {
         match self {
-            EnemyBehavior::Walker(walker) => { walker.update(enemy, player, game_state, game_assets, anim); }
-            EnemyBehavior::Chiller(chiller) => { chiller.update(enemy, player, game_state, game_assets, anim); }
-            EnemyBehavior::Hopper(hopper) => { hopper.update(enemy, player, game_state, game_assets, anim); }
-            EnemyBehavior::Floater(floater) => { floater.update(enemy, player, game_state, game_assets, anim); }
-            EnemyBehavior::WallClimber(wall_climber) => { wall_climber.update(enemy, player, game_state, game_assets, anim); }
+            EnemyBehavior::Walker(walker) => { walker.update(enemy, player, store, game_state, game_assets, anim); }
+            EnemyBehavior::Chiller(chiller) => { chiller.update(enemy, player, store, game_state, game_assets, anim); }
+            EnemyBehavior::Hopper(hopper) => { hopper.update(enemy, player, store, game_state, game_assets, anim); }
+            EnemyBehavior::Floater(floater) => { floater.update(enemy, player, store, game_state, game_assets, anim); }
+            EnemyBehavior::WallClimber(wall_climber) => { wall_climber.update(enemy, player, store, game_state, game_assets, anim); }
             EnemyBehavior::Unknown => {}
         }
     }
@@ -135,10 +134,10 @@ pub struct EnemyInfo {
     pub y: i32,
     pub direction: Direction,
     pub health: u16,
+    pub damage: u16,
     pub damage_frames_left: u16,
-    pub anim_id: DataAssetId,
+    pub anim: Animation,
     pub anim_loop: EnemyAnimLoop,
-    pub anim_frame: u32,  // 24.8 fixpoint
 }
 
 impl EnemyInfo {
@@ -147,11 +146,21 @@ impl EnemyInfo {
             x,
             y,
             direction,
-            anim_id: enemy_data.anim_id,
             health: enemy_data.health,
+            damage: enemy_data.damage1,
             damage_frames_left: 0,
+            anim: Animation::with_anim_id(enemy_data.anim_id),
             anim_loop: EnemyAnimLoop::Stand,
-            anim_frame: 0,
+        }
+    }
+
+    fn check_player_collision(&self, player: &Player, store: &DataStore) -> bool {
+        if let Some(e_anim) = self.anim.get_anim(store) && let Some(p_anim) = player.char_anim.get_anim(store) {
+            let p_rect = CollisionRect::new(player.x, player.y, p_anim.clip_rect.w, p_anim.clip_rect.h);
+            let e_rect = CollisionRect::new(self.x, self.y, e_anim.clip_rect.w, e_anim.clip_rect.h);
+            p_rect.intersects_rect(&e_rect)
+        } else {
+            false
         }
     }
 
@@ -187,12 +196,7 @@ impl EnemyInfo {
     }
 
     fn is_at_animation_end(&self, anim: &SpriteAnimation) -> bool {
-        if let Some(cur_loop) = anim.loops.get(self.anim_loop.index()).or_else(|| anim.loops.first()) {
-            let loop_frame = (self.anim_frame + cur_loop.frame_speed as u32) >> 8;
-            loop_frame as usize >= cur_loop.frame_indices.len()
-        } else {
-            true
-        }
+        self.anim.is_at_end(anim)
     }
 
     fn try_h_walk(
@@ -276,70 +280,9 @@ impl EnemyInfo {
             }
             _ => {
                 self.direction = self.direction.flip();
-                self.anim_frame = 0;
+                self.anim.frame = 0;
                 true
             }
-        }
-    }
-
-    pub fn draw(
-        &mut self,
-        ui: &mut egui::Ui,
-        wc: &mut WindowContext,
-        sprite: &Sprite,
-        anim: &SpriteAnimation,
-        screen_pos: egui::Pos2,
-        zoom: f32,
-    ) {
-        let sprite_frame = if let Some(cur_loop) = anim.loops.get(self.anim_loop.index()).or_else(|| anim.loops.first()) {
-            let loop_frame = self.anim_frame >> 8;
-            let loop_frame = if loop_frame as usize >= cur_loop.frame_indices.len() {
-                if cur_loop.dont_loop {
-                    let loop_frame = (cur_loop.frame_indices.len() as u32).saturating_sub(1);
-                    self.anim_frame = loop_frame << 8;
-                    loop_frame
-                } else {
-                    self.anim_frame &= 0xff;
-                    0
-                }
-            } else {
-                loop_frame
-            };
-            cur_loop.frame_indices.get(loop_frame as usize).and_then(|frame| frame.head_index).unwrap_or(0) as u32
-        } else {
-            0
-        };
-
-        let sprite_x = match self.direction {
-            Direction::Left  => { self.x - (sprite.width as i32 - (anim.clip_rect.x + anim.clip_rect.w)) }
-            Direction::Right => { self.x - anim.clip_rect.x }
-        };
-        let sprite_y = self.y - anim.clip_rect.y;
-
-        let sprite_size = egui::Vec2::new(sprite.width as f32, sprite.height as f32);
-        let sprite_uv = match self.direction {
-            Direction::Left => {
-                let uv = sprite.get_item_uv(sprite_frame);
-                egui::Rect::from_min_max(
-                    egui::Pos2::new(uv.max.x, uv.min.y),
-                    egui::Pos2::new(uv.min.x, uv.max.y)
-                )
-            }
-            Direction::Right => {
-                sprite.get_item_uv(sprite_frame)
-            }
-        };
-
-        let draw_rect = egui::Rect::from_min_size(
-            screen_pos + zoom * egui::Vec2::new(sprite_x as f32, sprite_y as f32),
-            zoom * sprite_size
-        );
-        let texture = sprite.texture(wc.tex_man, wc.egui.ctx, TextureSlot::Transparent);
-        let image = egui::Image::from_texture((texture.id(), sprite_size)).uv(sprite_uv);
-        if self.damage_frames_left != 0 && self.health != 0 {
-            image.tint(egui::Color32::RED).paint_at(ui, draw_rect);
-        } else {
-            image.paint_at(ui, draw_rect);
         }
     }
 }
@@ -391,15 +334,14 @@ impl Enemy {
         if self.info.damage_frames_left != 0 {
             self.info.damage_frames_left -= 1;
         }
-        if let Some(anim) = store.assets.animations.get(&self.info.anim_id) {
+        if let Some(anim) = self.info.anim.get_anim(store) {
             if self.info.health == 0 {
                 self.info.anim_loop = EnemyAnimLoop::Die;
             } else {
-                self.behavior.tick(&mut self.info, player, game_state, game_assets, anim);
+                self.behavior.tick(&mut self.info, player, store, game_state, game_assets, anim);
             }
-            if let Some(cur_loop) = anim.loops.get(self.info.anim_loop.index()) {
-                self.info.anim_frame += cur_loop.frame_speed as u32;
-            }
+            self.info.anim.aloop = self.info.anim_loop.index();
+            self.info.anim.advance(anim);
         }
     }
 
@@ -408,12 +350,18 @@ impl Enemy {
         ui: &mut egui::Ui,
         wc: &mut WindowContext,
         store: &DataStore,
-        screen_pos: egui::Pos2,
-        zoom: f32,
+        draw_info: &DrawInfo,
     ) {
-        if let Some(anim) = store.assets.animations.get(&self.info.anim_id) &&
-            let Some(sprite) = store.assets.sprites.get(&anim.sprite_id) {
-                self.info.draw(ui, wc, sprite, anim, screen_pos, zoom);
-            }
+        let draw_anim_info = AnimationDrawInfo {
+            x: self.info.x,
+            y: self.info.y,
+            direction: self.info.direction,
+        };
+        let tint = if self.info.health != 0 && self.info.damage_frames_left != 0 {
+            Some(egui::Color32::RED)
+        } else {
+            None
+        };
+        self.info.anim.draw_tinted(ui, wc, &draw_anim_info, store, draw_info, tint);
     }
 }

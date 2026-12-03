@@ -202,6 +202,14 @@ impl Editor {
                             Self::show_number_editor(ui, &mut enemy.health, 0..=u16::MAX);
                         });
                         ui.end_row();
+
+                        ui.label("Damage 1:");
+                        ui.add(egui::DragValue::new(&mut enemy.damage1).speed(1.0).range(0..=u16::MAX));
+                        ui.end_row();
+
+                        ui.label("Damage 2:");
+                        ui.add(egui::DragValue::new(&mut enemy.damage2).speed(1.0).range(0..=u16::MAX));
+                        ui.end_row();
                     });
             });
         });

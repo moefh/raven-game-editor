@@ -11,7 +11,10 @@ use super::{
     WalkResult,
     VertWalkResult,
 };
-use super::super::GameRunnerState;
+use super::super::{
+    GameRunnerState,
+    GameRunnerAction,
+};
 use super::super::consts::{*};
 use super::super::collision::{*};
 
@@ -58,14 +61,15 @@ impl WallClimber {
         self.state = state;
         self.wait = wait;
         self.dy = 0;
-        enemy.anim_frame = 0;
+        enemy.anim.frame = 0;
     }
 
     pub fn update(
         &mut self,
         enemy: &mut EnemyInfo,
-        _player: &Player,
-        game_state: &GameRunnerState,
+        player: &Player,
+        store: &DataStore,
+        game_state: &mut GameRunnerState,
         _game_assets: &GameAssets,
         anim: &SpriteAnimation,
     ) {
@@ -130,5 +134,9 @@ impl WallClimber {
         }
 
         enemy.anim_loop = self.state.get_anim_loop();
+
+        if player.damage_frames_left == 0 && enemy.check_player_collision(player, store) {
+            game_state.actions.push(GameRunnerAction::DamagePlayer { damage: enemy.damage });
+        }
     }
 }

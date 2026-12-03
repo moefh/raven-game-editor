@@ -22,11 +22,6 @@ use super::controller::{*};
 use super::collision::{*};
 use super::util::{*};
 
-const JUMP_BUTTON: u32 = GAMEPAD_SNES_B;
-const SHOOT_BUTTON: u32 = GAMEPAD_SNES_A;
-const THROW_BUTTON: u32 = GAMEPAD_SNES_Y;
-const INTERACT_BUTTON: u32 = GAMEPAD_SNES_X;
-
 #[allow(dead_code)]
 #[derive(Clone, Copy, PartialEq)]
 pub enum PlayerState {
@@ -78,6 +73,8 @@ pub struct Player {
     pub y: i32,
     pub dx: i32,              // 24.8 fixpoint
     pub dy: i32,              // 24.8 fixpoint
+    pub health: u16,
+    pub damage_frames_left: u32,
     pub state: PlayerState,
     pub direction: Direction,
     pub weapon_frames_left: u32,
@@ -96,6 +93,8 @@ impl Player {
             y: 0,
             dx: 0,
             dy: 0,
+            health: 0,
+            damage_frames_left: 0,
             state: PlayerState::Stand,
             direction: Direction::Right,
             weapon_frames_left: 0,
@@ -114,6 +113,8 @@ impl Player {
         self.direction = Direction::Right;
         self.dx = 0;
         self.dy = 0;
+        self.health = 0;
+        self.damage_frames_left = 0;
         self.state = PlayerState::Stand;
         self.char_anim.clear();
         self.weapon_anim.clear();
@@ -141,6 +142,8 @@ impl Player {
 
         self.dx = 0;
         self.dy = 0;
+        self.health = assets.player_char.base_health;
+        self.damage_frames_left = 0;
         self.state = PlayerState::Stand;
         self.char_anim.load_anim_id(assets.char_anim.asset.id);
         self.weapon_anim.load_anim_id(assets.char_anim.asset.id);
@@ -326,7 +329,7 @@ impl Player {
                         }
                     }
                 }
-                RoomTriggerType::GetPickup { respawn_delay, sfx_id, .. } => {
+                RoomTriggerType::GetPickup { respawn_delay, sfx_id, get_pickup_id } => {
                     let player_rect = CollisionRect::new(self.x, self.y, player_anim.clip_rect.w, player_anim.clip_rect.h);
                     let trigger_rect = CollisionRect::new(trigger.x as i32, trigger.y as i32, 16, 16);
                     if game_state.is_pickup_available(trigger.trigger_id) && player_rect.intersects_rect(&trigger_rect) {
@@ -337,6 +340,9 @@ impl Player {
                                 volume: 0x100,
                                 pitch_shift: 1<<10,
                             });
+                        }
+                        if game_assets.player_char.health_pickup_id == get_pickup_id {
+                            self.health = (self.health + 30).min(game_assets.player_char.base_health);
                         }
                     }
                 }
@@ -440,6 +446,17 @@ impl Player {
                 bullets.push(bullet);
             }
         }
+
+        if self.damage_frames_left != 0 {
+            self.damage_frames_left -= 1;
+        }
+    }
+
+    pub fn damage(&mut self, damage: u16) {
+        if self.damage_frames_left == 0 {
+            self.health = self.health.saturating_sub(damage);
+            self.damage_frames_left = 120;
+        }
     }
 
     pub fn draw(
@@ -449,12 +466,21 @@ impl Player {
         store: &DataStore,
         draw_info: &DrawInfo,
     ) {
+        if self.damage_frames_left != 0 && self.damage_frames_left.is_multiple_of(2) { return; }
         let draw_anim_info = AnimationDrawInfo {
             x: self.x,
             y: self.y,
             direction: self.direction,
         };
         self.char_anim.draw(ui, wc, &draw_anim_info, store, draw_info);
+        /*
+        let tint = if self.damage_frames_left != 0 && ! (self.damage_frames_left/8).is_multiple_of(4) {
+            Some(egui::Color32::RED)
+        } else {
+            None
+        };
+        self.char_anim.draw_tinted(ui, wc, &draw_anim_info, store, draw_info, tint);
+        */
     }
 
     pub fn draw_weapon(

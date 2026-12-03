@@ -9,7 +9,10 @@ use super::{
     EnemyAnimLoop,
     GameAssets,
 };
-use super::super::GameRunnerState;
+use super::super::{
+    GameRunnerState,
+    GameRunnerAction,
+};
 
 pub enum State {
     Walk,
@@ -45,14 +48,15 @@ impl Chiller {
     fn go_state(&mut self, state: State, enemy: &mut EnemyInfo, wait: i16) {
         self.state = state;
         self.wait = wait;
-        enemy.anim_frame = 0;
+        enemy.anim.frame = 0;
     }
 
     pub fn update(
         &mut self,
         enemy: &mut EnemyInfo,
-        _player: &Player,
-        game_state: &GameRunnerState,
+        player: &Player,
+        store: &DataStore,
+        game_state: &mut GameRunnerState,
         _game_assets: &GameAssets,
         anim: &SpriteAnimation,
     ) {
@@ -76,5 +80,9 @@ impl Chiller {
         }
 
         enemy.anim_loop = self.state.get_anim_loop();
+
+        if player.damage_frames_left == 0 && enemy.check_player_collision(player, store) {
+            game_state.actions.push(GameRunnerAction::DamagePlayer { damage: enemy.damage });
+        }
     }
 }

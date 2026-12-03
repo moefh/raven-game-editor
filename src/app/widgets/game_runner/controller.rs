@@ -2,6 +2,11 @@ pub use crate::platform::gamepad_buttons::{*};
 
 use super::WindowContext;
 
+pub const JUMP_BUTTON: u32 = GAMEPAD_SNES_B;
+pub const SHOOT_BUTTON: u32 = GAMEPAD_SNES_A;
+pub const THROW_BUTTON: u32 = GAMEPAD_SNES_Y;
+pub const INTERACT_BUTTON: u32 = GAMEPAD_SNES_X;
+
 pub struct Controller {
     cur: u32,
     old: u32,
