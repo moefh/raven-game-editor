@@ -461,6 +461,8 @@ struct $<PREFIX>_PLAYER_CHAR_WEAPON {
 struct $<PREFIX>_PLAYER_CHAR {
     struct $<PREFIX>_FONT_REF font;
     uint16_t gamepad_sprite_index;  // $<prefix>_sprites[]
+    uint16_t base_health;
+    uint16_t health_pickup_id;
     uint16_t num_suits;
     uint16_t num_weapons;
     const struct $<PREFIX>_PLAYER_CHAR_SUIT *suits;
@@ -475,6 +477,8 @@ struct $<PREFIX>_ENEMY {
     uint16_t type;
     uint16_t anim_index;  // $<prefix>_sprite_animations[]
     uint16_t health;
+    uint16_t damage1;
+    uint16_t damage2;
 };
 
 #endif /* $<PREFIX>_SKIP_STRUCTS_ENEMY */
@@ -507,6 +511,7 @@ extern const struct $<PREFIX>_MOD_DATA $<prefix>_mods[];
 extern const struct $<PREFIX>_SFX $<prefix>_sfxs[];
 extern const struct $<PREFIX>_IMAGE $<prefix>_tilesets[];
 extern const struct $<PREFIX>_IMAGE $<prefix>_sprites[];
+extern const struct $<PREFIX>_PAL_SPRITE $<prefix>_pal_sprites[];
 extern const struct $<PREFIX>_MAP $<prefix>_maps[];
 extern const struct $<PREFIX>_SPRITE_ANIMATION $<prefix>_sprite_animations[];
 extern const struct $<PREFIX>_TILE_ANIMATION $<prefix>_tile_animations[];
