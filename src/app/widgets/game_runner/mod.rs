@@ -144,6 +144,10 @@ pub enum GameRunnerAction {
     ActivateEffect {
         effect_id: u16,
     },
+    ActivateEffectForCutscene {
+        effect_id: u16,
+        aborting: bool,
+    },
     SetFlag {
         flag_id: u16,
     },
@@ -372,14 +376,21 @@ impl GameRunnerState {
                         self.set_flag(set_flag_id, game_assets, store);
                     }
                     if set_effect_id != u16::MAX {
-                        self.activate_effect(set_effect_id, game_assets, enemies, store);
+                        self.activate_effect(set_effect_id, game_assets, enemies, store, false);
                     }
                 }
             }
         }
     }
 
-    pub fn activate_effect(&mut self, effect_id: u16, game_assets: &GameAssets, enemies: &mut Vec<Enemy>, store: &DataStore) {
+    pub fn activate_effect(
+        &mut self,
+        effect_id: u16,
+        game_assets: &GameAssets,
+        enemies: &mut Vec<Enemy>,
+        store: &DataStore,
+        aborting_cutscene: bool,
+    ) {
         if effect_id == u16::MAX { return; }
 
         self.activated_effect_ids.insert(effect_id);
@@ -446,7 +457,8 @@ impl GameRunnerState {
                 }
 
                 RoomTriggerType::PlayCutscene { cutscene_index, on_effect_id, req_flag_id, deny_flag_id } => if on_effect_id == effect_id {
-                    let has_flag_requirements = (req_flag_id == u16::MAX || self.is_flag_set(req_flag_id)) &&
+                    let has_flag_requirements = ! aborting_cutscene &&
+                        (req_flag_id == u16::MAX || self.is_flag_set(req_flag_id)) &&
                         (deny_flag_id == u16::MAX || ! self.is_flag_set(deny_flag_id));
                     if has_flag_requirements {
                         self.actions.push(GameRunnerAction::PlayCutscene { cutscene_index });
@@ -462,16 +474,18 @@ impl GameRunnerState {
                     set_effect_id,
                     set_flag_id,
                 } if on_effect_id == effect_id => {
-                    self.actions.push(GameRunnerAction::PlayAnimation {
-                        x: trigger.x as i32,
-                        y: trigger.y as i32,
-                        anim_id,
-                        anim_num,
-                        direction,
-                        layer,
-                        set_effect_id,
-                        set_flag_id,
-                    });
+                    if ! aborting_cutscene {
+                        self.actions.push(GameRunnerAction::PlayAnimation {
+                            x: trigger.x as i32,
+                            y: trigger.y as i32,
+                            anim_id,
+                            anim_num,
+                            direction,
+                            layer,
+                            set_effect_id,
+                            set_flag_id,
+                        });
+                    }
                 }
 
                 RoomTriggerType::StopAnimation { anim_num, on_effect_id } if on_effect_id == effect_id => {
@@ -481,11 +495,13 @@ impl GameRunnerState {
                 }
 
                 RoomTriggerType::PlaySfx { sfx_id, volume, pitch_shift, on_effect_id, .. } if on_effect_id == effect_id => {
-                    self.actions.push(GameRunnerAction::PlaySfx {
-                        sfx_id,
-                        volume,
-                        pitch_shift,
-                    });
+                    if ! aborting_cutscene {
+                        self.actions.push(GameRunnerAction::PlaySfx {
+                            sfx_id,
+                            volume,
+                            pitch_shift,
+                        });
+                    }
                 }
 
                 RoomTriggerType::StopSfx { on_effect_id, .. } if on_effect_id == effect_id => {
@@ -499,21 +515,31 @@ impl GameRunnerState {
 }
 
 struct ScreenUi {
-    energy_sprite: Option<DataAssetId>,
+    health_meter_sprite: Option<DataAssetId>,
+    full_health_tank_sprite: Option<DataAssetId>,
+    empty_health_tank_sprite: Option<DataAssetId>,
 }
 
 impl ScreenUi {
     fn new() -> Self {
         ScreenUi {
-            energy_sprite: None,
+            health_meter_sprite: None,
+            full_health_tank_sprite: None,
+            empty_health_tank_sprite: None,
         }
     }
 
-    fn setup(&mut self, store: &DataStore) {
-        self.energy_sprite = store.assets.sprites
+    fn find_sprite(name: &str, store: &DataStore) -> Option<DataAssetId> {
+        store.assets.sprites
             .iter()
-            .find(|s| s.asset.name == "screen/energy")
-            .map(|spr| spr.asset.id);
+            .find(|s| s.asset.name == name)
+            .map(|spr| spr.asset.id)
+    }
+
+    fn setup(&mut self, store: &DataStore) {
+        self.health_meter_sprite = Self::find_sprite("screen/health/meter_cup", store);
+        self.full_health_tank_sprite = Self::find_sprite("screen/health/full_cup", store);
+        self.empty_health_tank_sprite = Self::find_sprite("screen/health/empty_cup", store);
     }
 }
 
@@ -622,7 +648,10 @@ impl GameRunnerWidget {
                 self.player.damage(*damage);
             }
             GameRunnerAction::ActivateEffect { effect_id } => {
-                self.state.activate_effect(*effect_id, game_assets, &mut self.enemies, store);
+                self.state.activate_effect(*effect_id, game_assets, &mut self.enemies, store, false);
+            }
+            GameRunnerAction::ActivateEffectForCutscene { effect_id, aborting } => {
+                self.state.activate_effect(*effect_id, game_assets, &mut self.enemies, store, *aborting);
             }
             GameRunnerAction::SetFlag { flag_id } => {
                 self.state.set_flag(*flag_id, game_assets, store);
@@ -660,10 +689,26 @@ impl GameRunnerWidget {
         }
     }
 
-    fn stop_cutscene(&mut self, abort: bool) {
+    fn abort_cutscene(
+        &mut self,
+        assets: &GameAssets,
+        store: &DataStore,
+    ) {
+        self.cutscene.abort(
+            assets,
+            store,
+            &mut self.state,
+            &mut self.player,
+            &mut self.enemies,
+            &mut self.darkness,
+        );
+        self.stop_cutscene(true);
+    }
+
+    fn stop_cutscene(&mut self, aborting: bool) {
         self.cutscene.clear();
         self.state.hud_disabled = false;
-        if self.darkness.enabled && (abort || (! self.darkness.control_enabled || self.darkness.delta_radius <= 0)) {
+        if self.darkness.enabled && (aborting || (! self.darkness.control_enabled || self.darkness.delta_radius <= 0)) {
             self.darkness.enabled = false;
         }
     }
@@ -961,7 +1006,7 @@ impl GameRunnerWidget {
         ui: &mut egui::Ui,
         wc: &mut WindowContext,
         store: &DataStore,
-        game_assets: &GameAssets,
+        _game_assets: &GameAssets,
         draw_info: &DrawInfo,
     ) {
         let header_rect = Rect::from_min_size(
@@ -972,14 +1017,29 @@ impl GameRunnerWidget {
         if ! self.state.hud_disabled {
             let energy_x = 2;
             let energy_y = 0;
-            if self.player.health != 0 {
-                let energy_bar_h = (16 * self.player.health / game_assets.player_char.base_health).clamp(1, 16) as i16;
+            let cup_amount = (self.player.health & 0x7f) as i16;
+            let num_cups = (self.player.health >> 7) as i16;
+            let max_cups = (self.player.max_health >> 7) as i16 - 1;
+            let (cup_amount, num_cups) = if cup_amount != 0 || num_cups == 0 { (cup_amount, num_cups) } else {
+                (0x7f, num_cups-1)
+            };
+            if cup_amount != 0 {
+                let energy_bar_h = ((cup_amount + 1) >> 3).clamp(1, 16);
                 let energy_bar_y = (16 - energy_bar_h).clamp(0, 16) + 8;
                 Self::draw_rect(ui, energy_x, energy_y + energy_bar_y, 32, energy_bar_h, 0x07, draw_info);
             }
-            if let Some(energy_sprite) = self.screen_ui.energy_sprite.and_then(|id| store.assets.sprites.get(&id)) {
-                Self::draw_sprite(ui, wc, energy_sprite, energy_x, energy_y, draw_info);
+            if let Some(sprite) = self.screen_ui.health_meter_sprite.and_then(|id| store.assets.sprites.get(&id)) {
+                Self::draw_sprite(ui, wc, sprite, energy_x, energy_y, draw_info);
             }
+            if let Some(full) = self.screen_ui.full_health_tank_sprite.and_then(|id| store.assets.sprites.get(&id)) &&
+                let Some(empty) = self.screen_ui.empty_health_tank_sprite.and_then(|id| store.assets.sprites.get(&id)) {
+                    for tank in 0..max_cups {
+                        let tank_x = 32 + 16 * (tank / 2) + energy_x + 2;
+                        let tank_y = 17 - 10 * (tank % 2) + energy_y;
+                        let sprite = if tank < num_cups { full } else { empty };
+                        Self::draw_sprite(ui, wc, sprite, tank_x, tank_y, draw_info);
+                    }
+                }
         }
     }
 
@@ -1097,7 +1157,7 @@ impl GameRunnerWidget {
             }
             if self.cutscene.is_enabled() {
                 if self.controller.held(INTERACT_BUTTON) {
-                    self.stop_cutscene(true);
+                    self.abort_cutscene(&game_assets, store);
                 }
             } else {
                 self.player.control(&self.controller, self.frame_counter, &game_assets);

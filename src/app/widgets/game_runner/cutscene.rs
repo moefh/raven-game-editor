@@ -59,6 +59,7 @@ impl CutsceneState {
         &mut self,
         cutscene: &RoomCutscene,
         data: &mut ActionData<'a>,
+        aborting: bool,
     ) -> bool {
         if let Some(action) = cutscene.actions.get(self.action_index) {
             match action.action_type {
@@ -87,7 +88,10 @@ impl CutsceneState {
                 }
 
                 RoomCutsceneActionType::ActivateEffect { set_effect_id } => {
-                    data.state.actions.push(GameRunnerAction::ActivateEffect { effect_id: set_effect_id });
+                    data.state.actions.push(GameRunnerAction::ActivateEffectForCutscene {
+                        effect_id: set_effect_id,
+                        aborting,
+                    });
                     true
                 }
 
@@ -116,6 +120,32 @@ impl CutsceneState {
         }
     }
 
+    pub fn abort(
+        &mut self,
+        assets: &GameAssets,
+        _store: &DataStore,
+        state: &mut GameRunnerState,
+        player: &mut Player,
+        _enemies: &mut Vec<Enemy>,
+        darkness: &mut DarknessState,
+    ) {
+        if let Some(cutscene) = self.cutscene_index.and_then(|ci| assets.room.cutscenes.get(ci)) {
+            let mut data = ActionData {
+                assets,
+                //store,
+                state,
+                player,
+                //enemies,
+                darkness,
+            };
+            while self.action_index < cutscene.actions.len() {
+                self.run_action(cutscene, &mut data, true);
+                self.action_index += 1;
+                self.action_frame = 0;
+            }
+        }
+    }
+
     pub fn tick_engine(
         &mut self,
         assets: &GameAssets,
@@ -134,7 +164,7 @@ impl CutsceneState {
                 //enemies,
                 darkness,
             };
-            while ! self.done && self.run_action(cutscene, &mut data) {
+            while ! self.done && self.run_action(cutscene, &mut data, false) {
                 self.action_index += 1;
                 self.action_frame = 0;
             }

@@ -74,6 +74,7 @@ pub struct Player {
     pub dx: i32,              // 24.8 fixpoint
     pub dy: i32,              // 24.8 fixpoint
     pub health: u16,
+    pub max_health: u16,
     pub damage_frames_left: u32,
     pub state: PlayerState,
     pub direction: Direction,
@@ -94,6 +95,7 @@ impl Player {
             dx: 0,
             dy: 0,
             health: 0,
+            max_health: 0,
             damage_frames_left: 0,
             state: PlayerState::Stand,
             direction: Direction::Right,
@@ -114,6 +116,7 @@ impl Player {
         self.dx = 0;
         self.dy = 0;
         self.health = 0;
+        self.max_health = 0;
         self.damage_frames_left = 0;
         self.state = PlayerState::Stand;
         self.char_anim.clear();
@@ -142,7 +145,8 @@ impl Player {
 
         self.dx = 0;
         self.dy = 0;
-        self.health = assets.player_char.base_health;
+        self.health = 640;
+        self.max_health = 640;
         self.damage_frames_left = 0;
         self.state = PlayerState::Stand;
         self.char_anim.load_anim_id(assets.char_anim.asset.id);
@@ -279,7 +283,7 @@ impl Player {
                             let player_rect = CollisionRect::new(self.x, self.y, player_anim.clip_rect.w, player_anim.clip_rect.h);
                             let trigger_rect = CollisionRect::new(trigger.x as i32, trigger.y as i32, width as i32, height as i32);
                             if player_rect.intersects_rect(&trigger_rect) {
-                                game_state.activate_effect(set_effect_id, game_assets, enemies, store);
+                                game_state.activate_effect(set_effect_id, game_assets, enemies, store, false);
                                 if set_flag_id != u16::MAX && ! game_state.acquired_flag_ids.contains(&set_flag_id) {
                                     game_state.spawn_enemies_for_flag(set_flag_id, game_assets, enemies, store);
                                     game_state.set_flag(set_flag_id, game_assets, store);
@@ -298,8 +302,8 @@ impl Player {
                             let player_rect = CollisionRect::new(self.x, self.y, player_anim.clip_rect.w, player_anim.clip_rect.h);
                             let trigger_rect = CollisionRect::new(trigger.x as i32, trigger.y as i32, width as i32, height as i32);
                             if player_rect.intersects_rect(&trigger_rect) {
-                                game_state.activate_effect(set_effect_id, game_assets, enemies, store);
-                                if set_flag_id != u16::MAX && ! game_state.acquired_flag_ids.contains(&set_flag_id){
+                                game_state.activate_effect(set_effect_id, game_assets, enemies, store, false);
+                                if set_flag_id != u16::MAX && ! game_state.acquired_flag_ids.contains(&set_flag_id) {
                                     game_state.spawn_enemies_for_flag(set_flag_id, game_assets, enemies, store);
                                     game_state.set_flag(set_flag_id, game_assets, store);
                                 }
@@ -329,20 +333,24 @@ impl Player {
                         }
                     }
                 }
-                RoomTriggerType::GetPickup { respawn_delay, sfx_id, get_pickup_id } => {
-                    let player_rect = CollisionRect::new(self.x, self.y, player_anim.clip_rect.w, player_anim.clip_rect.h);
-                    let trigger_rect = CollisionRect::new(trigger.x as i32, trigger.y as i32, 16, 16);
-                    if game_state.is_pickup_available(trigger.trigger_id) && player_rect.intersects_rect(&trigger_rect) {
-                        game_state.get_pickup(trigger.trigger_id, respawn_delay, game_assets, store);
-                        if let Some(sfx_id) = sfx_id {
-                            game_state.actions.push(GameRunnerAction::PlaySfx {
-                                sfx_id,
-                                volume: 0x100,
-                                pitch_shift: 1<<10,
-                            });
-                        }
-                        if game_assets.player_char.health_pickup_id == get_pickup_id {
-                            self.health = (self.health + 30).min(game_assets.player_char.base_health);
+                RoomTriggerType::GetPickup { respawn_delay, sfx_id, get_pickup_id, value, req_flag_id } => {
+                    let has_flag_requirements = req_flag_id == u16::MAX ||
+                        game_state.acquired_flag_ids.contains(&req_flag_id);
+                    if has_flag_requirements {
+                        let player_rect = CollisionRect::new(self.x, self.y, player_anim.clip_rect.w, player_anim.clip_rect.h);
+                        let trigger_rect = CollisionRect::new(trigger.x as i32, trigger.y as i32, 16, 16);
+                        if game_state.is_pickup_available(trigger.trigger_id) && player_rect.intersects_rect(&trigger_rect) {
+                            game_state.get_pickup(trigger.trigger_id, respawn_delay, game_assets, store);
+                            if let Some(sfx_id) = sfx_id {
+                                game_state.actions.push(GameRunnerAction::PlaySfx {
+                                    sfx_id,
+                                    volume: 0x100,
+                                    pitch_shift: 1<<10,
+                                });
+                            }
+                            if game_assets.player_char.health_pickup_id == get_pickup_id {
+                                self.health = (self.health + value).min(self.max_health);
+                            }
                         }
                     }
                 }

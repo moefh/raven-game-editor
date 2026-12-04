@@ -310,6 +310,8 @@ impl RoomTriggerTypeSel {
                     get_pickup_id: u16::MAX,
                     respawn_delay: 0,
                     sfx_id: None,
+                    value: 0,
+                    req_flag_id: u16::MAX,
                 };
                 true
             }

@@ -1230,7 +1230,7 @@ impl Editor {
                 ui.end_row();
             }
 
-            RoomTriggerType::GetPickup { get_pickup_id, respawn_delay, sfx_id } => {
+            RoomTriggerType::GetPickup { get_pickup_id, respawn_delay, sfx_id, value, req_flag_id } => {
                 ui.label("Pickup:");
                 self.show_item_id_editor(ui, "get_pickup_id", get_pickup_id, &assets.tables.pickup);
                 ui.end_row();
@@ -1241,6 +1241,14 @@ impl Editor {
 
                 ui.label("Sfx:");
                 self.show_optional_asset_id_editor(ui, "get_pickup_sfx_asset_id", assets.sfxs, &self.sorted_sfx_ids, sfx_id);
+                ui.end_row();
+
+                ui.label("Value:");
+                ui.add(egui::DragValue::new(value).speed(1.0).range(0..=u16::MAX));
+                ui.end_row();
+
+                ui.label("Req Flag:");
+                self.show_effect_id_editor(ui, "get_collectable_req_flag_id", req_flag_id, &assets.tables.flag);
                 ui.end_row();
             }
 

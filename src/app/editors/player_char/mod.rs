@@ -567,10 +567,6 @@ impl Editor {
                         );
                         ui.end_row();
 
-                        ui.label("Base health:");
-                        ui.add(egui::DragValue::new(&mut player_char.base_health).speed(1.0).range(0..=u16::MAX));
-                        ui.end_row();
-
                         ui.label("Health pickup:");
                         Self::show_table_item_id_editor(
                             ui,

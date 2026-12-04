@@ -197,6 +197,8 @@ static TRIGGER_VALUE_TYPES: LazyLock<HashMap<String,ValueDefStruct>> = LazyLock:
             (String::from("get_pickup_id"), ValueDef::U16),
             (String::from("respawn_delay"), ValueDef::U16),
             (String::from("sfx"), ValueDef::AssetRef),
+            (String::from("value"), ValueDef::U16),
+            (String::from("req_flag_id"), ValueDef::U16),
         ])),
 
         (String::from("on_load_room"), ValueDefStruct::new(vec![
@@ -509,10 +511,14 @@ fn conv_trigger_get_pickup(data: &ValueStruct, project_data: &ProjectData) -> Re
     let get_pickup_id = data.get_u16("get_pickup_id")?;
     let respawn_delay = data.get_u16("respawn_delay")?;
     let sfx_ref = data.get_asset_ref("sfx")?;
+    let value = data.get_u16("value")?;
+    let req_flag_id = data.get_u16("req_flag_id")?;
     Ok(RoomTriggerType::GetPickup {
         get_pickup_id,
         respawn_delay,
         sfx_id: sfx_ref.get_asset_id_or_none(project_data)?,
+        value,
+        req_flag_id,
     })
 }
 

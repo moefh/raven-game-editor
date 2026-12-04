@@ -193,6 +193,8 @@ pub enum RoomTriggerType {
         get_pickup_id: u16,
         respawn_delay: u16,
         sfx_id: Option<DataAssetId>,
+        value: u16,
+        req_flag_id: u16,
     },
     OnLoadRoom {
         set_effect_id: u16,
@@ -472,7 +474,7 @@ impl super::HashedData for Room {
                     hasher.add_u16(interact_prompt_id);
                     hasher.add_u16(req_flag_id);
                 }
-                RoomTriggerType::GetPickup { get_pickup_id, respawn_delay, sfx_id } => {
+                RoomTriggerType::GetPickup { get_pickup_id, respawn_delay, sfx_id, value, req_flag_id } => {
                     hasher.add_u8(18);
                     hasher.add_u16(get_pickup_id);
                     hasher.add_u16(respawn_delay);
@@ -482,6 +484,8 @@ impl super::HashedData for Room {
                     } else {
                         hasher.add_u32(0);
                     }
+                    hasher.add_u16(value);
+                    hasher.add_u16(req_flag_id);
                 }
                 RoomTriggerType::OnLoadRoom { set_effect_id, set_flag_id, req_flag_id, deny_flag_id } => {
                     hasher.add_u8(19);

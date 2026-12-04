@@ -184,13 +184,15 @@ fn write_room_triggers(writer: &ProjectDataWriter, room: &Room, name_id: &str) -
                     req_flag_id
                 ));
             }
-            RoomTriggerType::GetPickup { get_pickup_id, respawn_delay, sfx_id } => {
+            RoomTriggerType::GetPickup { get_pickup_id, respawn_delay, sfx_id, value, req_flag_id } => {
                 let sfx_ident = writer.ident.get_asset_ident_or_none(DataAssetType::Sfx, sfx_id)?;
                 writer.write(format!(
-                    "    .get_pickup = {{ {}, {}, {}, }}\n",
+                    "    .get_pickup = {{ {}, {}, {}, {}, {} }}\n",
                     get_pickup_id,
                     respawn_delay,
                     sfx_ident,
+                    value,
+                    req_flag_id,
                 ));
             }
             RoomTriggerType::OnLoadRoom { set_effect_id, set_flag_id, req_flag_id, deny_flag_id } => {

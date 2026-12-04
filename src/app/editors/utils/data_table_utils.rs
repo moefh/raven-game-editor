@@ -380,8 +380,9 @@ pub fn fix_after_data_table_item_removed(
                     fix_removed_interact_prompt(interact_prompt_id, data_table_ref, index);
                     fix_removed_flag(req_flag_id, data_table_ref, index);
                 }
-                RoomTriggerType::GetPickup { get_pickup_id, .. } => {
+                RoomTriggerType::GetPickup { get_pickup_id, req_flag_id, .. } => {
                     fix_removed_pickup(get_pickup_id, data_table_ref, index);
+                    fix_removed_flag(req_flag_id, data_table_ref, index);
                 }
                 RoomTriggerType::Door { req_flag_id, .. } => {
                     fix_removed_flag(req_flag_id, data_table_ref, index);
@@ -537,8 +538,9 @@ pub fn fix_after_data_table_items_swapped(
                     fix_swapped_interact_prompt(interact_prompt_id, data_table_ref, index1, index2);
                     fix_swapped_flag(req_flag_id, data_table_ref, index1, index2);
                 }
-                RoomTriggerType::GetPickup { get_pickup_id, .. } => {
+                RoomTriggerType::GetPickup { get_pickup_id, req_flag_id, .. } => {
                     fix_swapped_pickup(get_pickup_id, data_table_ref, index1, index2);
+                    fix_swapped_flag(req_flag_id, data_table_ref, index1, index2);
                 }
                 RoomTriggerType::Door { req_flag_id, ..} => {
                     fix_swapped_flag(req_flag_id, data_table_ref, index1, index2);
