@@ -2,6 +2,7 @@ mod walker;
 mod chiller;
 mod hopper;
 mod floater;
+mod fallen;
 mod wall_climber;
 
 use crate::data_store::{
@@ -30,6 +31,7 @@ use walker::Walker;
 use chiller::Chiller;
 use hopper::Hopper;
 use floater::Floater;
+use fallen::Fallen;
 use wall_climber::WallClimber;
 
 enum WalkResult {
@@ -60,6 +62,7 @@ pub enum EnemyAnimLoop {
     PrepJump,
     Explode,
     Float,
+    Fallen,
     Die,
 }
 
@@ -78,7 +81,8 @@ impl EnemyAnimLoop {
             EnemyAnimLoop::PrepJump => { 9 }
             EnemyAnimLoop::Explode => { 10 }
             EnemyAnimLoop::Float => { 11 }
-            EnemyAnimLoop::Die => { 12 }
+            EnemyAnimLoop::Fallen => { 12 }
+            EnemyAnimLoop::Die => { 13 }
         }
     }
 }
@@ -88,6 +92,7 @@ enum EnemyBehavior {
     Chiller(Chiller),
     Hopper(Hopper),
     Floater(Floater),
+    Fallen(Fallen),
     WallClimber(WallClimber),
     Unknown,
 }
@@ -100,6 +105,7 @@ impl EnemyBehavior {
                 EnemyType::Chiller => { return EnemyBehavior::Chiller(Chiller::new(enemy, game_assets, anim, store)) }
                 EnemyType::Hopper => { return EnemyBehavior::Hopper(Hopper::new(enemy, game_assets, anim, store)) }
                 EnemyType::Floater => { return EnemyBehavior::Floater(Floater::new(enemy, game_assets, anim, store)) }
+                EnemyType::Fallen => { return EnemyBehavior::Fallen(Fallen::new(enemy, game_assets, anim, store)) }
                 EnemyType::WallClimber => { return EnemyBehavior::WallClimber(WallClimber::new(enemy, game_assets, anim, store)) }
                 EnemyType::Other(_) => {}
             }
@@ -123,6 +129,7 @@ impl EnemyBehavior {
             EnemyBehavior::Chiller(chiller) => { chiller.update(enemy, player, store, game_state, game_assets, anim); }
             EnemyBehavior::Hopper(hopper) => { hopper.update(enemy, player, store, game_state, game_assets, anim); }
             EnemyBehavior::Floater(floater) => { floater.update(enemy, player, store, game_state, game_assets, anim); }
+            EnemyBehavior::Fallen(fallen) => { fallen.update(enemy, player, store, game_state, game_assets, anim); }
             EnemyBehavior::WallClimber(wall_climber) => { wall_climber.update(enemy, player, store, game_state, game_assets, anim); }
             EnemyBehavior::Unknown => {}
         }

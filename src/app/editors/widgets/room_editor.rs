@@ -701,7 +701,9 @@ impl RoomEditorWidget {
     fn draw_selection_rect(painter: &egui::Painter, rect: Rect) {
         let outer_stroke = egui::Stroke::new(1.0, Color32::WHITE);
         let inner_stroke = egui::Stroke::new(1.0, Color32::RED);
+        let fill = egui::Color32::from_rgba_unmultiplied_const(255, 0, 0, 64);
 
+        painter.rect(rect, egui::CornerRadius::ZERO, fill, outer_stroke, egui::StrokeKind::Outside);
         painter.rect_stroke(rect, egui::CornerRadius::ZERO, outer_stroke, egui::StrokeKind::Outside);
         painter.rect_stroke(rect.expand(1.0), egui::CornerRadius::ZERO, inner_stroke, egui::StrokeKind::Outside);
         painter.rect_stroke(rect.expand(2.0), egui::CornerRadius::ZERO, outer_stroke, egui::StrokeKind::Outside);
@@ -740,6 +742,7 @@ impl RoomEditorWidget {
             EnemyType::Hopper => { animation.loops.iter().find(|aloop| aloop.name_id == "stand") }
             EnemyType::Floater => { animation.loops.iter().find(|aloop| aloop.name_id == "float") }
             EnemyType::WallClimber => { animation.loops.iter().find(|aloop| aloop.name_id == "wall_climb") }
+            EnemyType::Fallen => { animation.loops.iter().find(|aloop| aloop.name_id == "fallen") }
             EnemyType::Other(_) => { animation.loops.first() }
         };
         aloop

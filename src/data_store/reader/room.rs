@@ -100,7 +100,9 @@ static TRIGGER_VALUE_TYPES: LazyLock<HashMap<String,ValueDefStruct>> = LazyLock:
             (String::from("enemy_num"), ValueDef::U16),
             (String::from("enemy"), ValueDef::AssetRef),
             (String::from("direction"), ValueDef::U8),
+            (String::from("on_effect_id"), ValueDef::U16),
             (String::from("req_flag_id"), ValueDef::U16),
+            (String::from("deny_flag_id"), ValueDef::U16),
         ])),
 
         (String::from("wall_button"), ValueDefStruct::new(vec![
@@ -227,23 +229,25 @@ static CUTSCENE_ACTION_VALUE_TYPES: LazyLock<HashMap<String,ValueDefStruct>> = L
         ])),
         (String::from("wait_player_anim_end"), ValueDefStruct::new(vec![
         ])),
-        (String::from("set_player_darkness"), ValueDefStruct::new(vec![
+        (String::from("set_darkness"), ValueDefStruct::new(vec![
+            (String::from("enemy_num"), ValueDef::U16),
             (String::from("radius"), ValueDef::U16),
             (String::from("fall_off"), ValueDef::U8),
             (String::from("off_x"), ValueDef::I8),
             (String::from("off_y"), ValueDef::I8),
         ])),
-        (String::from("move_player_darkness"), ValueDefStruct::new(vec![
+        (String::from("move_darkness"), ValueDefStruct::new(vec![
             (String::from("off_x"), ValueDef::I8),
             (String::from("off_y"), ValueDef::I8),
             (String::from("speed"), ValueDef::U16),
         ])),
-        (String::from("resize_player_darkness"), ValueDefStruct::new(vec![
+        (String::from("resize_darkness"), ValueDefStruct::new(vec![
             (String::from("radius"), ValueDef::U16),
             (String::from("speed"), ValueDef::U16),
         ])),
         (String::from("set_player_state"), ValueDefStruct::new(vec![
             (String::from("state"), ValueDef::U8),
+            (String::from("stop_movement"), ValueDef::U8),
         ])),
         (String::from("activate_effect"), ValueDefStruct::new(vec![
             (String::from("set_effect_id"), ValueDef::U16),
@@ -363,12 +367,16 @@ fn conv_trigger_enemy_spawn(data: &ValueStruct, project_data: &ProjectData) -> R
     let enemy_ref = data.get_asset_ref("enemy")?;
     let enemy_num = data.get_u16("enemy_num")?;
     let direction = data.get_u8("direction")?;
+    let on_effect_id = data.get_u16("on_effect_id")?;
     let req_flag_id = data.get_u16("req_flag_id")?;
+    let deny_flag_id = data.get_u16("deny_flag_id")?;
     Ok(RoomTriggerType::EnemySpawn {
         enemy_id: enemy_ref.get_asset_id(project_data)?,
         direction: RoomEntityDirection::from(direction),
         enemy_num,
+        on_effect_id,
         req_flag_id,
+        deny_flag_id,
     })
 }
 
@@ -612,12 +620,14 @@ fn conv_action_wait_player_animation_end(_data: &ValueStruct, _project_data: &Pr
     Ok(RoomCutsceneActionType::WaitPlayerAnimationEnd {})
 }
 
-fn conv_action_set_player_darkness(data: &ValueStruct, _project_data: &ProjectData) -> Result<RoomCutsceneActionType> {
+fn conv_action_set_darkness(data: &ValueStruct, _project_data: &ProjectData) -> Result<RoomCutsceneActionType> {
+    let enemy_num = data.get_u16("enemy_num")?;
     let radius = data.get_u16("radius")?;
     let fall_off = data.get_u8("fall_off")?;
     let off_x = data.get_i8("off_x")?;
     let off_y = data.get_i8("off_y")?;
-    Ok(RoomCutsceneActionType::SetPlayerDarkness {
+    Ok(RoomCutsceneActionType::SetDarkness {
+        enemy_num,
         radius,
         fall_off,
         off_x,
@@ -625,21 +635,21 @@ fn conv_action_set_player_darkness(data: &ValueStruct, _project_data: &ProjectDa
     })
 }
 
-fn conv_action_move_player_darkness(data: &ValueStruct, _project_data: &ProjectData) -> Result<RoomCutsceneActionType> {
+fn conv_action_move_darkness(data: &ValueStruct, _project_data: &ProjectData) -> Result<RoomCutsceneActionType> {
     let off_x = data.get_i8("off_x")?;
     let off_y = data.get_i8("off_y")?;
     let speed = data.get_u16("speed")?;
-    Ok(RoomCutsceneActionType::MovePlayerDarkness {
+    Ok(RoomCutsceneActionType::MoveDarkness {
         off_x,
         off_y,
         speed,
     })
 }
 
-fn conv_action_resize_player_darkness(data: &ValueStruct, _project_data: &ProjectData) -> Result<RoomCutsceneActionType> {
+fn conv_action_resize_darkness(data: &ValueStruct, _project_data: &ProjectData) -> Result<RoomCutsceneActionType> {
     let radius = data.get_u16("radius")?;
     let speed = data.get_u16("speed")?;
-    Ok(RoomCutsceneActionType::ResizePlayerDarkness {
+    Ok(RoomCutsceneActionType::ResizeDarkness {
         radius,
         speed,
     })
@@ -647,8 +657,10 @@ fn conv_action_resize_player_darkness(data: &ValueStruct, _project_data: &Projec
 
 fn conv_action_set_player_state(data: &ValueStruct, _project_data: &ProjectData) -> Result<RoomCutsceneActionType> {
     let state = data.get_u8("state")?;
+    let stop_movement = data.get_u8("stop_movement")? != 0;
     Ok(RoomCutsceneActionType::SetPlayerState {
         state,
+        stop_movement,
     })
 }
 
@@ -677,12 +689,12 @@ fn conv_action(action: &ValueStruct, project_data: &ProjectData) -> Result<RoomC
         conv_action_wait_frames(type_data, project_data)?
     } else if RoomCutsceneActionTypeIdent::WaitPlayerAnimationEnd.matches_enum_ident(&action_type.name, prefix) {
         conv_action_wait_player_animation_end(type_data, project_data)?
-    } else if RoomCutsceneActionTypeIdent::SetPlayerDarkness.matches_enum_ident(&action_type.name, prefix) {
-        conv_action_set_player_darkness(type_data, project_data)?
-    } else if RoomCutsceneActionTypeIdent::MovePlayerDarkness.matches_enum_ident(&action_type.name, prefix) {
-        conv_action_move_player_darkness(type_data, project_data)?
-    } else if RoomCutsceneActionTypeIdent::ResizePlayerDarkness.matches_enum_ident(&action_type.name, prefix) {
-        conv_action_resize_player_darkness(type_data, project_data)?
+    } else if RoomCutsceneActionTypeIdent::SetDarkness.matches_enum_ident(&action_type.name, prefix) {
+        conv_action_set_darkness(type_data, project_data)?
+    } else if RoomCutsceneActionTypeIdent::MoveDarkness.matches_enum_ident(&action_type.name, prefix) {
+        conv_action_move_darkness(type_data, project_data)?
+    } else if RoomCutsceneActionTypeIdent::ResizeDarkness.matches_enum_ident(&action_type.name, prefix) {
+        conv_action_resize_darkness(type_data, project_data)?
     } else if RoomCutsceneActionTypeIdent::SetPlayerState.matches_enum_ident(&action_type.name, prefix) {
         conv_action_set_player_state(type_data, project_data)?
     } else if RoomCutsceneActionTypeIdent::ActivateEffect.matches_enum_ident(&action_type.name, prefix) {

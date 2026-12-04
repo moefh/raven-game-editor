@@ -296,6 +296,8 @@ struct Editor {
 }
 
 impl Editor {
+    const TRIGGER_TREE_PANEL_WIDTH: f32 = 200.0;
+    const TRIGGER_PROPERTIES_PANEL_WIDTH: f32 = 200.0;
     const CUTSCENE_LIST_PANEL_WIDTH: f32 = 190.0;
     const CUTSCENE_TIMELINE_PANEL_WIDTH: f32 = 270.0;
 
@@ -603,26 +605,28 @@ impl Editor {
             &format!("?map_id:{}", room_map.map_id)
         };
 
-        egui::Grid::new(format!("editor_{}_map_prop_grid", self.asset_id))
-            .num_columns(2)
-            .spacing([8.0, 2.0])
-            .show(ui, |ui| {
-                ui.label("Map:");
-                ui.label(map_name);
-                ui.end_row();
+        egui::ScrollArea::both().auto_shrink([false, false]).show(ui, |ui| {
+            egui::Grid::new(format!("editor_{}_map_prop_grid", self.asset_id))
+                .num_columns(2)
+                .spacing([8.0, 2.0])
+                .show(ui, |ui| {
+                    ui.label("Map:");
+                    ui.label(map_name);
+                    ui.end_row();
 
-                if self.room_editor.lock_maps {
-                    ui.label("X:"); ui.label(format!("{}", room_map.x)); ui.end_row();
-                    ui.label("Y:"); ui.label(format!("{}", room_map.y)); ui.end_row();
-                } else {
-                    ui.label("X:"); ui.add(egui::DragValue::new(&mut room_map.x).speed(1.0).range(0..=2048)); ui.end_row();
-                    ui.label("Y:"); ui.add(egui::DragValue::new(&mut room_map.y).speed(1.0).range(0..=2048)); ui.end_row();
-                }
-                if let Some(map) = maps.get(&room_map.map_id) {
-                    ui.label("Width:"); ui.label(format!("{}", map.width)); ui.end_row();
-                    ui.label("Height:"); ui.label(format!("{}", map.height)); ui.end_row();
-                }
-            });
+                    if self.room_editor.lock_maps {
+                        ui.label("X:"); ui.label(format!("{}", room_map.x)); ui.end_row();
+                        ui.label("Y:"); ui.label(format!("{}", room_map.y)); ui.end_row();
+                    } else {
+                        ui.label("X:"); ui.add(egui::DragValue::new(&mut room_map.x).speed(1.0).range(0..=2048)); ui.end_row();
+                        ui.label("Y:"); ui.add(egui::DragValue::new(&mut room_map.y).speed(1.0).range(0..=2048)); ui.end_row();
+                    }
+                    if let Some(map) = maps.get(&room_map.map_id) {
+                        ui.label("Width:"); ui.label(format!("{}", map.width)); ui.end_row();
+                        ui.label("Height:"); ui.label(format!("{}", map.height)); ui.end_row();
+                    }
+                });
+        });
 
         None
     }
@@ -936,7 +940,11 @@ impl Editor {
                 ui.end_row();
             }
 
-            RoomTriggerType::EnemySpawn { enemy_id, enemy_num, direction, req_flag_id } => {
+            RoomTriggerType::EnemySpawn { enemy_id, enemy_num, direction, on_effect_id, req_flag_id, deny_flag_id } => {
+                ui.label("On Effect:");
+                self.show_effect_id_editor(ui, "enemy_spawn_on_effect_id", on_effect_id, &assets.tables.effect);
+                ui.end_row();
+
                 ui.label("Enemy:");
                 self.show_asset_id_editor(
                     ui,
@@ -957,6 +965,10 @@ impl Editor {
 
                 ui.label("Req Flag:");
                 self.show_effect_id_editor(ui, "enemy_spawn_req_flag_id", req_flag_id, &assets.tables.flag);
+                ui.end_row();
+
+                ui.label("Deny Flag:");
+                self.show_effect_id_editor(ui, "enemy_spawn_deny_flag_id", deny_flag_id, &assets.tables.flag);
                 ui.end_row();
             }
 
@@ -1300,7 +1312,9 @@ impl Editor {
     fn show_item_properties(&self, ui: &mut egui::Ui, room: &mut Room, asset_ids: &AssetIdCollection, assets: &RoomEditorAssetLists) {
         match self.room_editor.get_selected_item() {
             RoomItemRef::None | RoomItemRef::Screen => {
-                ui.label("No item selected");
+                egui::ScrollArea::both().auto_shrink([false, false]).show(ui, |ui| {
+                    ui.label("No item selected");
+                });
             }
             RoomItemRef::Map(map_index) => { self.show_map_properties(ui, map_index, room, assets.maps); },
             RoomItemRef::Trigger(trg_index) => { self.show_trigger_properties(ui, trg_index, room, asset_ids, assets); },
@@ -1438,39 +1452,45 @@ impl Editor {
         self.show_maps_toolbar(ui, wc, room);
 
         // map/trigger tree
-        egui::Panel::left(format!("editor_panel_{}_trigger_tree", self.asset_id)).resizable(false).exact_size(200.0).show(ui, |ui| {
-            ui.add_space(5.0);
-            egui::ScrollArea::both().auto_shrink([false, false]).show(ui, |ui| {
-                let (change_maps, sel_map) = self.show_map_tree(ui, room, assets.maps);
-                let trigger_action = self.show_trigger_tree(ui, room);
+        egui::Panel::left(format!("editor_panel_{}_trigger_tree", self.asset_id))
+            .resizable(true)
+            .default_size(Self::TRIGGER_TREE_PANEL_WIDTH)
+            .show(ui, |ui| {
+                ui.add_space(5.0);
+                egui::ScrollArea::both().auto_shrink([false, false]).show(ui, |ui| {
+                    let (change_maps, sel_map) = self.show_map_tree(ui, room, assets.maps);
+                    let trigger_action = self.show_trigger_tree(ui, room);
 
-                if change_maps { dialogs.map_selection_dialog.set_open(wc, room, assets.maps); }
-                if let Some(map_index) = sel_map {
-                    self.room_editor.set_selected_item(RoomItemRef::Map(map_index), true);
-                    self.clear_sorted_ids();
-                }
-                match trigger_action {
-                    TriggerTreeAction::Add(folder_id) => { self.add_trigger(room, folder_id); }
-                    TriggerTreeAction::Select(trg_index) => {
-                        self.room_editor.set_selected_item(RoomItemRef::Trigger(trg_index), true);
+                    if change_maps { dialogs.map_selection_dialog.set_open(wc, room, assets.maps); }
+                    if let Some(map_index) = sel_map {
+                        self.room_editor.set_selected_item(RoomItemRef::Map(map_index), true);
                         self.clear_sorted_ids();
                     }
-                    TriggerTreeAction::Duplicate(trg_index) => {
-                        self.duplicate_trigger(room, trg_index);
+                    match trigger_action {
+                        TriggerTreeAction::Add(folder_id) => { self.add_trigger(room, folder_id); }
+                        TriggerTreeAction::Select(trg_index) => {
+                            self.room_editor.set_selected_item(RoomItemRef::Trigger(trg_index), true);
+                            self.clear_sorted_ids();
+                        }
+                        TriggerTreeAction::Duplicate(trg_index) => {
+                            self.duplicate_trigger(room, trg_index);
+                        }
+                        TriggerTreeAction::Remove(trg_index) => {
+                            self.remove_trigger(room, trg_index);
+                        }
+                        TriggerTreeAction::None => {}
                     }
-                    TriggerTreeAction::Remove(trg_index) => {
-                        self.remove_trigger(room, trg_index);
-                    }
-                    TriggerTreeAction::None => {}
-                }
+                });
             });
-        });
 
         // trigger properties
-        egui::Panel::left(format!("editor_panel_{}_trigger_properties", self.asset_id)).resizable(false).exact_size(250.0).show(ui, |ui| {
-            ui.add_space(5.0);
-            self.show_item_properties(ui, room, asset_ids, assets);
-        });
+        egui::Panel::left(format!("editor_panel_{}_trigger_properties", self.asset_id))
+            .resizable(true)
+            .default_size(Self::TRIGGER_PROPERTIES_PANEL_WIDTH)
+            .show(ui, |ui| {
+                ui.add_space(5.0);
+                self.show_item_properties(ui, room, asset_ids, assets);
+            });
 
         // body:
         egui::CentralPanel::default().show(ui, |ui| {
@@ -1631,7 +1651,11 @@ impl Editor {
             RoomCutsceneActionType::WaitPlayerAnimationEnd {} => {
             }
 
-            RoomCutsceneActionType::SetPlayerDarkness { radius, fall_off, off_x, off_y } => {
+            RoomCutsceneActionType::SetDarkness { enemy_num, radius, fall_off, off_x, off_y } => {
+                ui.label("Enemy Num:");
+                ui.add(egui::DragValue::new(enemy_num).speed(1.0).range(0..=u16::MAX));
+                ui.end_row();
+
                 ui.label("Radius:");
                 ui.add(egui::DragValue::new(radius).speed(1.0).range(0..=1000));
                 ui.end_row();
@@ -1649,7 +1673,7 @@ impl Editor {
                 ui.end_row();
             }
 
-            RoomCutsceneActionType::MovePlayerDarkness { off_x, off_y, speed } => {
+            RoomCutsceneActionType::MoveDarkness { off_x, off_y, speed } => {
                 ui.label("Offset X:");
                 ui.add(egui::DragValue::new(off_x).speed(1.0).range(i8::MIN..=i8::MAX));
                 ui.end_row();
@@ -1663,7 +1687,7 @@ impl Editor {
                 ui.end_row();
             }
 
-            RoomCutsceneActionType::ResizePlayerDarkness { radius, speed } => {
+            RoomCutsceneActionType::ResizeDarkness { radius, speed } => {
                 ui.label("Radius:");
                 ui.add(egui::DragValue::new(radius).speed(1.0).range(0..=1000));
                 ui.end_row();
@@ -1673,9 +1697,13 @@ impl Editor {
                 ui.end_row();
             }
 
-            RoomCutsceneActionType::SetPlayerState { state } => {
+            RoomCutsceneActionType::SetPlayerState { state, stop_movement } => {
                 ui.label("State:");
                 ui.add(egui::DragValue::new(state).speed(1.0).range(0..=u8::MAX));
+                ui.end_row();
+
+                ui.label("Stop:");
+                ui.add(egui::Checkbox::without_text(stop_movement));
                 ui.end_row();
             }
 

@@ -33,6 +33,7 @@ pub enum PlayerState {
     Crouch,
     Float,
     Awaken,
+    Look,
     Dead,
 }
 
@@ -47,7 +48,8 @@ impl PlayerState {
             5 => { PlayerState::Crouch }
             6 => { PlayerState::Float  }
             7 => { PlayerState::Awaken }
-            8 => { PlayerState::Dead   }
+            8 => { PlayerState::Look }
+            9 => { PlayerState::Dead   }
             _ => { PlayerState::Stand  }
         }
     }
@@ -62,9 +64,10 @@ impl PlayerState {
             PlayerState::Crouch => { 5 }
             PlayerState::Float  => { 6 }
             PlayerState::Awaken => { 7 }
-            PlayerState::Dead   => { 8 }
+            PlayerState::Look   => { 8 }
+            PlayerState::Dead   => { 9 }
         };
-        loop_index + if no_arm { 9 } else { 0 }
+        loop_index + if no_arm { 10 } else { 0 }
     }
 }
 
@@ -196,23 +199,6 @@ impl Player {
             } else if self.state == PlayerState::Walk && ! pad.held(GAMEPAD_RIGHT|GAMEPAD_LEFT) {
                 self.set_state(PlayerState::Stand);
             }
-            if self.dx != 0 {
-                if self.dx > 0 {
-                    self.dx -= DX_FLOOR_FRICTION;
-                    if self.dx < 0 { self.dx = 0; }
-                } else {
-                    self.dx += DX_FLOOR_FRICTION;
-                    if self.dx > 0 { self.dx = 0; }
-                }
-            }
-        } else if self.dx != 0 {
-            if self.dx > 0 {
-                self.dx -= DX_AIR_FRICTION;
-                if self.dx < 0 { self.dx = 0; }
-            } else {
-                self.dx += DX_AIR_FRICTION;
-                if self.dx > 0 { self.dx = 0; }
-            }
         }
 
         // change direction
@@ -285,7 +271,6 @@ impl Player {
                             if player_rect.intersects_rect(&trigger_rect) {
                                 game_state.activate_effect(set_effect_id, game_assets, enemies, store, false);
                                 if set_flag_id != u16::MAX && ! game_state.acquired_flag_ids.contains(&set_flag_id) {
-                                    game_state.spawn_enemies_for_flag(set_flag_id, game_assets, enemies, store);
                                     game_state.set_flag(set_flag_id, game_assets, store);
                                 }
                             }
@@ -304,7 +289,6 @@ impl Player {
                             if player_rect.intersects_rect(&trigger_rect) {
                                 game_state.activate_effect(set_effect_id, game_assets, enemies, store, false);
                                 if set_flag_id != u16::MAX && ! game_state.acquired_flag_ids.contains(&set_flag_id) {
-                                    game_state.spawn_enemies_for_flag(set_flag_id, game_assets, enemies, store);
                                     game_state.set_flag(set_flag_id, game_assets, store);
                                 }
                             }
@@ -457,6 +441,25 @@ impl Player {
 
         if self.damage_frames_left != 0 {
             self.damage_frames_left -= 1;
+        }
+        if self.state == PlayerState::Stand || self.state == PlayerState::Walk || self.state == PlayerState::Crouch {
+            if self.dx != 0 {
+                if self.dx > 0 {
+                    self.dx -= DX_FLOOR_FRICTION;
+                    if self.dx < 0 { self.dx = 0; }
+                } else {
+                    self.dx += DX_FLOOR_FRICTION;
+                    if self.dx > 0 { self.dx = 0; }
+                }
+            }
+        } else if self.dx != 0 {
+            if self.dx > 0 {
+                self.dx -= DX_AIR_FRICTION;
+                if self.dx < 0 { self.dx = 0; }
+            } else {
+                self.dx += DX_AIR_FRICTION;
+                if self.dx > 0 { self.dx = 0; }
+            }
         }
     }
 

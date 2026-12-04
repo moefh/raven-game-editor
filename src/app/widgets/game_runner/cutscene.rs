@@ -67,23 +67,27 @@ impl CutsceneState {
                     true
                 }
 
-                RoomCutsceneActionType::SetPlayerDarkness { radius, fall_off, off_x, off_y } => {
-                    data.darkness.set_at_player(radius, fall_off, off_x, off_y);
+                RoomCutsceneActionType::SetDarkness { enemy_num, radius, fall_off, off_x, off_y } => {
+                    data.darkness.set_at(enemy_num, radius, fall_off, off_x, off_y);
                     true
                 }
 
-                RoomCutsceneActionType::MovePlayerDarkness { off_x, off_y, speed } => {
-                    data.darkness.move_at_player(off_x, off_y, speed);
+                RoomCutsceneActionType::MoveDarkness { off_x, off_y, speed } => {
+                    data.darkness.move_to(off_x, off_y, speed);
                     true
                 }
 
-                RoomCutsceneActionType::ResizePlayerDarkness { radius, speed } => {
-                    data.darkness.resize_at_player(radius, speed);
+                RoomCutsceneActionType::ResizeDarkness { radius, speed } => {
+                    data.darkness.resize(radius, speed);
                     true
                 }
 
-                RoomCutsceneActionType::SetPlayerState { state } => {
+                RoomCutsceneActionType::SetPlayerState { state, stop_movement } => {
                     data.player.set_state(PlayerState::from_value(state));
+                    if stop_movement {
+                        data.player.dx = 0;
+                        data.player.dy = 0;
+                    }
                     true
                 }
 

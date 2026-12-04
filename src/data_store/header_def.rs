@@ -172,9 +172,9 @@ enum $<PREFIX>_ROOM_ACTION_TYPE {
    $<PREFIX>_ROOM_ACTION_TYPE_UNKNOWN,
    $<PREFIX>_ROOM_ACTION_TYPE_WAIT_FRAMES,
    $<PREFIX>_ROOM_ACTION_TYPE_WAIT_PLAYER_ANIM_END,
-   $<PREFIX>_ROOM_ACTION_TYPE_SET_PLAYER_DARKNESS,
-   $<PREFIX>_ROOM_ACTION_TYPE_MOVE_PLAYER_DARKNESS,
-   $<PREFIX>_ROOM_ACTION_TYPE_RESIZE_PLAYER_DARKNESS,
+   $<PREFIX>_ROOM_ACTION_TYPE_SET_DARKNESS,
+   $<PREFIX>_ROOM_ACTION_TYPE_MOVE_DARKNESS,
+   $<PREFIX>_ROOM_ACTION_TYPE_RESIZE_DARKNESS,
    $<PREFIX>_ROOM_ACTION_TYPE_SET_PLAYER_STATE,
    $<PREFIX>_ROOM_ACTION_TYPE_ACTIVATE_EFFECT,
    $<PREFIX>_ROOM_ACTION_TYPE_SET_HUD_ENABLED,
@@ -225,22 +225,26 @@ struct $<PREFIX>_ROOM_CUTSCENE_ACTION {
         struct {
         } wait_player_anim_end;
         struct {
+            uint16_t enemy_num;
             uint16_t radius;
             uint8_t fall_off;
             int8_t off_x;
             int8_t off_y;
-        } set_player_darkness;
+        } set_darkness;
         struct {
+            uint16_t enemy_num;
             int8_t off_x;
             int8_t off_y;
             uint16_t speed;
-        } move_player_darkness;
+        } move_darkness;
         struct {
+            uint16_t enemy_num;
             int16_t radius;
             uint16_t speed;
-        } resize_player_darkness;
+        } resize_darkness;
         struct {
             uint8_t state;
+            uint8_t stop_movement;
         } set_player_state;
         struct {
             uint16_t set_effect_id;
@@ -284,7 +288,9 @@ struct $<PREFIX>_ROOM_TRIGGER_INFO {
             uint16_t enemy_id;
             uint16_t enemy_index;  // $<prefix>_enemies[]
             uint8_t direction;
+            uint16_t on_effect_id;
             uint16_t req_flag_id;
+            uint16_t deny_flag_id;
         } enemy_spawn;
         struct {
             uint16_t width;

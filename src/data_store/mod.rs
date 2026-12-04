@@ -468,9 +468,9 @@ impl AssetCollection {
                         RoomCutsceneActionType::SetHudEnabled {..} |
                         RoomCutsceneActionType::WaitFrames {..} |
                         RoomCutsceneActionType::WaitPlayerAnimationEnd {..} |
-                        RoomCutsceneActionType::SetPlayerDarkness {..} |
-                        RoomCutsceneActionType::MovePlayerDarkness {..} |
-                        RoomCutsceneActionType::ResizePlayerDarkness {..} |
+                        RoomCutsceneActionType::SetDarkness {..} |
+                        RoomCutsceneActionType::MoveDarkness {..} |
+                        RoomCutsceneActionType::ResizeDarkness {..} |
                         RoomCutsceneActionType::SetPlayerState {..} |
                         RoomCutsceneActionType::ActivateEffect {..} => {
                             false

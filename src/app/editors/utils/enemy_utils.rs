@@ -9,6 +9,7 @@ pub enum EnemyTypeSel {
     Hopper,
     Floater,
     WallClimber,
+    Fallen,
     Other,
 }
 
@@ -20,6 +21,7 @@ impl EnemyTypeSel {
             EnemyTypeSel::Hopper,
             EnemyTypeSel::Floater,
             EnemyTypeSel::WallClimber,
+            EnemyTypeSel::Fallen,
             EnemyTypeSel::Other,
         ].into_iter()
     }
@@ -31,6 +33,7 @@ impl EnemyTypeSel {
             EnemyTypeSel::Hopper => { "hopper" }
             EnemyTypeSel::Floater => { "floater" }
             EnemyTypeSel::WallClimber => { "wall climber" }
+            EnemyTypeSel::Fallen => { "fallen" }
             EnemyTypeSel::Other => { "other..." }
         }
     }
@@ -44,6 +47,7 @@ impl From<EnemyType> for EnemyTypeSel {
             EnemyType::Hopper => { EnemyTypeSel::Hopper }
             EnemyType::Floater => { EnemyTypeSel::Floater }
             EnemyType::WallClimber => { EnemyTypeSel::WallClimber }
+            EnemyType::Fallen => { EnemyTypeSel::Fallen }
             EnemyType::Other(_) => { EnemyTypeSel::Other }
         }
     }
@@ -57,6 +61,7 @@ impl From<EnemyTypeSel> for EnemyType {
             EnemyTypeSel::Hopper => { EnemyType::Hopper }
             EnemyTypeSel::Floater => { EnemyType::Floater }
             EnemyTypeSel::WallClimber => { EnemyType::WallClimber }
+            EnemyTypeSel::Fallen => { EnemyType::Fallen }
             EnemyTypeSel::Other => { EnemyType::Other(4) }
         }
     }

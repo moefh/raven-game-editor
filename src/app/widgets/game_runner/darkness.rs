@@ -4,6 +4,10 @@ use crate::image::{
     TextureSlot,
     DynamicImage,
 };
+use crate::data_store::{
+    RoomTriggerType,
+    RoomEntityDirection,
+};
 
 use super::{
     GameRunnerWidget,
@@ -16,6 +20,7 @@ use super::{
 
 pub struct DarknessState {
     pub enabled: bool,
+    pub enemy_num: u16,        // 0xffff = player
     pub fall_off: u8,
 
     pub radius: i32,           // 24.8 fixpoint
@@ -41,6 +46,7 @@ impl DarknessState {
         DarknessState {
             enabled: false,
             control_enabled: false,
+            enemy_num: u16::MAX,
             fall_off: 0,
 
             radius: 0,
@@ -80,7 +86,7 @@ impl DarknessState {
                     self.radius = self.target_radius;
                     self.delta_radius = 0;
                 }
-            if self.radius <= 0 || self.radius>>8 >= GameRunnerWidget::WIDTH {
+            if self.radius>>8 >= GameRunnerWidget::WIDTH {
                 self.enabled = false;
             } else {
                 self.load_circle(self.radius >> 8);
@@ -147,7 +153,8 @@ impl DarknessState {
         }
     }
 
-    pub fn set_at_player(&mut self, radius: u16, fall_off: u8, off_x: i8, off_y: i8) {
+    pub fn set_at(&mut self, enemy_num: u16, radius: u16, fall_off: u8, off_x: i8, off_y: i8) {
+        self.enemy_num = enemy_num;
         self.fall_off = fall_off;
         self.radius = (radius as i32) << 8;
         self.offset_x = (off_x as i16) << 8;
@@ -158,7 +165,7 @@ impl DarknessState {
         self.enabled = true;
     }
 
-    pub fn move_at_player(&mut self, off_x: i8, off_y: i8, speed: u16) {
+    pub fn move_to(&mut self, off_x: i8, off_y: i8, speed: u16) {
         if ! self.enabled { return; }
         let off_x = (off_x as i16) << 8;
         let off_y = (off_y as i16) << 8;
@@ -174,7 +181,7 @@ impl DarknessState {
         self.control_enabled = true;
     }
 
-    pub fn resize_at_player(&mut self, radius: u16, speed: u16) {
+    pub fn resize(&mut self, radius: u16, speed: u16) {
         if ! self.enabled { return; }
         let radius = (radius as i32) << 8;
         let speed = speed as i32;
@@ -203,6 +210,54 @@ impl DarknessState {
         ui.painter().rect_filled(rect, egui::CornerRadius::ZERO, egui::Color32::from_rgb(0, 0, 0));
     }
 
+    pub fn get_target_pos(&self, assets: &GameAssets, player: &Player) -> (i32, i32, Direction) {
+        let enemy_trigger = if self.enemy_num == u16::MAX {
+            None
+        } else {
+            assets.room.triggers.iter().find_map(|tr| {
+                if let RoomTriggerType::EnemySpawn { enemy_num, .. } = tr.trigger_type && enemy_num == self.enemy_num {
+                    Some(tr)
+                } else {
+                    None
+                }
+            })
+        };
+
+        if let Some(tr) = enemy_trigger &&
+            let RoomTriggerType::EnemySpawn { enemy_id, direction, .. } = tr.trigger_type &&
+            let Some(enemy) = assets.store.assets.enemies.get(&enemy_id) &&
+            let Some(enemy_anim) = assets.store.assets.animations.get(&enemy.anim_id) &&
+            let Some(enemy_sprite) = assets.store.assets.sprites.get(&enemy_anim.sprite_id) {
+                let clip = &enemy_anim.clip_rect;
+                let (x, dir) = match direction {
+                    RoomEntityDirection::Left  => {
+                        let x = tr.x as i32 - (enemy_sprite.width as i32 - (clip.x + clip.w)) as i32;
+                        (x, Direction::Left)
+                    }
+                    RoomEntityDirection::Right => {
+                        let x = tr.x as i32 - clip.x;
+                        (x, Direction::Right)
+                    }
+                };
+                let y = tr.y as i32 - clip.y;
+                let target_x = x + enemy_sprite.width as i32 / 2;
+                let target_y = y + enemy_sprite.height as i32 / 2;
+
+                return (target_x, target_y, dir);
+            }
+
+        let clip = &assets.char_anim.clip_rect;
+        let player_x = match player.direction {
+            Direction::Left  => { player.x - (assets.char_sprite.width as i32 - (clip.x + clip.w)) }
+            Direction::Right => { player.x - clip.x }
+        };
+        let player_y = player.y - clip.y;
+        let player_x = player_x + assets.char_sprite.width as i32 / 2;
+        let player_y = player_y + assets.char_sprite.height as i32 / 2;
+
+        (player_x, player_y, player.direction)
+    }
+
     pub fn draw(
         &mut self,
         ui: &mut egui::Ui,
@@ -222,17 +277,9 @@ impl DarknessState {
         let image_size = egui::Vec2::new(self.shape.pixels.width as f32, self.shape.pixels.height as f32);
         let image_uv = self.shape.get_item_uv(0);
 
-        let clip = &assets.char_anim.clip_rect;
-        let player_x = match player.direction {
-            Direction::Left  => { player.x - (assets.char_sprite.width as i32 - (clip.x + clip.w)) }
-            Direction::Right => { player.x - clip.x }
-        };
-        let player_y = player.y - clip.y;
-        let player_cx = player_x + assets.char_sprite.width as i32 / 2 + (self.offset_x>>8) as i32 * player.direction.dx();
-        let player_cy = player_y + assets.char_sprite.height as i32 / 2 + (self.offset_y>>8) as i32;
-
-        let draw_x = player_cx - self.shape.pixels.width as i32 / 2;
-        let draw_y = player_cy - self.shape.pixels.height as i32 / 2;
+        let (target_x, target_y, target_dir) = self.get_target_pos(assets, player);
+        let draw_x = target_x - self.shape.pixels.width as i32 / 2 + (self.offset_x>>8) as i32 * target_dir.dx();
+        let draw_y = target_y - self.shape.pixels.height as i32 / 2 + (self.offset_y>>8) as i32;
         let draw_rect = egui::Rect::from_min_size(
             draw_info.pos + draw_info.zoom * egui::Vec2::new(draw_x as f32, draw_y as f32),
             draw_info.zoom * image_size

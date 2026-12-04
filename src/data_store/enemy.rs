@@ -9,6 +9,7 @@ pub enum EnemyType {
     Hopper,
     Floater,
     WallClimber,
+    Fallen,
     Other(u16),
 }
 
@@ -20,6 +21,7 @@ impl EnemyType {
             EnemyType::Hopper => { 2 }
             EnemyType::Floater => { 3 }
             EnemyType::WallClimber => { 4 }
+            EnemyType::Fallen => { 5 }
             EnemyType::Other(n) => { n }
         }
     }
@@ -33,6 +35,7 @@ impl From<u16> for EnemyType {
             2 => { EnemyType::Hopper }
             3 => { EnemyType::Floater }
             4 => { EnemyType::WallClimber }
+            5 => { EnemyType::Fallen }
             n => { EnemyType::Other(n) }
         }
     }

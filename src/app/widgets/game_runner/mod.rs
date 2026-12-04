@@ -104,6 +104,7 @@ pub struct DrawInfo {
 }
 
 pub struct GameAssets<'a> {
+    pub store: &'a DataStore,
     pub room: &'a Room,
     pub font: GameAssetFont<'a>,
     pub gamepad_sprite: &'a Sprite,
@@ -123,6 +124,7 @@ impl<'a> GameAssets<'a> {
         let char_anim = store.assets.animations.get(&suit.anim_id)?;
         let char_sprite = store.assets.sprites.get(&char_anim.sprite_id)?;
         Some(GameAssets {
+            store,
             room,
             font,
             gamepad_sprite,
@@ -351,16 +353,6 @@ impl GameRunnerState {
         }
     }
 
-    pub fn spawn_enemies_for_flag(&self, flag_id: u16, game_assets: &GameAssets, enemies: &mut Vec<Enemy>, store: &DataStore) {
-        for trigger in &game_assets.room.triggers {
-            if let RoomTriggerType::EnemySpawn { enemy_id, enemy_num, direction, req_flag_id } = trigger.trigger_type &&
-                req_flag_id == flag_id &&
-                let Some(enemy) = Enemy::new(enemy_num, (trigger.x, trigger.y), enemy_id, direction, game_assets, store) {
-                    enemies.push(enemy);
-                }
-        }
-    }
-
     pub fn activate_load_room_triggers(
         &mut self,
         game_assets: &GameAssets,
@@ -452,6 +444,22 @@ impl GameRunnerState {
                     }
                 }
 
+                RoomTriggerType::EnemySpawn {
+                    enemy_id,
+                    enemy_num,
+                    direction,
+                    on_effect_id,
+                    req_flag_id,
+                    deny_flag_id,
+                } if on_effect_id == effect_id => {
+                    let has_flag_requirements = (req_flag_id == u16::MAX || self.is_flag_set(req_flag_id)) &&
+                        (deny_flag_id == u16::MAX || ! self.is_flag_set(deny_flag_id));
+                    if has_flag_requirements &&
+                        let Some(enemy) = Enemy::new(enemy_num, (trigger.x, trigger.y), enemy_id, direction, game_assets, store) {
+                            enemies.push(enemy);
+                        }
+                }
+
                 RoomTriggerType::RemoveEnemy { enemy_num, on_effect_id } if on_effect_id == effect_id => {
                     enemies.retain(|e| e.id != enemy_num);
                 }
@@ -516,16 +524,14 @@ impl GameRunnerState {
 
 struct ScreenUi {
     health_meter_sprite: Option<DataAssetId>,
-    full_health_tank_sprite: Option<DataAssetId>,
-    empty_health_tank_sprite: Option<DataAssetId>,
+    health_tank_sprite: Option<DataAssetId>,
 }
 
 impl ScreenUi {
     fn new() -> Self {
         ScreenUi {
             health_meter_sprite: None,
-            full_health_tank_sprite: None,
-            empty_health_tank_sprite: None,
+            health_tank_sprite: None,
         }
     }
 
@@ -538,8 +544,7 @@ impl ScreenUi {
 
     fn setup(&mut self, store: &DataStore) {
         self.health_meter_sprite = Self::find_sprite("screen/health/meter_cup", store);
-        self.full_health_tank_sprite = Self::find_sprite("screen/health/full_cup", store);
-        self.empty_health_tank_sprite = Self::find_sprite("screen/health/empty_cup", store);
+        self.health_tank_sprite = Self::find_sprite("screen/health/tank_cup", store);
     }
 }
 
@@ -762,7 +767,8 @@ impl GameRunnerWidget {
         });
         let room_change = self.process_room_triggers(game_assets);
 
-        while let Some(action) = self.state.actions.pop() {
+        while ! self.state.actions.is_empty() {
+            let action = self.state.actions.remove(0);
             self.run_game_action(wc, &action, game_assets, store);
         }
 
@@ -819,8 +825,17 @@ impl GameRunnerWidget {
 
     fn spawn_enemies(&mut self, game_assets: &GameAssets, store: &DataStore) {
         for trigger in &game_assets.room.triggers {
-            if let RoomTriggerType::EnemySpawn { enemy_id, enemy_num, direction, req_flag_id } = trigger.trigger_type {
-                let has_flag_requirements = req_flag_id == u16::MAX || self.state.is_flag_set(req_flag_id);
+            if let RoomTriggerType::EnemySpawn {
+                enemy_id,
+                enemy_num,
+                direction,
+                on_effect_id,
+                req_flag_id,
+                deny_flag_id,
+            } = trigger.trigger_type {
+                let has_flag_requirements = on_effect_id == u16::MAX &&
+                    (req_flag_id == u16::MAX || self.state.is_flag_set(req_flag_id)) &&
+                    (deny_flag_id == u16::MAX || ! self.state.is_flag_set(deny_flag_id));
                 if has_flag_requirements &&
                     let Some(enemy) = Enemy::new(enemy_num, (trigger.x, trigger.y), enemy_id, direction, game_assets, store) {
                         self.enemies.push(enemy);
@@ -833,10 +848,27 @@ impl GameRunnerWidget {
     // === DISPLAY
     // ================================================
 
-    fn follow_player(&mut self, player_anim: &SpriteAnimation) {
-        let height = Self::HEIGHT - Self::HUD_HEIGHT;
-        self.state.room_x = self.player.x + (player_anim.clip_rect.w - Self::WIDTH) / 2;
-        self.state.room_y = self.player.y + (player_anim.clip_rect.h - height) / 2;
+    fn follow_player(&mut self, assets: &GameAssets) {
+        let clip = &assets.char_anim.clip_rect;
+        let player_x = match self.player.direction {
+            Direction::Left  => { self.player.x - (assets.char_sprite.width as i32 - (clip.x + clip.w)) }
+            Direction::Right => { self.player.x - clip.x }
+        };
+        let player_y = self.player.y - clip.y;
+        let x = player_x + assets.char_sprite.width as i32 / 2;
+        let y = player_y + assets.char_sprite.height as i32 / 2;
+        self.state.room_x = x - Self::WIDTH / 2;
+        self.state.room_y = y - (Self::HEIGHT - Self::HUD_HEIGHT) / 2;
+    }
+
+    fn follow_cutscene(&mut self, assets: &GameAssets) {
+        if ! self.darkness.enabled {
+            self.follow_player(assets);
+        } else {
+            let (x, y, _target_dir) = self.darkness.get_target_pos(assets, &self.player);
+            self.state.room_x = x - Self::WIDTH / 2;
+            self.state.room_y = y - (Self::HEIGHT - Self::HUD_HEIGHT) / 2;
+        }
     }
 
     fn clip_scroll(&mut self, room_size: RoomSize) {
@@ -873,13 +905,14 @@ impl GameRunnerWidget {
         ui: &mut egui::Ui,
         wc: &mut WindowContext,
         sprite: &Sprite,
+        frame: u32,
         x: i16,
         y: i16,
         draw_info: &DrawInfo,
     ) {
         let sprite_pos = egui::Vec2::new(x as f32, y as f32);
         let sprite_size = egui::Vec2::new(sprite.width as f32, sprite.height as f32);
-        let sprite_uv = sprite.get_item_uv(0);
+        let sprite_uv = sprite.get_item_uv(frame);
 
         let draw_rect = egui::Rect::from_min_size(
             draw_info.pos + draw_info.zoom * sprite_pos,
@@ -905,7 +938,7 @@ impl GameRunnerWidget {
                         ! self.state.acquired_upgrade_ids.contains(&get_upgrade_id) &&
                         let Some(item) = store.tables.upgrade.items.get(get_upgrade_id as usize) &&
                         let Some(sprite) = store.assets.sprites.get(&item.sprite_id) {
-                            Self::draw_sprite(ui, wc, sprite, trigger.x, trigger.y, draw_info);
+                            Self::draw_sprite(ui, wc, sprite, 0, trigger.x, trigger.y, draw_info);
                         }
                 }
 
@@ -915,7 +948,7 @@ impl GameRunnerWidget {
                         ! self.state.acquired_collectable_ids.contains(&get_collectable_id) &&
                         let Some(item) = store.tables.collectable.items.get(get_collectable_id as usize) &&
                         let Some(sprite) = store.assets.sprites.get(&item.sprite_id) {
-                            Self::draw_sprite(ui, wc, sprite, trigger.x, trigger.y, draw_info);
+                            Self::draw_sprite(ui, wc, sprite, 0, trigger.x, trigger.y, draw_info);
                         }
                 }
 
@@ -923,7 +956,7 @@ impl GameRunnerWidget {
                     if self.state.acquired_pickups.get(&trigger.trigger_id).unwrap_or(&u16::MAX) == &0 &&
                         let Some(item) = store.tables.pickup.items.get(get_pickup_id as usize) &&
                         let Some(sprite) = store.assets.sprites.get(&item.sprite_id) {
-                            Self::draw_sprite(ui, wc, sprite, trigger.x, trigger.y, draw_info);
+                            Self::draw_sprite(ui, wc, sprite, 0, trigger.x, trigger.y, draw_info);
                         }
                 }
 
@@ -1029,15 +1062,14 @@ impl GameRunnerWidget {
                 Self::draw_rect(ui, energy_x, energy_y + energy_bar_y, 32, energy_bar_h, 0x07, draw_info);
             }
             if let Some(sprite) = self.screen_ui.health_meter_sprite.and_then(|id| store.assets.sprites.get(&id)) {
-                Self::draw_sprite(ui, wc, sprite, energy_x, energy_y, draw_info);
+                Self::draw_sprite(ui, wc, sprite, 0, energy_x, energy_y, draw_info);
             }
-            if let Some(full) = self.screen_ui.full_health_tank_sprite.and_then(|id| store.assets.sprites.get(&id)) &&
-                let Some(empty) = self.screen_ui.empty_health_tank_sprite.and_then(|id| store.assets.sprites.get(&id)) {
+            if let Some(sprite) = self.screen_ui.health_tank_sprite.and_then(|id| store.assets.sprites.get(&id)) {
                     for tank in 0..max_cups {
                         let tank_x = 32 + 16 * (tank / 2) + energy_x + 2;
-                        let tank_y = 17 - 10 * (tank % 2) + energy_y;
-                        let sprite = if tank < num_cups { full } else { empty };
-                        Self::draw_sprite(ui, wc, sprite, tank_x, tank_y, draw_info);
+                        let tank_y = 16 - 10 * (tank % 2) + energy_y;
+                        let frame = if tank < num_cups { 1 } else { 0 };
+                        Self::draw_sprite(ui, wc, sprite, frame, tank_x, tank_y, draw_info);
                     }
                 }
         }
@@ -1065,7 +1097,11 @@ impl GameRunnerWidget {
         let screen_rect = Rect::from_min_size(full_draw_info.pos, screen_size);
         ui.shrink_clip_rect(screen_rect);
 
-        self.follow_player(game_assets.char_anim);
+        if ! self.cutscene.is_enabled() {
+            self.follow_player(game_assets);
+        } else {
+            self.follow_cutscene(game_assets);
+        }
         self.clip_scroll(room_size);
 
         // room
@@ -1172,7 +1208,7 @@ impl GameRunnerWidget {
                     let dx = self.player.x - door.x as i32;
                     let dy = self.player.y - door.y as i32;
                     self.place_player_at_door_exit(dest_trigger, dx, dy, game_assets.char_anim);
-                    self.follow_player(game_assets.char_anim);
+                    self.follow_player(&game_assets);
                     return;  // room changed; don't show this frame
                 }
         }

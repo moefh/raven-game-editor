@@ -166,7 +166,9 @@ impl RoomTriggerTypeSel {
                         enemy_num: 0,
                         enemy_id,
                         direction: RoomEntityDirection::Right,
+                        on_effect_id: u16::MAX,
                         req_flag_id: u16::MAX,
+                        deny_flag_id: u16::MAX,
                     };
                     true
                 } else {
@@ -358,9 +360,9 @@ pub enum RoomCutsceneActionTypeSel {
     Unknown,
     WaitFrames,
     WaitPlayerAnimationEnd,
-    SetPlayerDarkness,
-    MovePlayerDarkness,
-    ResizePlayerDarkness,
+    SetDarkness,
+    MoveDarkness,
+    ResizeDarkness,
     SetPlayerState,
     ActivateEffect,
     SetHudEnabled,
@@ -372,9 +374,9 @@ impl RoomCutsceneActionTypeSel {
             RoomCutsceneActionTypeSel::Unknown,
             RoomCutsceneActionTypeSel::WaitFrames,
             RoomCutsceneActionTypeSel::WaitPlayerAnimationEnd,
-            RoomCutsceneActionTypeSel::SetPlayerDarkness,
-            RoomCutsceneActionTypeSel::MovePlayerDarkness,
-            RoomCutsceneActionTypeSel::ResizePlayerDarkness,
+            RoomCutsceneActionTypeSel::SetDarkness,
+            RoomCutsceneActionTypeSel::MoveDarkness,
+            RoomCutsceneActionTypeSel::ResizeDarkness,
             RoomCutsceneActionTypeSel::SetPlayerState,
             RoomCutsceneActionTypeSel::ActivateEffect,
             RoomCutsceneActionTypeSel::SetHudEnabled,
@@ -386,9 +388,9 @@ impl RoomCutsceneActionTypeSel {
             RoomCutsceneActionType::Unknown { .. } => { RoomCutsceneActionTypeSel::Unknown }
             RoomCutsceneActionType::WaitFrames { .. } => { RoomCutsceneActionTypeSel::WaitFrames }
             RoomCutsceneActionType::WaitPlayerAnimationEnd { .. } => { RoomCutsceneActionTypeSel::WaitPlayerAnimationEnd }
-            RoomCutsceneActionType::SetPlayerDarkness { .. } => { RoomCutsceneActionTypeSel::SetPlayerDarkness }
-            RoomCutsceneActionType::MovePlayerDarkness { .. } => { RoomCutsceneActionTypeSel::MovePlayerDarkness }
-            RoomCutsceneActionType::ResizePlayerDarkness { .. } => { RoomCutsceneActionTypeSel::ResizePlayerDarkness }
+            RoomCutsceneActionType::SetDarkness { .. } => { RoomCutsceneActionTypeSel::SetDarkness }
+            RoomCutsceneActionType::MoveDarkness { .. } => { RoomCutsceneActionTypeSel::MoveDarkness }
+            RoomCutsceneActionType::ResizeDarkness { .. } => { RoomCutsceneActionTypeSel::ResizeDarkness }
             RoomCutsceneActionType::SetPlayerState { .. } => { RoomCutsceneActionTypeSel::SetPlayerState }
             RoomCutsceneActionType::ActivateEffect { .. } => { RoomCutsceneActionTypeSel::ActivateEffect }
             RoomCutsceneActionType::SetHudEnabled { .. } => { RoomCutsceneActionTypeSel::SetHudEnabled }
@@ -427,11 +429,12 @@ impl RoomCutsceneActionTypeSel {
                 *action_type = RoomCutsceneActionType::WaitPlayerAnimationEnd {};
                 true
             }
-            RoomCutsceneActionTypeSel::SetPlayerDarkness if ! matches!(
+            RoomCutsceneActionTypeSel::SetDarkness if ! matches!(
                 action_type,
-                RoomCutsceneActionType::SetPlayerDarkness {..}
+                RoomCutsceneActionType::SetDarkness {..}
             ) => {
-                *action_type = RoomCutsceneActionType::SetPlayerDarkness {
+                *action_type = RoomCutsceneActionType::SetDarkness {
+                    enemy_num: u16::MAX,
                     radius: 30,
                     fall_off: 0,
                     off_x: 0,
@@ -439,22 +442,22 @@ impl RoomCutsceneActionTypeSel {
                 };
                 true
             }
-            RoomCutsceneActionTypeSel::MovePlayerDarkness if ! matches!(
+            RoomCutsceneActionTypeSel::MoveDarkness if ! matches!(
                 action_type,
-                RoomCutsceneActionType::MovePlayerDarkness {..}
+                RoomCutsceneActionType::MoveDarkness {..}
             ) => {
-                *action_type = RoomCutsceneActionType::MovePlayerDarkness {
+                *action_type = RoomCutsceneActionType::MoveDarkness {
                     off_x: 0,
                     off_y: 0,
                     speed: 256,
                 };
                 true
             }
-            RoomCutsceneActionTypeSel::ResizePlayerDarkness if ! matches!(
+            RoomCutsceneActionTypeSel::ResizeDarkness if ! matches!(
                 action_type,
-                RoomCutsceneActionType::ResizePlayerDarkness {..}
+                RoomCutsceneActionType::ResizeDarkness {..}
             ) => {
-                *action_type = RoomCutsceneActionType::ResizePlayerDarkness {
+                *action_type = RoomCutsceneActionType::ResizeDarkness {
                     radius: 30,
                     speed: 256,
                 };
@@ -466,6 +469,7 @@ impl RoomCutsceneActionTypeSel {
             ) => {
                 *action_type = RoomCutsceneActionType::SetPlayerState {
                     state: 0,
+                    stop_movement: true,
                 };
                 true
             }
@@ -496,9 +500,9 @@ impl RoomCutsceneActionTypeSel {
             RoomCutsceneActionTypeSel::Unknown => { "any" }
             RoomCutsceneActionTypeSel::WaitFrames => { "wait" }
             RoomCutsceneActionTypeSel::WaitPlayerAnimationEnd => { "wait player anim" }
-            RoomCutsceneActionTypeSel::SetPlayerDarkness => { "set player darkness" }
-            RoomCutsceneActionTypeSel::MovePlayerDarkness => { "move player darkness" }
-            RoomCutsceneActionTypeSel::ResizePlayerDarkness => { "resize player darkness" }
+            RoomCutsceneActionTypeSel::SetDarkness => { "set darkness" }
+            RoomCutsceneActionTypeSel::MoveDarkness => { "move darkness" }
+            RoomCutsceneActionTypeSel::ResizeDarkness => { "resize darkness" }
             RoomCutsceneActionTypeSel::SetPlayerState => { "set player state" }
             RoomCutsceneActionTypeSel::ActivateEffect => { "activate effect" }
             RoomCutsceneActionTypeSel::SetHudEnabled => { "hud visibility" }

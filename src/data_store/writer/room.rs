@@ -68,15 +68,17 @@ fn write_room_triggers(writer: &ProjectDataWriter, room: &Room, name_id: &str) -
             RoomTriggerType::PlayerSpawn { direction } => {
                 writer.write(format!("    .player_spawn = {{ {} }}\n", direction.value()));
             }
-            RoomTriggerType::EnemySpawn { enemy_id, enemy_num, direction, req_flag_id } => {
+            RoomTriggerType::EnemySpawn { enemy_id, enemy_num, direction, on_effect_id, req_flag_id, deny_flag_id } => {
                 let enemy_ident = writer.ident.get_asset_ident(DataAssetType::Enemy, enemy_id)?;
                 writer.write(
                     format!(
-                        "    .enemy_spawn = {{ {}, {}, {}, {} }}\n",
+                        "    .enemy_spawn = {{ {}, {}, {}, {}, {}, {} }}\n",
                         enemy_num,
                         enemy_ident,
                         direction.value(),
+                        on_effect_id,
                         req_flag_id,
+                        deny_flag_id,
                     )
                 );
             }
@@ -254,34 +256,36 @@ fn write_room_cutscenes(writer: &ProjectDataWriter, room: &Room, name_id: &str) 
                         "    .wait_player_anim_end = {}\n",
                     );
                 }
-                RoomCutsceneActionType::SetPlayerDarkness { radius, fall_off, off_x, off_y } => {
+                RoomCutsceneActionType::SetDarkness { enemy_num, radius, fall_off, off_x, off_y } => {
                     writer.write(format!(
-                        "    .set_player_darkness = {{ {}, {}, {}, {} }}\n",
+                        "    .set_darkness = {{ {}, {}, {}, {}, {} }}\n",
+                        enemy_num,
                         radius,
                         fall_off,
                         off_x,
                         off_y,
                     ));
                 }
-                RoomCutsceneActionType::MovePlayerDarkness { off_x, off_y, speed } => {
+                RoomCutsceneActionType::MoveDarkness { off_x, off_y, speed } => {
                     writer.write(format!(
-                        "    .move_player_darkness = {{ {}, {}, {} }}\n",
+                        "    .move_darkness = {{ {}, {}, {} }}\n",
                         off_x,
                         off_y,
                         speed,
                     ));
                 }
-                RoomCutsceneActionType::ResizePlayerDarkness { radius, speed } => {
+                RoomCutsceneActionType::ResizeDarkness { radius, speed } => {
                     writer.write(format!(
-                        "    .resize_player_darkness = {{ {}, {} }}\n",
+                        "    .resize_darkness = {{ {}, {} }}\n",
                         radius,
                         speed,
                     ));
                 }
-                RoomCutsceneActionType::SetPlayerState { state } => {
+                RoomCutsceneActionType::SetPlayerState { state, stop_movement } => {
                     writer.write(format!(
-                        "    .set_player_state = {{ {} }}\n",
+                        "    .set_player_state = {{ {}, {} }}\n",
                         state,
+                        if stop_movement { 1 } else { 0 },
                     ));
                 }
                 RoomCutsceneActionType::ActivateEffect { set_effect_id } => {

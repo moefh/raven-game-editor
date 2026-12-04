@@ -307,9 +307,9 @@ pub fn fix_after_data_table_item_removed(
                     }
                     RoomCutsceneActionType::Unknown {..} |
                     RoomCutsceneActionType::SetHudEnabled {..} |
-                    RoomCutsceneActionType::SetPlayerDarkness {..} |
-                    RoomCutsceneActionType::MovePlayerDarkness {..} |
-                    RoomCutsceneActionType::ResizePlayerDarkness {..} |
+                    RoomCutsceneActionType::SetDarkness {..} |
+                    RoomCutsceneActionType::MoveDarkness {..} |
+                    RoomCutsceneActionType::ResizeDarkness {..} |
                     RoomCutsceneActionType::SetPlayerState {..} |
                     RoomCutsceneActionType::WaitPlayerAnimationEnd {..} |
                     RoomCutsceneActionType::WaitFrames {..} => {
@@ -387,8 +387,10 @@ pub fn fix_after_data_table_item_removed(
                 RoomTriggerType::Door { req_flag_id, .. } => {
                     fix_removed_flag(req_flag_id, data_table_ref, index);
                 }
-                RoomTriggerType::EnemySpawn { req_flag_id, .. } => {
+                RoomTriggerType::EnemySpawn { on_effect_id, req_flag_id, deny_flag_id, .. } => {
+                    fix_removed_effect(on_effect_id, data_table_ref, index);
                     fix_removed_flag(req_flag_id, data_table_ref, index);
+                    fix_removed_flag(deny_flag_id, data_table_ref, index);
                 }
                 RoomTriggerType::OnLoadRoom { set_effect_id, set_flag_id, req_flag_id, deny_flag_id } => {
                     fix_removed_effect(set_effect_id, data_table_ref, index);
@@ -463,9 +465,9 @@ pub fn fix_after_data_table_items_swapped(
                     }
                     RoomCutsceneActionType::Unknown {..} |
                     RoomCutsceneActionType::SetHudEnabled {..} |
-                    RoomCutsceneActionType::SetPlayerDarkness {..} |
-                    RoomCutsceneActionType::MovePlayerDarkness {..} |
-                    RoomCutsceneActionType::ResizePlayerDarkness {..} |
+                    RoomCutsceneActionType::SetDarkness {..} |
+                    RoomCutsceneActionType::MoveDarkness {..} |
+                    RoomCutsceneActionType::ResizeDarkness {..} |
                     RoomCutsceneActionType::SetPlayerState {..} |
                     RoomCutsceneActionType::WaitPlayerAnimationEnd {..} |
                     RoomCutsceneActionType::WaitFrames {..} => {
@@ -545,8 +547,10 @@ pub fn fix_after_data_table_items_swapped(
                 RoomTriggerType::Door { req_flag_id, ..} => {
                     fix_swapped_flag(req_flag_id, data_table_ref, index1, index2);
                 }
-                RoomTriggerType::EnemySpawn { req_flag_id, ..} => {
+                RoomTriggerType::EnemySpawn { on_effect_id, req_flag_id, deny_flag_id, ..} => {
+                    fix_swapped_effect(on_effect_id, data_table_ref, index1, index2);
                     fix_swapped_flag(req_flag_id, data_table_ref, index1, index2);
+                    fix_swapped_flag(deny_flag_id, data_table_ref, index1, index2);
                 }
                 RoomTriggerType::OnLoadRoom { set_effect_id, set_flag_id, req_flag_id, deny_flag_id } => {
                     fix_swapped_effect(set_effect_id, data_table_ref, index1, index2);
