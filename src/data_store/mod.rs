@@ -441,6 +441,24 @@ impl AssetCollection {
         None
     }
 
+    pub fn get_generic_asset(&self, asset_id : DataAssetId) -> Option<&dyn GenericAsset> {
+        if let Some(v) = self.tilesets.get(&asset_id) { return Some(v); }
+        if let Some(v) = self.maps.get(&asset_id) { return Some(v); }
+        if let Some(v) = self.rooms.get(&asset_id) { return Some(v); }
+        if let Some(v) = self.worlds.get(&asset_id) { return Some(v); }
+        if let Some(v) = self.sprites.get(&asset_id) { return Some(v); }
+        if let Some(v) = self.pal_sprites.get(&asset_id) { return Some(v); }
+        if let Some(v) = self.animations.get(&asset_id) { return Some(v); }
+        if let Some(v) = self.tile_anims.get(&asset_id) { return Some(v); }
+        if let Some(v) = self.sfxs.get(&asset_id) { return Some(v); }
+        if let Some(v) = self.mods.get(&asset_id) { return Some(v); }
+        if let Some(v) = self.fonts.get(&asset_id) { return Some(v); }
+        if let Some(v) = self.prop_fonts.get(&asset_id) { return Some(v); }
+        if let Some(v) = self.player_chars.get(&asset_id) { return Some(v); }
+        if let Some(v) = self.enemies.get(&asset_id) { return Some(v); }
+        None
+    }
+
     fn asset_has_dependents(&self, id: DataAssetId) -> bool {
         for map in self.maps.iter() {
             if map.tileset_id == id {

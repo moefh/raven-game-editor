@@ -103,6 +103,7 @@ pub enum AssetTreeAction {
     OpenEditor(DataAssetId),
     AddAsset(widgets::AssetTreeNodeId),
     RenameFolder(widgets::AssetTreeNodeId),
+    CalculateFolderSize(widgets::AssetTreeNodeId),
 }
 
 pub struct RavenEditorApp {
@@ -817,12 +818,13 @@ impl RavenEditorApp {
                                 };
                                 let header = ui.add(button.frame_when_inactive(false));
                                 egui::Popup::context_menu(&header).show(|ui| {
-                                    if folder.level != 0 {
-                                        if ui.add(menu_item_no_image("Rename folder")).clicked() {
-                                            folder_action = AssetTreeAction::RenameFolder(folder.node_id);
-                                        }
-                                        ui.separator();
+                                    if folder.level != 0 && ui.add(menu_item_no_image(" Rename Folder")).clicked() {
+                                        folder_action = AssetTreeAction::RenameFolder(folder.node_id);
                                     }
+                                    if ui.add(menu_item_no_image(" Calculate Size")).clicked() {
+                                        folder_action = AssetTreeAction::CalculateFolderSize(folder.node_id);
+                                    }
+                                    ui.separator();
                                     if ui.add(menu_item(include_ref_image!(asset_def.image), asset_def.add_menu_item)).clicked() {
                                         folder_action = AssetTreeAction::AddAsset(folder.node_id);
                                     }
@@ -873,11 +875,27 @@ impl RavenEditorApp {
                                     }
                                 }
                             }
+                            AssetTreeAction::CalculateFolderSize(tree_node_id) => {
+                                let mut size = 0;
+                                self.asset_tree.visit_folder_assets(asset_def.asset_type, *tree_node_id, &mut |asset_id| {
+                                    if let Some(asset) = self.store.assets.get_generic_asset(asset_id) {
+                                        size += asset.data_size();
+                                    }
+                                });
+                                self.open_message_box(
+                                    "Calculated Folder Size",
+                                    &format!("Total size of assets: {}", size),
+                                );
+                            }
                             AssetTreeAction::RenameFolder(tree_node_id) => {
-                                self.open_text_input_dialog_for(TextInputDialogAction::RenameAssetFolder(asset_def.asset_type, *tree_node_id))
+                                self.open_text_input_dialog_for(
+                                    TextInputDialogAction::RenameAssetFolder(asset_def.asset_type, *tree_node_id)
+                                );
                             }
                             AssetTreeAction::RenameAsset(asset_id) => {
-                                self.open_text_input_dialog_for(TextInputDialogAction::RenameAsset(asset_def.asset_type, *asset_id))
+                                self.open_text_input_dialog_for(
+                                    TextInputDialogAction::RenameAsset(asset_def.asset_type, *asset_id)
+                                );
                             }
                             AssetTreeAction::OpenEditor(asset_id) => {
                                 if let Some(editor) = self.editors.get_editor_mut(*asset_id) {

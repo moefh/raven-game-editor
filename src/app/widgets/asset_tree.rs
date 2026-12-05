@@ -182,6 +182,28 @@ impl AssetTreeContainer {
         }
     }
 
+    fn visit_items(&self, func: &mut impl FnMut(DataAssetId)) {
+        for item in &self.assets {
+            func(item.id);
+        }
+        for folder in &self.containers {
+            folder.visit_items(func);
+        }
+    }
+
+    fn find_folder_to_visit_assets(&self, node_id: AssetTreeNodeId, func: &mut impl FnMut(DataAssetId)) -> bool {
+        if node_id == self.node_id {
+            self.visit_items(func);
+            return true;
+        }
+        for folder in &self.containers {
+            if folder.find_folder_to_visit_assets(node_id, func) {
+                return true;
+            }
+        }
+        false
+    }
+
     pub fn show(
         &self,
         id_prefix: &str,
@@ -324,5 +346,16 @@ impl StoreAssetTree {
 
     pub fn get_node_name(&self, asset_type: DataAssetType, node_id: AssetTreeNodeId) -> Option<String> {
         self.roots.get(&asset_type).and_then(|tree| tree.get_node_name(node_id))
+    }
+
+    pub fn visit_folder_assets(
+        &self,
+        asset_type: DataAssetType,
+        node_id: AssetTreeNodeId,
+        func: &mut impl FnMut(DataAssetId),
+    ) {
+        if let Some(tree) = self.roots.get(&asset_type) {
+            tree.find_folder_to_visit_assets(node_id, func);
+        }
     }
 }
