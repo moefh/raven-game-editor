@@ -210,15 +210,15 @@ impl DarknessState {
         ui.painter().rect_filled(rect, egui::CornerRadius::ZERO, egui::Color32::from_rgb(0, 0, 0));
     }
 
-    pub fn get_target_pos(&self, assets: &GameAssets, player: &Player) -> (i32, i32, Direction) {
+    pub fn get_target_pos(&self, assets: &GameAssets, player: &Player) -> (i32, i32) {
         let enemy_trigger = if self.enemy_num == u16::MAX {
             None
         } else {
-            assets.room.triggers.iter().find_map(|tr| {
+            assets.room.triggers.iter().find(|tr| {
                 if let RoomTriggerType::EnemySpawn { enemy_num, .. } = tr.trigger_type && enemy_num == self.enemy_num {
-                    Some(tr)
+                    true
                 } else {
-                    None
+                    false
                 }
             })
         };
@@ -229,21 +229,19 @@ impl DarknessState {
             let Some(enemy_anim) = assets.store.assets.animations.get(&enemy.anim_id) &&
             let Some(enemy_sprite) = assets.store.assets.sprites.get(&enemy_anim.sprite_id) {
                 let clip = &enemy_anim.clip_rect;
-                let (x, dir) = match direction {
+                let (dir_dx, x) = match direction {
                     RoomEntityDirection::Left  => {
-                        let x = tr.x as i32 - (enemy_sprite.width as i32 - (clip.x + clip.w)) as i32;
-                        (x, Direction::Left)
+                        (-1, tr.x as i32 - (enemy_sprite.width as i32 - (clip.x + clip.w)))
                     }
                     RoomEntityDirection::Right => {
-                        let x = tr.x as i32 - clip.x;
-                        (x, Direction::Right)
+                        (1, tr.x as i32 - clip.x)
                     }
                 };
                 let y = tr.y as i32 - clip.y;
-                let target_x = x + enemy_sprite.width as i32 / 2;
-                let target_y = y + enemy_sprite.height as i32 / 2;
+                let target_x = x + enemy_sprite.width as i32 / 2 + (self.offset_x>>8) as i32 * dir_dx;
+                let target_y = y + enemy_sprite.height as i32 / 2 + (self.offset_y>>8) as i32;
 
-                return (target_x, target_y, dir);
+                return (target_x, target_y);
             }
 
         let clip = &assets.char_anim.clip_rect;
@@ -252,10 +250,10 @@ impl DarknessState {
             Direction::Right => { player.x - clip.x }
         };
         let player_y = player.y - clip.y;
-        let player_x = player_x + assets.char_sprite.width as i32 / 2;
-        let player_y = player_y + assets.char_sprite.height as i32 / 2;
+        let player_x = player_x + assets.char_sprite.width as i32 / 2 + (self.offset_x>>8) as i32 * player.direction.dx();
+        let player_y = player_y + assets.char_sprite.height as i32 / 2 + (self.offset_y>>8) as i32;
 
-        (player_x, player_y, player.direction)
+        (player_x, player_y)
     }
 
     pub fn draw(
@@ -277,9 +275,9 @@ impl DarknessState {
         let image_size = egui::Vec2::new(self.shape.pixels.width as f32, self.shape.pixels.height as f32);
         let image_uv = self.shape.get_item_uv(0);
 
-        let (target_x, target_y, target_dir) = self.get_target_pos(assets, player);
-        let draw_x = target_x - self.shape.pixels.width as i32 / 2 + (self.offset_x>>8) as i32 * target_dir.dx();
-        let draw_y = target_y - self.shape.pixels.height as i32 / 2 + (self.offset_y>>8) as i32;
+        let (target_x, target_y) = self.get_target_pos(assets, player);
+        let draw_x = target_x - self.shape.pixels.width as i32 / 2;
+        let draw_y = target_y - self.shape.pixels.height as i32 / 2;
         let draw_rect = egui::Rect::from_min_size(
             draw_info.pos + draw_info.zoom * egui::Vec2::new(draw_x as f32, draw_y as f32),
             draw_info.zoom * image_size

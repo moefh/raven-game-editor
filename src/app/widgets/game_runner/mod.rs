@@ -862,10 +862,10 @@ impl GameRunnerWidget {
     }
 
     fn follow_cutscene(&mut self, assets: &GameAssets) {
-        if ! self.darkness.enabled {
+        if ! self.darkness.enabled || self.darkness.enemy_num == u16::MAX {
             self.follow_player(assets);
         } else {
-            let (x, y, _target_dir) = self.darkness.get_target_pos(assets, &self.player);
+            let (x, y) = self.darkness.get_target_pos(assets, &self.player);
             self.state.room_x = x - Self::WIDTH / 2;
             self.state.room_y = y - (Self::HEIGHT - Self::HUD_HEIGHT) / 2;
         }

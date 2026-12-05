@@ -232,13 +232,11 @@ struct $<PREFIX>_ROOM_CUTSCENE_ACTION {
             int8_t off_y;
         } set_darkness;
         struct {
-            uint16_t enemy_num;
             int8_t off_x;
             int8_t off_y;
             uint16_t speed;
         } move_darkness;
         struct {
-            uint16_t enemy_num;
             int16_t radius;
             uint16_t speed;
         } resize_darkness;
@@ -285,7 +283,7 @@ struct $<PREFIX>_ROOM_TRIGGER_INFO {
             uint16_t req_flag_id;
         } door;
         struct {
-            uint16_t enemy_id;
+            uint16_t enemy_num;
             uint16_t enemy_index;  // $<prefix>_enemies[]
             uint8_t direction;
             uint16_t on_effect_id;
@@ -326,7 +324,7 @@ struct $<PREFIX>_ROOM_TRIGGER_INFO {
             uint16_t on_effect_id;
         } change_tiles;
         struct {
-            uint16_t enemy_id;
+            uint16_t enemy_num;
             uint16_t on_effect_id;
         } remove_enemy;
         struct {
