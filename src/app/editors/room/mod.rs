@@ -2,6 +2,7 @@ mod properties;
 mod map_selection;
 mod cutscene_properties;
 
+use core::fmt::NumBuffer;
 use std::collections::HashMap;
 
 use crate::misc::IMAGES;
@@ -1723,6 +1724,222 @@ impl Editor {
         }
     }
 
+    fn show_cutscenes_list(
+        &mut self,
+        ui: &mut egui::Ui,
+        wc: &mut WindowContext,
+        dialogs: &mut Dialogs,
+        room: &mut Room,
+    ) {
+        ui.horizontal(|ui| {
+            ui.label("Cutscenes");
+            ui.with_layout(egui::Layout::right_to_left(egui::Align::TOP), |ui| {
+                ui.horizontal(|ui| {
+                    if ui.add(
+                        egui::Button::image(IMAGES.add).frame_when_inactive(false)
+                    ).on_hover_text("Add cutscene").clicked() {
+                        room.cutscenes.push(RoomCutscene {
+                            name_id: String::from("new_cutscene"),
+                            actions: Vec::new(),
+                        });
+                    }
+                });
+            });
+        });
+        ui.separator();
+        egui::ScrollArea::both().auto_shrink([false, false]).show(ui, |ui| {
+            let mut item_action = CutsceneListItemAction::None;
+            for (cutscene_index, cutscene) in room.cutscenes.iter().enumerate() {
+                ui.horizontal(|ui| {
+                    let button = egui::Button::new(&cutscene.name_id)
+                        .selected(self.selected_cutscene == cutscene_index)
+                        .frame_when_inactive(self.selected_cutscene == cutscene_index)
+                        .gap(8.0);
+                    let resp = ui.add(button);
+                    egui::Popup::context_menu(&resp).show(|ui| {
+                        if ui.add(menu_item(IMAGES.pen, " Properties")).clicked() {
+                            item_action = CutsceneListItemAction::Edit(cutscene_index);
+                        }
+                        ui.separator();
+                        if ui.add(menu_item(IMAGES.trash, " Remove")).clicked() {
+                            item_action = CutsceneListItemAction::Remove(cutscene_index);
+                        }
+                    });
+                    if resp.clicked() && self.selected_cutscene != cutscene_index {
+                        self.selected_cutscene = cutscene_index;
+                        self.selected_action = 0;
+                    }
+                });
+            }
+            match item_action {
+                CutsceneListItemAction::None => {}
+                CutsceneListItemAction::MoveUp(_) => {}
+                CutsceneListItemAction::MoveDown(_) => {}
+                CutsceneListItemAction::Remove(cutscene_index) => {
+                    room.cutscenes.remove(cutscene_index);
+                    if self.selected_cutscene > cutscene_index || self.selected_cutscene >= room.cutscenes.len() {
+                        self.selected_cutscene = self.selected_cutscene.saturating_sub(1);
+                    }
+                }
+                CutsceneListItemAction::Edit(cutscene_index) => {
+                    dialogs.cutscene_properties_dialog.set_open(wc, room, cutscene_index);
+                }
+            }
+        });
+    }
+
+    fn show_cutscene_timeline(
+        &mut self,
+        ui: &mut egui::Ui,
+        _wc: &mut WindowContext,
+        _dialogs: &mut Dialogs,
+        room: &mut Room,
+        assets: &RoomEditorAssetLists
+    ) {
+        ui.horizontal(|ui| {
+            ui.label("Timeline");
+            if let Some(cutscene) = room.cutscenes.get_mut(self.selected_cutscene) {
+                ui.with_layout(egui::Layout::right_to_left(egui::Align::TOP), |ui| {
+                    ui.horizontal(|ui| {
+                        if ui.add(
+                            egui::Button::image(IMAGES.add).frame_when_inactive(false)
+                        ).on_hover_text("Add action").clicked() {
+                            self.selected_action = cutscene.actions.len();
+                            cutscene.actions.push(RoomCutsceneAction {
+                                action_type: RoomCutsceneActionType::Unknown {
+                                    data0: 0,
+                                    data1: 0,
+                                    data2: 0,
+                                    data3: 0,
+                                    data4: 0,
+                                    data5: 0,
+                                },
+                            });
+                        }
+                    });
+                });
+            }
+        });
+        ui.separator();
+
+        egui::ScrollArea::both().auto_shrink([false, false]).show(ui, |ui| {
+            if let Some(cutscene) = room.cutscenes.get_mut(self.selected_cutscene) {
+                let mut item_action = CutsceneListItemAction::None;
+                egui::Grid::new(format!("editor_{}_cutscene_timeline_grid", self.asset_id))
+                    .num_columns(4)
+                    .spacing([0.0, 2.0])
+                    .show(ui, |ui| {
+                        for (action_index, action) in cutscene.actions.iter().enumerate() {
+                            if ui.add_enabled(
+                                action_index > 0,
+                                egui::Button::image(IMAGES.arrow_up)
+                            ).on_hover_text("Move up").clicked() {
+                                item_action = CutsceneListItemAction::MoveUp(action_index);
+                            }
+
+                            if ui.add_enabled(
+                                action_index+1 < cutscene.actions.len(),
+                                egui::Button::image(IMAGES.arrow_down)
+                            ).on_hover_text("Move down").clicked() {
+                                item_action = CutsceneListItemAction::MoveDown(action_index);
+                            }
+
+                            let sel = RoomCutsceneActionTypeSel::from_action_type(&action.action_type);
+                            let button = egui::Button::new(sel.text())
+                                .selected(self.selected_action == action_index)
+                                .frame_when_inactive(self.selected_action == action_index)
+                                .gap(8.0);
+                            let resp = ui.add(button);
+                            egui::Popup::context_menu(&resp).show(|ui| {
+                                if ui.add(menu_item(IMAGES.trash, " Remove")).clicked() {
+                                    item_action = CutsceneListItemAction::Remove(action_index);
+                                }
+                            });
+                            if resp.clicked() {
+                                self.selected_action = action_index;
+                            }
+
+                            ui.horizontal(|ui| {
+                                ui.add_space(8.0);
+                                match action.action_type {
+                                    RoomCutsceneActionType::Unknown { .. } |
+                                    RoomCutsceneActionType::WaitPlayerAnimationEnd { .. } => {
+                                    }
+
+                                    RoomCutsceneActionType::WaitFrames { num_frames } => {
+                                        let mut num_buf = NumBuffer::new();
+                                        ui.label(num_frames.format_into(&mut num_buf));
+                                    }
+
+                                    RoomCutsceneActionType::SetDarkness { enemy_num, radius, off_x, off_y, .. } => {
+                                        if enemy_num == u16::MAX {
+                                            ui.label(format!("player {} ({},{})", radius, off_x, off_y));
+                                        } else {
+                                            ui.label(format!("enemy<{}> {} ({},{})", enemy_num, radius, off_x, off_y));
+                                        }
+                                    }
+
+                                    RoomCutsceneActionType::MoveDarkness { off_x, off_y, .. } => {
+                                        ui.label(format!("({},{})", off_x, off_y));
+                                    }
+
+                                    RoomCutsceneActionType::ResizeDarkness { radius, .. } => {
+                                        let mut num_buf = NumBuffer::new();
+                                        ui.label(radius.format_into(&mut num_buf));
+                                    }
+
+                                    RoomCutsceneActionType::SetPlayerState { state, .. } => {
+                                        let mut num_buf = NumBuffer::new();
+                                        ui.label(state.format_into(&mut num_buf));
+                                    }
+
+                                    RoomCutsceneActionType::ActivateEffect { set_effect_id } => {
+                                        let mut num_buf = NumBuffer::new();
+                                        let name = assets.tables.effect.names.get(set_effect_id as usize)
+                                            .map(|name| name.as_str())
+                                            .unwrap_or_else(|| {
+                                                set_effect_id.format_into(&mut num_buf)
+                                            });
+                                        ui.label(name);
+                                    }
+
+                                    RoomCutsceneActionType::SetHudEnabled { enabled } => {
+                                        ui.label(if enabled != 0 { "enabled" } else { "disabled" });
+                                    }
+                                }
+                            });
+
+                            ui.end_row();
+                        }
+                    });
+                ui.add_space(4.0);
+
+                match item_action {
+                    CutsceneListItemAction::None => {}
+                    CutsceneListItemAction::Edit(_) => {}
+                    CutsceneListItemAction::Remove(action_index) => {
+                        cutscene.actions.remove(action_index);
+                        if self.selected_action > action_index || self.selected_action >= cutscene.actions.len() {
+                            self.selected_action = self.selected_action.saturating_sub(1);
+                        }
+                    }
+                    CutsceneListItemAction::MoveUp(action_index) => {
+                        if action_index > 0 {
+                            cutscene.actions.swap(action_index - 1, action_index);
+                            self.selected_action = action_index - 1;
+                        }
+                    }
+                    CutsceneListItemAction::MoveDown(action_index) => {
+                        if action_index+1 < cutscene.actions.len() {
+                            cutscene.actions.swap(action_index, action_index + 1);
+                            self.selected_action = action_index + 1;
+                        }
+                    }
+                }
+            }
+        });
+    }
+
     fn show_cutscenes_tab(
         &mut self,
         ui: &mut egui::Ui,
@@ -1732,156 +1949,21 @@ impl Editor {
         asset_ids: &AssetIdCollection,
         assets: &RoomEditorAssetLists
     ) {
-        //self.show_cutscenes_toolbar(ui);
-
-        egui::Panel::left(format!("editor_panel_{}_cutscenes_list", self.asset_id)).resizable(false).show(ui, |ui| {
-            ui.add_space(5.0);
-            ui.allocate_ui(egui::Vec2::new(Self::CUTSCENE_LIST_PANEL_WIDTH, ui.available_height()), |ui| {
-                ui.horizontal(|ui| {
-                    ui.label("Cutscenes");
-                    ui.with_layout(egui::Layout::right_to_left(egui::Align::TOP), |ui| {
-                        ui.horizontal(|ui| {
-                            if ui.add(
-                                egui::Button::image(IMAGES.add).frame_when_inactive(false)
-                            ).on_hover_text("Add cutscene").clicked() {
-                                room.cutscenes.push(RoomCutscene {
-                                    name_id: String::from("new_cutscene"),
-                                    actions: Vec::new(),
-                                });
-                            }
-                        });
-                    });
-                });
-                ui.separator();
-                egui::ScrollArea::both().auto_shrink([false, false]).show(ui, |ui| {
-                    let mut item_action = CutsceneListItemAction::None;
-                    for (cutscene_index, cutscene) in room.cutscenes.iter().enumerate() {
-                        ui.horizontal(|ui| {
-                            let spacing = ui.spacing().item_spacing;
-                            ui.spacing_mut().item_spacing = egui::Vec2::new(2.0, 0.0);
-                            if ui.add(egui::Button::image(IMAGES.trash)).on_hover_text("Remove cutscene").clicked() {
-                                item_action = CutsceneListItemAction::Remove(cutscene_index);
-                            }
-                            if ui.add(egui::Button::image(IMAGES.pen)).on_hover_text("Cutscene properties").clicked() {
-                                item_action = CutsceneListItemAction::Edit(cutscene_index);
-                            }
-                            let button = egui::Button::new(&cutscene.name_id)
-                                .selected(self.selected_cutscene == cutscene_index)
-                                .frame_when_inactive(self.selected_cutscene == cutscene_index)
-                                .gap(8.0);
-                            if ui.add(button).clicked() && self.selected_cutscene != cutscene_index {
-                                self.selected_cutscene = cutscene_index;
-                                self.selected_action = 0;
-                            }
-                            ui.spacing_mut().item_spacing = spacing;
-                        });
-                    }
-                    match item_action {
-                        CutsceneListItemAction::None => {}
-                        CutsceneListItemAction::MoveUp(_) => {}
-                        CutsceneListItemAction::MoveDown(_) => {}
-                        CutsceneListItemAction::Remove(cutscene_index) => {
-                            room.cutscenes.remove(cutscene_index);
-                            if self.selected_cutscene > cutscene_index || self.selected_cutscene >= room.cutscenes.len() {
-                                self.selected_cutscene = self.selected_cutscene.saturating_sub(1);
-                            }
-                        }
-                        CutsceneListItemAction::Edit(cutscene_index) => {
-                            dialogs.cutscene_properties_dialog.set_open(wc, room, cutscene_index);
-                        }
-                    }
-                });
+        egui::Panel::left(format!("editor_panel_{}_cutscenes_list", self.asset_id))
+            .resizable(true)
+            .default_size(Self::CUTSCENE_LIST_PANEL_WIDTH)
+            .show(ui, |ui| {
+                ui.add_space(5.0);
+                self.show_cutscenes_list(ui, wc, dialogs, room);
             });
-        });
 
-        egui::Panel::left(format!("editor_panel_{}_cutscenes_timeline", self.asset_id)).resizable(false).show(ui, |ui| {
-            ui.add_space(5.0);
-            ui.allocate_ui(egui::Vec2::new(Self::CUTSCENE_TIMELINE_PANEL_WIDTH, ui.available_height()), |ui| {
-                ui.horizontal(|ui| {
-                    ui.label("Timeline");
-                    if let Some(cutscene) = room.cutscenes.get_mut(self.selected_cutscene) {
-                        ui.with_layout(egui::Layout::right_to_left(egui::Align::TOP), |ui| {
-                            ui.horizontal(|ui| {
-                                if ui.add(
-                                    egui::Button::image(IMAGES.add).frame_when_inactive(false)
-                                ).on_hover_text("Add action").clicked() {
-                                    self.selected_action = cutscene.actions.len();
-                                    cutscene.actions.push(RoomCutsceneAction {
-                                        action_type: RoomCutsceneActionType::Unknown {
-                                            data0: 0,
-                                            data1: 0,
-                                            data2: 0,
-                                            data3: 0,
-                                            data4: 0,
-                                            data5: 0,
-                                        },
-                                    });
-                                }
-                            });
-                        });
-                    }
-                });
-                ui.separator();
-                egui::ScrollArea::both().auto_shrink([false, false]).show(ui, |ui| {
-                    if let Some(cutscene) = room.cutscenes.get_mut(self.selected_cutscene) {
-                        let mut item_action = CutsceneListItemAction::None;
-                        for (action_index, action) in cutscene.actions.iter().enumerate() {
-                            ui.horizontal(|ui| {
-                                let spacing = ui.spacing().item_spacing;
-                                ui.spacing_mut().item_spacing = egui::Vec2::new(2.0, 0.0);
-                                if ui.add(egui::Button::image(IMAGES.trash)).on_hover_text("Remove action").clicked() {
-                                    item_action = CutsceneListItemAction::Remove(action_index);
-                                }
-                                if ui.add_enabled(
-                                    action_index > 0,
-                                    egui::Button::image(IMAGES.arrow_up)
-                                ).on_hover_text("Move up").clicked() {
-                                    item_action = CutsceneListItemAction::MoveUp(action_index);
-                                }
-                                if ui.add_enabled(
-                                    action_index+1 < cutscene.actions.len(),
-                                    egui::Button::image(IMAGES.arrow_down)
-                                ).on_hover_text("Move down").clicked() {
-                                    item_action = CutsceneListItemAction::MoveDown(action_index);
-                                }
-                                let sel = RoomCutsceneActionTypeSel::from_action_type(&action.action_type);
-                                let button = egui::Button::new(sel.text())
-                                    .truncate()
-                                    .selected(self.selected_action == action_index)
-                                    .frame_when_inactive(self.selected_action == action_index)
-                                    .gap(8.0);
-                                if ui.add(button).clicked() {
-                                    self.selected_action = action_index;
-                                }
-                                ui.spacing_mut().item_spacing = spacing;
-                            });
-                        }
-                        match item_action {
-                            CutsceneListItemAction::None => {}
-                            CutsceneListItemAction::Edit(_) => {}
-                            CutsceneListItemAction::Remove(action_index) => {
-                                cutscene.actions.remove(action_index);
-                                if self.selected_action > action_index || self.selected_action >= cutscene.actions.len() {
-                                    self.selected_action = self.selected_action.saturating_sub(1);
-                                }
-                            }
-                            CutsceneListItemAction::MoveUp(action_index) => {
-                                if action_index > 0 {
-                                    cutscene.actions.swap(action_index - 1, action_index);
-                                    self.selected_action = action_index - 1;
-                                }
-                            }
-                            CutsceneListItemAction::MoveDown(action_index) => {
-                                if action_index+1 < cutscene.actions.len() {
-                                    cutscene.actions.swap(action_index, action_index + 1);
-                                    self.selected_action = action_index + 1;
-                                }
-                            }
-                        }
-                    }
-                });
+        egui::Panel::left(format!("editor_panel_{}_cutscenes_timeline", self.asset_id))
+            .resizable(true)
+            .default_size(Self::CUTSCENE_TIMELINE_PANEL_WIDTH)
+            .show(ui, |ui| {
+                ui.add_space(5.0);
+                self.show_cutscene_timeline(ui, wc, dialogs, room, assets);
             });
-        });
 
         egui::CentralPanel::default().show(ui, |ui| {
             ui.horizontal(|ui| {
