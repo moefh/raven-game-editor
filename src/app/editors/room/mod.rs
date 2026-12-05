@@ -94,13 +94,13 @@ fn get_trigger_image(trigger: &RoomTrigger) -> egui::ImageSource<'static> {
         RoomTriggerType::Door {..} => { IMAGES.room }
         RoomTriggerType::OnLoadRoom {..} => { IMAGES.room }
         RoomTriggerType::PlayerSpawn {..} => { IMAGES.player_char }
-        RoomTriggerType::EnemySpawn {..} => { IMAGES.animation }
+        RoomTriggerType::EnemySpawn {..} => { IMAGES.enemy }
+        RoomTriggerType::RemoveEnemy {..} => { IMAGES.enemy }
         RoomTriggerType::WallButton {..} => { IMAGES.switch }
         RoomTriggerType::DetectorButton {..} => { IMAGES.switch }
         RoomTriggerType::UnblockTiles {..} => { IMAGES.room_effect }
         RoomTriggerType::DisableAnimation {..} => { IMAGES.room_effect }
         RoomTriggerType::ChangeTiles {..} => { IMAGES.room_effect }
-        RoomTriggerType::RemoveEnemy {..} => { IMAGES.room_effect }
         RoomTriggerType::PlayAnimation {..} => { IMAGES.animation }
         RoomTriggerType::StopAnimation {..} => { IMAGES.animation }
         RoomTriggerType::PlayCutscene {..} => { IMAGES.cutscene }
