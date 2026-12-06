@@ -91,6 +91,9 @@ pub struct Player {
 }
 
 impl Player {
+    const NUM_DAMAGE_FRAMES_TOTAL: u32 = 120;
+    const NUM_DAMAGE_FRAMES_BLINK: u32 = 114;
+
     pub fn new() -> Self {
         Player {
             x: 0,
@@ -466,7 +469,7 @@ impl Player {
     pub fn damage(&mut self, damage: u16) {
         if self.damage_frames_left == 0 {
             self.health = self.health.saturating_sub(damage);
-            self.damage_frames_left = 120;
+            self.damage_frames_left = Self::NUM_DAMAGE_FRAMES_TOTAL;
         }
     }
 
@@ -477,21 +480,21 @@ impl Player {
         store: &DataStore,
         draw_info: &DrawInfo,
     ) {
-        if self.damage_frames_left != 0 && self.damage_frames_left.is_multiple_of(2) { return; }
         let draw_anim_info = AnimationDrawInfo {
             x: self.x,
             y: self.y,
             direction: self.direction,
         };
-        self.char_anim.draw(ui, wc, &draw_anim_info, store, draw_info);
-        /*
-        let tint = if self.damage_frames_left != 0 && ! (self.damage_frames_left/8).is_multiple_of(4) {
-            Some(egui::Color32::RED)
-        } else {
-            None
-        };
-        self.char_anim.draw_tinted(ui, wc, &draw_anim_info, store, draw_info, tint);
-        */
+        if self.damage_frames_left > Self::NUM_DAMAGE_FRAMES_BLINK {
+            let tint = if self.damage_frames_left != 0 && ! (self.damage_frames_left/8).is_multiple_of(4) {
+                Some(egui::Color32::RED)
+            } else {
+                None
+            };
+            self.char_anim.draw_tinted(ui, wc, &draw_anim_info, store, draw_info, tint);
+        } else if self.damage_frames_left == 0 || self.damage_frames_left.is_multiple_of(2) {
+            self.char_anim.draw(ui, wc, &draw_anim_info, store, draw_info);
+        }
     }
 
     pub fn draw_weapon(
@@ -509,7 +512,16 @@ impl Player {
         };
         if let Some(weapon) = self.weapon.and_then(|index| assets.player_char.weapons.get(index)) {
             self.weapon_anim.sprite_anim_id = Some(weapon.shoot.anim_id);
-            self.weapon_anim.draw(ui, wc, &draw_anim_info, store, draw_info);
+            if self.damage_frames_left > Self::NUM_DAMAGE_FRAMES_BLINK {
+                let tint = if self.damage_frames_left != 0 && ! (self.damage_frames_left/8).is_multiple_of(4) {
+                    Some(egui::Color32::RED)
+                } else {
+                    None
+                };
+                self.weapon_anim.draw_tinted(ui, wc, &draw_anim_info, store, draw_info, tint);
+            } else if self.damage_frames_left == 0 || self.damage_frames_left.is_multiple_of(2) {
+                self.weapon_anim.draw(ui, wc, &draw_anim_info, store, draw_info);
+            }
         }
     }
 }

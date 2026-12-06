@@ -139,6 +139,8 @@ impl EnemyBehavior {
 pub struct EnemyInfo {
     pub x: i32,
     pub y: i32,
+    pub draw_off_x: i32,
+    pub draw_off_y: i32,
     pub direction: Direction,
     pub health: u16,
     pub damage: u16,
@@ -153,6 +155,8 @@ impl EnemyInfo {
             x,
             y,
             direction,
+            draw_off_x: 0,
+            draw_off_y: 0,
             health: enemy_data.health,
             damage: enemy_data.damage1,
             damage_frames_left: 0,
@@ -295,14 +299,15 @@ impl EnemyInfo {
 }
 
 pub struct Enemy {
-    pub id: u16,
+    pub enemy_num: u16,
+    pub enemy_id: DataAssetId,
     pub info: EnemyInfo,
     behavior: EnemyBehavior,
 }
 
 impl Enemy {
     pub fn new(
-        id: u16,
+        enemy_num: u16,
         pos: (i16, i16),
         enemy_id: DataAssetId,
         direction: RoomEntityDirection,
@@ -314,7 +319,8 @@ impl Enemy {
         let behavior = EnemyBehavior::new(enemy_data.enemy_type, &mut info, game_assets, store);
 
         Some(Enemy {
-            id,
+            enemy_num,
+            enemy_id,
             info,
             behavior,
         })
@@ -360,8 +366,8 @@ impl Enemy {
         draw_info: &DrawInfo,
     ) {
         let draw_anim_info = AnimationDrawInfo {
-            x: self.info.x,
-            y: self.info.y,
+            x: self.info.x + self.info.draw_off_x,
+            y: self.info.y + self.info.draw_off_y,
             direction: self.info.direction,
         };
         let tint = if self.info.health != 0 && self.info.damage_frames_left != 0 {

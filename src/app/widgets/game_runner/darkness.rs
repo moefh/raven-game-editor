@@ -4,15 +4,10 @@ use crate::image::{
     TextureSlot,
     DynamicImage,
 };
-use crate::data_store::{
-    RoomTriggerType,
-    RoomEntityDirection,
-};
 
 use super::{
     GameRunnerWidget,
     WindowContext,
-    Direction,
     DrawInfo,
     GameAssets,
     Player,
@@ -210,48 +205,26 @@ impl DarknessState {
         ui.painter().rect_filled(rect, egui::CornerRadius::ZERO, egui::Color32::from_rgb(0, 0, 0));
     }
 
-    pub fn get_target_pos(&self, assets: &GameAssets, player: &Player) -> (i32, i32) {
-        let enemy_trigger = if self.enemy_num == u16::MAX {
+    pub fn get_target_pos(&self, assets: &GameAssets, player: &Player, enemies: &[super::Enemy]) -> (i32, i32) {
+        let game_enemy = if self.enemy_num == u16::MAX {
             None
         } else {
-            assets.room.triggers.iter().find(|tr| {
-                if let RoomTriggerType::EnemySpawn { enemy_num, .. } = tr.trigger_type && enemy_num == self.enemy_num {
-                    true
-                } else {
-                    false
-                }
-            })
+            enemies.iter().find(|e| { e.enemy_num == self.enemy_num })
         };
 
-        if let Some(tr) = enemy_trigger &&
-            let RoomTriggerType::EnemySpawn { enemy_id, direction, .. } = tr.trigger_type &&
-            let Some(enemy) = assets.store.assets.enemies.get(&enemy_id) &&
-            let Some(enemy_anim) = assets.store.assets.animations.get(&enemy.anim_id) &&
-            let Some(enemy_sprite) = assets.store.assets.sprites.get(&enemy_anim.sprite_id) {
+        if let Some(game_enemy) = game_enemy &&
+            let Some(enemy) = assets.store.assets.enemies.get(&game_enemy.enemy_id) &&
+            let Some(enemy_anim) = assets.store.assets.animations.get(&enemy.anim_id) {
                 let clip = &enemy_anim.clip_rect;
-                let (dir_dx, x) = match direction {
-                    RoomEntityDirection::Left  => {
-                        (-1, tr.x as i32 - (enemy_sprite.width as i32 - (clip.x + clip.w)))
-                    }
-                    RoomEntityDirection::Right => {
-                        (1, tr.x as i32 - clip.x)
-                    }
-                };
-                let y = tr.y as i32 - clip.y;
-                let target_x = x + enemy_sprite.width as i32 / 2 + (self.offset_x>>8) as i32 * dir_dx;
-                let target_y = y + enemy_sprite.height as i32 / 2 + (self.offset_y>>8) as i32;
+                let target_x = game_enemy.info.x + clip.w/2 + (self.offset_x>>8) as i32 * game_enemy.info.direction.dx();
+                let target_y = game_enemy.info.y + clip.h/2 + (self.offset_y>>8) as i32;
 
                 return (target_x, target_y);
             }
 
         let clip = &assets.char_anim.clip_rect;
-        let player_x = match player.direction {
-            Direction::Left  => { player.x - (assets.char_sprite.width as i32 - (clip.x + clip.w)) }
-            Direction::Right => { player.x - clip.x }
-        };
-        let player_y = player.y - clip.y;
-        let player_x = player_x + assets.char_sprite.width as i32 / 2 + (self.offset_x>>8) as i32 * player.direction.dx();
-        let player_y = player_y + assets.char_sprite.height as i32 / 2 + (self.offset_y>>8) as i32;
+        let player_x = player.x + clip.w / 2 + (self.offset_x>>8) as i32 * player.direction.dx();
+        let player_y = player.y + clip.h / 2 + (self.offset_y>>8) as i32;
 
         (player_x, player_y)
     }
@@ -262,6 +235,7 @@ impl DarknessState {
         wc: &mut WindowContext,
         assets: &GameAssets,
         player: &Player,
+        enemies: &[super::Enemy],
         draw_info: &DrawInfo,
     ) {
         if self.radius <= 0 {
@@ -275,7 +249,7 @@ impl DarknessState {
         let image_size = egui::Vec2::new(self.shape.pixels.width as f32, self.shape.pixels.height as f32);
         let image_uv = self.shape.get_item_uv(0);
 
-        let (target_x, target_y) = self.get_target_pos(assets, player);
+        let (target_x, target_y) = self.get_target_pos(assets, player, enemies);
         let draw_x = target_x - self.shape.pixels.width as i32 / 2;
         let draw_y = target_y - self.shape.pixels.height as i32 / 2;
         let draw_rect = egui::Rect::from_min_size(

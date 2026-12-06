@@ -103,6 +103,7 @@ pub struct DrawInfo {
     zoom: f32,
 }
 
+#[allow(unused)]
 pub struct GameAssets<'a> {
     pub store: &'a DataStore,
     pub room: &'a Room,
@@ -461,7 +462,7 @@ impl GameRunnerState {
                 }
 
                 RoomTriggerType::RemoveEnemy { enemy_num, on_effect_id } if on_effect_id == effect_id => {
-                    enemies.retain(|e| e.id != enemy_num);
+                    enemies.retain(|e| e.enemy_num != enemy_num);
                 }
 
                 RoomTriggerType::PlayCutscene { cutscene_index, on_effect_id, req_flag_id, deny_flag_id } => if on_effect_id == effect_id {
@@ -850,22 +851,15 @@ impl GameRunnerWidget {
 
     fn follow_player(&mut self, assets: &GameAssets) {
         let clip = &assets.char_anim.clip_rect;
-        let player_x = match self.player.direction {
-            Direction::Left  => { self.player.x - (assets.char_sprite.width as i32 - (clip.x + clip.w)) }
-            Direction::Right => { self.player.x - clip.x }
-        };
-        let player_y = self.player.y - clip.y;
-        let x = player_x + assets.char_sprite.width as i32 / 2;
-        let y = player_y + assets.char_sprite.height as i32 / 2;
-        self.state.room_x = x - Self::WIDTH / 2;
-        self.state.room_y = y - (Self::HEIGHT - Self::HUD_HEIGHT) / 2;
+        self.state.room_x = self.player.x + clip.w/2 - Self::WIDTH / 2;
+        self.state.room_y = self.player.y + clip.h/2 - (Self::HEIGHT - Self::HUD_HEIGHT) / 2;
     }
 
     fn follow_cutscene(&mut self, assets: &GameAssets) {
         if ! self.darkness.enabled || self.darkness.enemy_num == u16::MAX {
             self.follow_player(assets);
         } else {
-            let (x, y) = self.darkness.get_target_pos(assets, &self.player);
+            let (x, y) = self.darkness.get_target_pos(assets, &self.player, &self.enemies);
             self.state.room_x = x - Self::WIDTH / 2;
             self.state.room_y = y - (Self::HEIGHT - Self::HUD_HEIGHT) / 2;
         }
@@ -1150,7 +1144,7 @@ impl GameRunnerWidget {
             }
         }
         if self.darkness.enabled {
-            self.darkness.draw(ui, wc, game_assets, &self.player, &draw_info);
+            self.darkness.draw(ui, wc, game_assets, &self.player, &self.enemies, &draw_info);
         }
         for fx_display in self.fx_display.iter_mut() {
             if fx_display.layer == RoomTriggerAnimationLayer::Darkness {
