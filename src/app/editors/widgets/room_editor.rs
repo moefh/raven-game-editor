@@ -1087,7 +1087,7 @@ impl RoomEditorWidget {
 
         // draw trigger outlines
         for &index in self.sorted_trigger_indices.iter().rev() {
-            if let Some(trigger) = room.triggers.get(index) {
+            if ! self.selected_item.is_trigger_index(index) && let Some(trigger) = room.triggers.get(index) {
                 self.draw_trigger_outline(&painter, &to_canvas, trigger, room, assets);
             }
         }
@@ -1105,6 +1105,7 @@ impl RoomEditorWidget {
             let Some(trigger) = room.triggers.get(trg_index) {
                 self.draw_trigger_image(ui, wc, &to_canvas, trigger, assets);
                 if let Some(rect) = Self::get_trigger_rect(trigger, room, assets) {
+                    self.draw_trigger_outline(&painter, &to_canvas, trigger, room, assets);
                     Self::draw_selection_rect(&painter, to_canvas.transform_rect(rect), SelectionRectType::Trigger);
                 }
             }
