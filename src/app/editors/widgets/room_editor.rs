@@ -330,6 +330,7 @@ pub struct RoomEditorWidget {
     drag_mouse_origin: Pos2,
     grid: GridAlign,
     tool_mouse_down: bool,
+    sorted_trigger_indices: Vec<usize>,
 }
 
 impl RoomEditorWidget {
@@ -355,6 +356,7 @@ impl RoomEditorWidget {
             drag_mouse_origin: Pos2::ZERO,
             grid: GridAlign::new(Tileset::TILE_SIZE as u16),
             tool_mouse_down: false,
+            sorted_trigger_indices: Vec::new(),
         }
     }
 
@@ -648,7 +650,7 @@ impl RoomEditorWidget {
         }
 
         // click/drag trigger under the cursor
-        for index in 0..room.triggers.len() {
+        for &index in &self.sorted_trigger_indices {
             let item = RoomItemRef::Trigger(index);
             let rect = self.get_item_rect(item, room, assets).unwrap_or(Rect::NOTHING);
             if self.is_item_displayed(item, room) && rect.contains(mouse_pos) && resp.dragged_by(egui::PointerButton::Primary) {
@@ -678,12 +680,14 @@ impl RoomEditorWidget {
         }
 
         // click/drag map under the cursor
-        for index in 0..room.maps.len() {
-            let item = RoomItemRef::Map(index);
-            let rect = self.get_item_rect(item, room, assets).unwrap_or(Rect::NOTHING);
-            if rect.contains(mouse_pos) && resp.dragged_by(egui::PointerButton::Primary) {
-                self.set_selected_item(item, false);
-                return;
+        if ! self.lock_maps {
+            for index in 0..room.maps.len() {
+                let item = RoomItemRef::Map(index);
+                let rect = self.get_item_rect(item, room, assets).unwrap_or(Rect::NOTHING);
+                if rect.contains(mouse_pos) && resp.dragged_by(egui::PointerButton::Primary) {
+                    self.set_selected_item(item, false);
+                    return;
+                }
             }
         }
 
@@ -900,11 +904,32 @@ impl RoomEditorWidget {
         }
     }
 
+    fn sort_triggers(&mut self, room: &Room, assets: &RoomEditorAssetLists) {
+        self.sorted_trigger_indices.splice(.., 0..room.triggers.len());
+        self.sorted_trigger_indices.sort_by(|&index1, &index2| {
+            let r1 = room.triggers.get(index1).and_then(|trigger| Self::get_trigger_rect(trigger, room, assets));
+            let r2 = room.triggers.get(index2).and_then(|trigger| Self::get_trigger_rect(trigger, room, assets));
+            if let Some(r1) = r1 && let Some(r2) = r2 {
+                let area1 = r1.area();
+                let area2 = r2.area();
+                let order = area1.total_cmp(&area2);
+                if order == std::cmp::Ordering::Equal { index1.cmp(&index2) } else { order }
+            } else if r1.is_some() {
+                std::cmp::Ordering::Greater
+            } else if r2.is_some() {
+                std::cmp::Ordering::Less
+            } else {
+                index1.cmp(&index2)
+            }
+        });
+    }
+
     pub fn show(&mut self, ui: &mut egui::Ui, wc: &mut WindowContext, room: &mut Room, assets: &RoomEditorAssetLists) {
         let room_size_in_tiles = RoomSize::from_room(room, assets.maps);
         let room_size = Self::get_room_size(room_size_in_tiles);
         let room_rect = Rect::from_min_size(Pos2::ZERO, room_size);
         self.grid.align = ui.ctx().input(|i| i.modifiers.shift);
+        self.sort_triggers(room, assets);
 
         let min_size = ui.available_size();
         let (response, mut painter) = ui.allocate_painter(min_size, Sense::drag());
@@ -1050,11 +1075,6 @@ impl RoomEditorWidget {
             }
         }
 
-        // draw trigger outlines
-        for trigger in room.triggers.iter() {
-            self.draw_trigger_outline(&painter, &to_canvas, trigger, room, assets);
-        }
-
         // draw screen rect
         if self.display.has_bits(RoomDisplay::SCREEN) {
             let rect = self.screen_pos.get_rect();
@@ -1062,6 +1082,13 @@ impl RoomEditorWidget {
                 Self::draw_selection_rect(&painter, to_canvas.transform_rect(rect), SelectionRectType::Screen);
             } else {
                 Self::draw_screen_rect(&painter, to_canvas.transform_rect(rect));
+            }
+        }
+
+        // draw trigger outlines
+        for &index in self.sorted_trigger_indices.iter().rev() {
+            if let Some(trigger) = room.triggers.get(index) {
+                self.draw_trigger_outline(&painter, &to_canvas, trigger, room, assets);
             }
         }
 
