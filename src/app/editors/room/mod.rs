@@ -54,7 +54,9 @@ use super::widgets::{
     ImagePickerSelection,
     TilePickerPopupWidget,
 };
-use super::super::menu_item;
+use super::super::{
+    menu_item,
+};
 use super::super::widgets::{
     TreeViewWidget,
     TreeViewItem,
@@ -86,6 +88,8 @@ enum CutsceneListItemAction {
     None,
     Edit(usize),
     Remove(usize),
+    AddAbove(usize),
+    AddBelow(usize),
     MoveUp(usize),
     MoveDown(usize),
 }
@@ -154,6 +158,14 @@ impl RoomItemRef {
 
     pub fn is_trigger(&self) -> bool {
         matches!(self, RoomItemRef::Trigger(_))
+    }
+
+    pub fn is_trigger_index(&self, trg_index: usize) -> bool {
+        if let RoomItemRef::Trigger(ref_trg_index) = self && *ref_trg_index == trg_index {
+            true
+        } else {
+            false
+        }
     }
 
     pub fn is_the_map(&self, map_index: usize) -> bool {
@@ -300,7 +312,7 @@ impl Editor {
     const TRIGGER_TREE_PANEL_WIDTH: f32 = 200.0;
     const TRIGGER_PROPERTIES_PANEL_WIDTH: f32 = 200.0;
     const CUTSCENE_LIST_PANEL_WIDTH: f32 = 190.0;
-    const CUTSCENE_TIMELINE_PANEL_WIDTH: f32 = 270.0;
+    const CUTSCENE_TIMELINE_PANEL_WIDTH: f32 = 350.0;
 
     fn new(asset_id: DataAssetId) -> Self {
         Editor {
@@ -1773,6 +1785,8 @@ impl Editor {
             }
             match item_action {
                 CutsceneListItemAction::None => {}
+                CutsceneListItemAction::AddAbove(_) => {}
+                CutsceneListItemAction::AddBelow(_) => {}
                 CutsceneListItemAction::MoveUp(_) => {}
                 CutsceneListItemAction::MoveDown(_) => {}
                 CutsceneListItemAction::Remove(cutscene_index) => {
@@ -1805,16 +1819,7 @@ impl Editor {
                             egui::Button::image(IMAGES.add).frame_when_inactive(false)
                         ).on_hover_text("Add action").clicked() {
                             self.selected_action = cutscene.actions.len();
-                            cutscene.actions.push(RoomCutsceneAction {
-                                action_type: RoomCutsceneActionType::Unknown {
-                                    data0: 0,
-                                    data1: 0,
-                                    data2: 0,
-                                    data3: 0,
-                                    data4: 0,
-                                    data5: 0,
-                                },
-                            });
+                            cutscene.actions.push(RoomCutsceneAction::new());
                         }
                     });
                 });
@@ -1851,11 +1856,18 @@ impl Editor {
                                 .gap(8.0);
                             let resp = ui.add(button);
                             egui::Popup::context_menu(&resp).show(|ui| {
+                                if ui.add(menu_item(IMAGES.add, " Add above")).clicked() {
+                                    item_action = CutsceneListItemAction::AddAbove(action_index);
+                                }
+                                if ui.add(menu_item(IMAGES.add, " Add below")).clicked() {
+                                    item_action = CutsceneListItemAction::AddBelow(action_index);
+                                }
+                                ui.separator();
                                 if ui.add(menu_item(IMAGES.trash, " Remove")).clicked() {
                                     item_action = CutsceneListItemAction::Remove(action_index);
                                 }
                             });
-                            if resp.clicked() {
+                            if resp.clicked() || resp.secondary_clicked() {
                                 self.selected_action = action_index;
                             }
 
@@ -1917,6 +1929,14 @@ impl Editor {
                 match item_action {
                     CutsceneListItemAction::None => {}
                     CutsceneListItemAction::Edit(_) => {}
+                    CutsceneListItemAction::AddAbove(action_index) => {
+                        cutscene.actions.insert(action_index, RoomCutsceneAction::new());
+                        self.selected_action = action_index;
+                    }
+                    CutsceneListItemAction::AddBelow(action_index) => {
+                        cutscene.actions.insert(action_index+1, RoomCutsceneAction::new());
+                        self.selected_action = action_index+1;
+                    }
                     CutsceneListItemAction::Remove(action_index) => {
                         cutscene.actions.remove(action_index);
                         if self.selected_action > action_index || self.selected_action >= cutscene.actions.len() {

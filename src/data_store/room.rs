@@ -241,6 +241,21 @@ pub struct RoomCutsceneAction {
     pub action_type: RoomCutsceneActionType,
 }
 
+impl RoomCutsceneAction {
+    pub fn new() -> Self {
+        RoomCutsceneAction {
+            action_type: RoomCutsceneActionType::Unknown {
+                data0: 0,
+                data1: 0,
+                data2: 0,
+                data3: 0,
+                data4: 0,
+                data5: 0,
+            }
+        }
+    }
+}
+
 #[derive(Clone)]
 pub struct RoomCutscene {
     pub name_id: String,

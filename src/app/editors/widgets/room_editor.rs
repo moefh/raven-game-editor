@@ -55,6 +55,12 @@ use super::super::room::{
 const BORDER_SIZE: Vec2 = Vec2::splat(5.0);
 const DRAG_BORDER_FUDGE_SIZE: f32 = 8.0;
 
+enum SelectionRectType {
+    Screen,
+    Map,
+    Trigger,
+}
+
 #[derive(Clone, Copy)]
 pub struct RoomDisplay {
     bits: u32,
@@ -698,10 +704,14 @@ impl RoomEditorWidget {
         self.scroll = self.scroll.max(canvas_size - (self.zoom * room_size + 2.0 * BORDER_SIZE)).min(Vec2::ZERO);
     }
 
-    fn draw_selection_rect(painter: &egui::Painter, rect: Rect) {
+    fn draw_selection_rect(painter: &egui::Painter, rect: Rect, rect_type: SelectionRectType) {
         let outer_stroke = egui::Stroke::new(1.0, Color32::WHITE);
         let inner_stroke = egui::Stroke::new(1.0, Color32::RED);
-        let fill = egui::Color32::from_rgba_unmultiplied_const(255, 0, 0, 64);
+        let fill = match rect_type {
+            SelectionRectType::Screen => { egui::Color32::from_rgba_unmultiplied_const(0, 0, 255, 64) }
+            SelectionRectType::Map => { egui::Color32::from_rgba_unmultiplied_const(0, 255, 0, 64) }
+            SelectionRectType::Trigger => { egui::Color32::from_rgba_unmultiplied_const(255, 0, 0, 64) }
+        };
 
         painter.rect(rect, egui::CornerRadius::ZERO, fill, outer_stroke, egui::StrokeKind::Outside);
         painter.rect_stroke(rect, egui::CornerRadius::ZERO, outer_stroke, egui::StrokeKind::Outside);
@@ -994,8 +1004,10 @@ impl RoomEditorWidget {
         }
 
         // draw trigger images
-        for trigger in room.triggers.iter() {
-            self.draw_trigger_image(ui, wc, &to_canvas, trigger, assets);
+        for (trg_index, trigger) in room.triggers.iter().enumerate() {
+            if ! self.selected_item.is_trigger_index(trg_index) {
+                self.draw_trigger_image(ui, wc, &to_canvas, trigger, assets);
+            }
         }
 
         // draw map FG layer
@@ -1047,7 +1059,7 @@ impl RoomEditorWidget {
         if self.display.has_bits(RoomDisplay::SCREEN) {
             let rect = self.screen_pos.get_rect();
             if self.selected_item.is_screen() {
-                Self::draw_selection_rect(&painter, to_canvas.transform_rect(rect));
+                Self::draw_selection_rect(&painter, to_canvas.transform_rect(rect), SelectionRectType::Screen);
             } else {
                 Self::draw_screen_rect(&painter, to_canvas.transform_rect(rect));
             }
@@ -1058,14 +1070,16 @@ impl RoomEditorWidget {
             let Some(room_map) = room.maps.get(map_index) &&
             let Some(map_data) = assets.maps.get(&room_map.map_id) {
                 let rect = Self::get_map_rect(room_map, map_data);
-                Self::draw_selection_rect(&painter, to_canvas.transform_rect(rect));
+                Self::draw_selection_rect(&painter, to_canvas.transform_rect(rect), SelectionRectType::Map);
             }
 
-        // outline selected trigger
+        // draw selected trigger image and outline
         if let RoomItemRef::Trigger(trg_index) = self.selected_item &&
-            let Some(trigger) = room.triggers.get(trg_index) &&
-            let Some(rect) = Self::get_trigger_rect(trigger, room, assets) {
-                Self::draw_selection_rect(&painter, to_canvas.transform_rect(rect));
+            let Some(trigger) = room.triggers.get(trg_index) {
+                self.draw_trigger_image(ui, wc, &to_canvas, trigger, assets);
+                if let Some(rect) = Self::get_trigger_rect(trigger, room, assets) {
+                    Self::draw_selection_rect(&painter, to_canvas.transform_rect(rect), SelectionRectType::Trigger);
+                }
             }
 
         if has_animated_tiles {
