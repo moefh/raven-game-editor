@@ -441,6 +441,9 @@ struct $<PREFIX>_TILE_ANIMATION {
 struct $<PREFIX>_PLAYER_CHAR_SUIT {
     uint16_t animation_index;  // $<prefix>_sprite_animations[]
     uint16_t req_upgrade_id;
+    uint8_t moveset1_index;
+    uint8_t moveset2_index;
+    uint8_t moveset3_index;
 };
 
 struct $<PREFIX>_PLAYER_CHAR_WEAPON {
@@ -464,14 +467,27 @@ struct $<PREFIX>_PLAYER_CHAR_WEAPON {
     uint8_t shoot_anim_len;
 };
 
+struct $<PREFIX>_PLAYER_CHAR_MOVESET {
+    int16_t dx_accel;
+    int16_t dx_floor_friction;
+    int16_t dx_air_friction;
+    int16_t dx_max;
+    int16_t dy_gravity;
+    int16_t dy_jump_start;
+    int16_t dy_jump_hold;
+    int16_t dy_max;
+};
+
 struct $<PREFIX>_PLAYER_CHAR {
     struct $<PREFIX>_FONT_REF font;
     uint16_t gamepad_sprite_index;  // $<prefix>_sprites[]
     uint16_t health_pickup_id;
     uint16_t num_suits;
     uint16_t num_weapons;
+    uint16_t num_movesets;
     const struct $<PREFIX>_PLAYER_CHAR_SUIT *suits;
     const struct $<PREFIX>_PLAYER_CHAR_WEAPON *weapons;
+    const struct $<PREFIX>_PLAYER_CHAR_MOVESET *movesets;
 };
 
 #endif /* $<PREFIX>_SKIP_STRUCTS_PLAYER_CHAR */

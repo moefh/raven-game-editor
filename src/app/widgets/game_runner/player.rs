@@ -17,7 +17,6 @@ use super::{
     AnimationDrawInfo,
     DrawInfo,
 };
-use super::consts::{*};
 use super::controller::{*};
 use super::collision::{*};
 use super::util::{*};
@@ -74,15 +73,18 @@ impl PlayerState {
 pub struct Player {
     pub x: i32,
     pub y: i32,
-    pub dx: i32,              // 24.8 fixpoint
-    pub dy: i32,              // 24.8 fixpoint
+    pub dx: i32,                    // 24.8 fixpoint
+    pub dy: i32,                    // 24.8 fixpoint
+    pub suit_index: usize,          // index for player_char.suits[]
+    pub suit_weapon_index: usize,   // index for player_char.suits[suit_index].weapons[]
+    pub cycle_suit: bool,
     pub health: u16,
     pub max_health: u16,
     pub damage_frames_left: u32,
     pub state: PlayerState,
     pub direction: Direction,
     pub weapon_frames_left: u32,
-    pub weapon: Option<usize>,
+    pub weapon: Option<usize>,      // currently shooting index for player_char.weapons[]
     pub shoot_wait: u32,
     pub shoot: bool,
     pub last_shot_frame: u32,
@@ -100,6 +102,9 @@ impl Player {
             y: 0,
             dx: 0,
             dy: 0,
+            suit_index: 0,
+            suit_weapon_index: 0,
+            cycle_suit: false,
             health: 0,
             max_health: 0,
             damage_frames_left: 0,
@@ -115,7 +120,7 @@ impl Player {
         }
     }
 
-    pub fn clear(&mut self) {
+    pub fn reset(&mut self) {
         self.x = 0;
         self.y = 0;
         self.direction = Direction::Right;
@@ -123,6 +128,8 @@ impl Player {
         self.dy = 0;
         self.health = 0;
         self.max_health = 0;
+        self.suit_index = 0;
+        self.suit_weapon_index = 0;
         self.damage_frames_left = 0;
         self.state = PlayerState::Stand;
         self.char_anim.clear();
@@ -156,7 +163,7 @@ impl Player {
         self.damage_frames_left = 0;
         self.state = PlayerState::Stand;
         self.char_anim.load_anim_id(assets.char_anim.asset.id);
-        self.weapon_anim.load_anim_id(assets.char_anim.asset.id);
+        self.weapon_anim.clear();
         self.weapon_frames_left = 0;
         self.weapon = None;
         self.shoot_wait = 0;
@@ -169,9 +176,75 @@ impl Player {
         self.char_anim.frame = 0;
     }
 
-    pub fn control(&mut self, pad: &Controller, frame_counter: u32, assets: &GameAssets) {
-        // weapons
-        let weapon_index = if pad.held(THROW_BUTTON) { Some(0) } else if pad.held(SHOOT_BUTTON) { Some(1) } else { None };
+    fn cycle_suit(&mut self, assets: &GameAssets, game_state: &GameRunnerState) {
+        if assets.player_char.suits.is_empty() { return; }
+        let orig_suit_index = self.suit_index;
+        loop {
+            self.suit_index = (self.suit_index + 1) % assets.player_char.suits.len();
+            if self.suit_index == orig_suit_index { break; }
+            if let Some(suit) = assets.player_char.suits.get(self.suit_index) &&
+                (suit.req_upgrade_id == 0xffff || game_state.is_upgrade_set(suit.req_upgrade_id)) &&
+                let Some(old_anim) = self.char_anim.get_anim(assets.store) &&
+                let Some(new_anim) = assets.store.assets.animations.get(&suit.anim_id) {
+                    let new_y = self.y + old_anim.clip_rect.h - new_anim.clip_rect.h;
+                    let rect = CollisionRect::new(self.x, new_y, new_anim.clip_rect.w, new_anim.clip_rect.h);
+                    if ! room_tiles_block_rect(&game_state.room, &rect) {
+                        self.y = new_y;
+                        self.char_anim.load_anim_id(suit.anim_id);
+                        break;
+                    }
+                }
+        }
+    }
+
+    fn cycle_weapon(&mut self, assets: &GameAssets, game_state: &GameRunnerState) {
+        if let Some(suit) = assets.player_char.suits.get(self.suit_index) {
+            if suit.weapon_indices.is_empty() { return; }
+            let orig_weapon_index = self.suit_weapon_index;
+            loop {
+                self.suit_weapon_index = (self.suit_weapon_index + 1) % suit.weapon_indices.len();
+                if self.suit_weapon_index == orig_weapon_index { break; }
+                if let Some(weapon_index) = suit.weapon_indices.get(self.suit_weapon_index) &&
+                    let Some(weapon) = assets.player_char.weapons.get(*weapon_index as usize) &&
+                    (weapon.req_collectable_id == 0xffff || game_state.is_collectable_set(weapon.req_collectable_id)) {
+                        break;
+                    }
+            }
+        }
+    }
+
+    fn get_weapon_index(&self, assets: &GameAssets, game_state: &GameRunnerState) -> Option<usize> {
+        if let Some(suit) = assets.player_char.suits.get(self.suit_index) &&
+            let Some(weapon_index) = suit.weapon_indices.get(self.suit_weapon_index) &&
+            *weapon_index != 0xff &&
+            let Some(weapon) = assets.player_char.weapons.get(*weapon_index as usize) &&
+            (weapon.req_collectable_id == 0xffff || game_state.is_collectable_set(weapon.req_collectable_id)) {
+                Some(*weapon_index as usize)
+            } else {
+                None
+            }
+    }
+
+    pub fn control(&mut self, pad: &Controller, frame_counter: u32, assets: &GameAssets, game_state: &GameRunnerState) {
+        let moveset = if let Some(suit) = assets.player_char.suits.get(self.suit_index) &&
+             let Some(moveset) = assets.player_char.movesets.get(suit.moveset1_index as usize) {
+                 moveset
+             } else {
+                 return;
+             };
+
+        let (jump_pressed, shoot_held) = if pad.held(ALT_BUTTON) {
+            if pad.pressed(ALT_CYCLE_SUIT_BUTTON) { self.cycle_suit = true; }
+            if pad.pressed(ALT_CYCLE_WEAPON_BUTTON) { self.cycle_weapon(assets, game_state); }
+            (false, false)
+        } else {
+            (pad.pressed(JUMP_BUTTON), pad.held(SHOOT_BUTTON))
+        };
+        let weapon_index = if shoot_held {
+            self.get_weapon_index(assets, game_state)
+        } else {
+            None
+        };
         if let Some(weapon_index) = weapon_index && let Some(weapon) = assets.player_char.weapons.get(weapon_index) {
             self.weapon_frames_left = weapon.shoot.anim_len as u32;
             if self.weapon.is_none_or(|w| w != weapon_index) {
@@ -213,30 +286,30 @@ impl Player {
         if self.state == PlayerState::Stand && pad.held(GAMEPAD_DOWN) {
             self.set_state(PlayerState::Crouch);
         }
-        if self.state == PlayerState::Crouch && pad.held(GAMEPAD_UP|JUMP_BUTTON) {
+        if self.state == PlayerState::Crouch && (pad.pressed(GAMEPAD_UP) || jump_pressed) {
             self.set_state(PlayerState::Stand);
         }
 
         // limit x speed
         if pad.held(GAMEPAD_RIGHT) {
-            self.dx += DX_ACCEL;
-            if self.dx > DX_MAX { self.dx = DX_MAX; }
+            self.dx += moveset.dx_accel as i32;
+            if self.dx > moveset.dx_max as i32 { self.dx = moveset.dx_max as i32; }
         }
         if pad.held(GAMEPAD_LEFT) {
-            self.dx -= DX_ACCEL;
-            if self.dx < -DX_MAX { self.dx = -DX_MAX; }
+            self.dx -= moveset.dx_accel as i32;
+            if self.dx < -moveset.dx_max as i32 { self.dx = -moveset.dx_max as i32; }
         }
 
         // jump
-        if (self.state == PlayerState::Stand || self.state == PlayerState::Walk) && pad.pressed(JUMP_BUTTON) {
-            self.dy = DY_JUMP_START;
+        if (self.state == PlayerState::Stand || self.state == PlayerState::Walk) && jump_pressed {
+            self.dy = moveset.dy_jump_start as i32;
             self.set_state(PlayerState::Jump);
         }
 
         // hold jump / start fall
         if self.state == PlayerState::Jump {
             if pad.held(JUMP_BUTTON) && self.dy < 0 {
-                self.dy += DY_JUMP_HOLD;
+                self.dy += moveset.dy_jump_hold as i32;
             } else {
                 self.set_state(PlayerState::Fall);
             }
@@ -244,17 +317,16 @@ impl Player {
 
         // apply gravity
         if self.state != PlayerState::Stand && self.state != PlayerState::Walk && self.state != PlayerState::Crouch {
-            self.dy += DY_GRAVITY;
+            self.dy += moveset.dy_gravity as i32;
         }
-        if self.dy > DY_MAX {
-            self.dy = DY_MAX;
+        if self.dy > moveset.dy_max as i32 {
+            self.dy = moveset.dy_max as i32;
         }
     }
 
     fn collect_items(
         &mut self,
         game_assets: &GameAssets,
-        store: &DataStore,
         pad: &Controller,
         game_state: &mut GameRunnerState,
         enemies: &mut Vec<Enemy>
@@ -272,9 +344,9 @@ impl Player {
                             let player_rect = CollisionRect::new(self.x, self.y, player_anim.clip_rect.w, player_anim.clip_rect.h);
                             let trigger_rect = CollisionRect::new(trigger.x as i32, trigger.y as i32, width as i32, height as i32);
                             if player_rect.intersects_rect(&trigger_rect) {
-                                game_state.activate_effect(set_effect_id, game_assets, enemies, store, false);
+                                game_state.activate_effect(set_effect_id, game_assets, enemies, false);
                                 if set_flag_id != u16::MAX && ! game_state.acquired_flag_ids.contains(&set_flag_id) {
-                                    game_state.set_flag(set_flag_id, game_assets, store);
+                                    game_state.set_flag(set_flag_id, game_assets);
                                 }
                             }
                         }
@@ -290,9 +362,9 @@ impl Player {
                             let player_rect = CollisionRect::new(self.x, self.y, player_anim.clip_rect.w, player_anim.clip_rect.h);
                             let trigger_rect = CollisionRect::new(trigger.x as i32, trigger.y as i32, width as i32, height as i32);
                             if player_rect.intersects_rect(&trigger_rect) {
-                                game_state.activate_effect(set_effect_id, game_assets, enemies, store, false);
+                                game_state.activate_effect(set_effect_id, game_assets, enemies, false);
                                 if set_flag_id != u16::MAX && ! game_state.acquired_flag_ids.contains(&set_flag_id) {
-                                    game_state.set_flag(set_flag_id, game_assets, store);
+                                    game_state.set_flag(set_flag_id, game_assets);
                                 }
                             }
                         }
@@ -305,7 +377,7 @@ impl Player {
                         let player_rect = CollisionRect::new(self.x, self.y, player_anim.clip_rect.w, player_anim.clip_rect.h);
                         let trigger_rect = CollisionRect::new(trigger.x as i32, trigger.y as i32, 16, 16);
                         if player_rect.intersects_rect(&trigger_rect) {
-                            game_state.get_upgrade(get_upgrade_id, game_assets, store);
+                            game_state.get_upgrade(get_upgrade_id, game_assets);
                         }
                     }
                 }
@@ -316,7 +388,7 @@ impl Player {
                         let player_rect = CollisionRect::new(self.x, self.y, player_anim.clip_rect.w, player_anim.clip_rect.h);
                         let trigger_rect = CollisionRect::new(trigger.x as i32, trigger.y as i32, 16, 16);
                         if player_rect.intersects_rect(&trigger_rect) {
-                            game_state.get_collectable(get_collectable_id, game_assets, store);
+                            game_state.get_collectable(get_collectable_id, game_assets);
                         }
                     }
                 }
@@ -327,7 +399,7 @@ impl Player {
                         let player_rect = CollisionRect::new(self.x, self.y, player_anim.clip_rect.w, player_anim.clip_rect.h);
                         let trigger_rect = CollisionRect::new(trigger.x as i32, trigger.y as i32, 16, 16);
                         if game_state.is_pickup_available(trigger.trigger_id) && player_rect.intersects_rect(&trigger_rect) {
-                            game_state.get_pickup(trigger.trigger_id, respawn_delay, game_assets, store);
+                            game_state.get_pickup(trigger.trigger_id, respawn_delay, game_assets);
                             if let Some(sfx_id) = sfx_id {
                                 game_state.actions.push(GameRunnerAction::PlaySfx {
                                     sfx_id,
@@ -379,12 +451,16 @@ impl Player {
     pub fn tick_engine(
         &mut self,
         assets: &GameAssets,
-        store: &DataStore,
         pad: &Controller,
         game_state: &mut GameRunnerState,
         enemies: &mut Vec<Enemy>,
         bullets: &mut Vec<Bullet>,
     ) {
+        if self.cycle_suit {
+            self.cycle_suit = false;
+            self.cycle_suit(assets, game_state);
+        }
+
         let dx = self.dx >> 8;
         let dy = self.dy >> 8;
         let mut rect = CollisionRect {
@@ -422,7 +498,7 @@ impl Player {
         }
         if let Some(weapon_index) = self.weapon &&
             let Some(weapon) = assets.player_char.weapons.get(weapon_index) &&
-            let Some(shoot_anim) = store.assets.animations.get(&weapon.shoot.anim_id) {
+            let Some(shoot_anim) = assets.store.assets.animations.get(&weapon.shoot.anim_id) {
                 self.weapon_anim.aloop = self.state.get_anim_loop(false);
                 self.weapon_anim.advance(shoot_anim);
             }
@@ -433,7 +509,7 @@ impl Player {
                 // reaching end of animation in the "Fall" state moves to the "Fall2" state
                 self.set_state(PlayerState::Fall2);
             }
-        self.collect_items(assets, store, pad, game_state, enemies);
+        self.collect_items(assets, pad, game_state, enemies);
 
         if self.shoot {
             self.shoot = false;
@@ -445,25 +521,28 @@ impl Player {
         if self.damage_frames_left != 0 {
             self.damage_frames_left -= 1;
         }
-        if self.state == PlayerState::Stand || self.state == PlayerState::Walk || self.state == PlayerState::Crouch {
-            if self.dx != 0 {
-                if self.dx > 0 {
-                    self.dx -= DX_FLOOR_FRICTION;
-                    if self.dx < 0 { self.dx = 0; }
-                } else {
-                    self.dx += DX_FLOOR_FRICTION;
-                    if self.dx > 0 { self.dx = 0; }
+        if let Some(suit) = assets.player_char.suits.get(self.suit_index) &&
+            let Some(moveset) = assets.player_char.movesets.get(suit.moveset1_index as usize) {
+                if self.state == PlayerState::Stand || self.state == PlayerState::Walk || self.state == PlayerState::Crouch {
+                    if self.dx != 0 {
+                        if self.dx > 0 {
+                            self.dx -= moveset.dx_floor_friction as i32;
+                            if self.dx < 0 { self.dx = 0; }
+                        } else {
+                            self.dx += moveset.dx_floor_friction as i32;
+                            if self.dx > 0 { self.dx = 0; }
+                        }
+                    }
+                } else if self.dx != 0 {
+                    if self.dx > 0 {
+                        self.dx -= moveset.dx_air_friction as i32;
+                        if self.dx < 0 { self.dx = 0; }
+                    } else {
+                        self.dx += moveset.dx_air_friction as i32;
+                        if self.dx > 0 { self.dx = 0; }
+                    }
                 }
             }
-        } else if self.dx != 0 {
-            if self.dx > 0 {
-                self.dx -= DX_AIR_FRICTION;
-                if self.dx < 0 { self.dx = 0; }
-            } else {
-                self.dx += DX_AIR_FRICTION;
-                if self.dx > 0 { self.dx = 0; }
-            }
-        }
     }
 
     pub fn damage(&mut self, damage: u16) {
@@ -501,7 +580,6 @@ impl Player {
         &mut self,
         ui: &mut egui::Ui,
         wc: &mut WindowContext,
-        store: &DataStore,
         assets: &GameAssets,
         draw_info: &DrawInfo,
     ) {
@@ -518,9 +596,9 @@ impl Player {
                 } else {
                     None
                 };
-                self.weapon_anim.draw_tinted(ui, wc, &draw_anim_info, store, draw_info, tint);
+                self.weapon_anim.draw_tinted(ui, wc, &draw_anim_info, assets.store, draw_info, tint);
             } else if self.damage_frames_left == 0 || self.damage_frames_left.is_multiple_of(2) {
-                self.weapon_anim.draw(ui, wc, &draw_anim_info, store, draw_info);
+                self.weapon_anim.draw(ui, wc, &draw_anim_info, assets.store, draw_info);
             }
         }
     }

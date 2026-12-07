@@ -1,5 +1,4 @@
 use crate::data_store::{
-    DataStore,
     SpriteAnimation,
 };
 
@@ -14,7 +13,7 @@ use super::super::GameRunnerState;
 pub struct Fallen {}
 
 impl Fallen {
-    pub fn new(enemy: &mut EnemyInfo, _game_assets: &GameAssets, _anim: &SpriteAnimation, _store: &DataStore) -> Self {
+    pub fn new(enemy: &mut EnemyInfo, _game_assets: &GameAssets, _anim: &SpriteAnimation) -> Self {
         enemy.anim_loop = EnemyAnimLoop::Fallen;
         Fallen {}
     }
@@ -23,7 +22,6 @@ impl Fallen {
         &mut self,
         _enemy: &mut EnemyInfo,
         _player: &Player,
-        _store: &DataStore,
         _game_state: &GameRunnerState,
         _game_assets: &GameAssets,
         _anim: &SpriteAnimation,

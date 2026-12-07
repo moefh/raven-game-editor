@@ -1,5 +1,4 @@
 use crate::data_store::{
-    DataStore,
     SpriteAnimation,
 };
 
@@ -18,7 +17,7 @@ pub struct Floater {
 impl Floater {
     const FLOAT_DY: &[i32] = &[0, -1, -2, -2, -1, 0, 1, 2, 2, 1 ];
 
-    pub fn new(enemy: &mut EnemyInfo, _game_assets: &GameAssets, _anim: &SpriteAnimation, _store: &DataStore) -> Self {
+    pub fn new(enemy: &mut EnemyInfo, _game_assets: &GameAssets, _anim: &SpriteAnimation) -> Self {
         enemy.anim_loop = EnemyAnimLoop::Float;
         Floater {
             float_frame: 0,
@@ -29,7 +28,6 @@ impl Floater {
         &mut self,
         enemy: &mut EnemyInfo,
         _player: &Player,
-        _store: &DataStore,
         _game_state: &GameRunnerState,
         _game_assets: &GameAssets,
         _anim: &SpriteAnimation,

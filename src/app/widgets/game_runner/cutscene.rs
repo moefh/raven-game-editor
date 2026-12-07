@@ -1,5 +1,4 @@
 use crate::data_store::{
-    DataStore,
     RoomCutscene,
     RoomCutsceneActionType,
 };
@@ -16,7 +15,6 @@ use super::{
 
 struct ActionData<'a> {
     assets: &'a GameAssets<'a>,
-    //store: &'a DataStore,
     state: &'a mut GameRunnerState,
     player: &'a mut Player,
     //enemies: &'a mut Vec<Enemy>,
@@ -127,7 +125,6 @@ impl CutsceneState {
     pub fn abort(
         &mut self,
         assets: &GameAssets,
-        _store: &DataStore,
         state: &mut GameRunnerState,
         player: &mut Player,
         _enemies: &mut Vec<Enemy>,
@@ -153,7 +150,6 @@ impl CutsceneState {
     pub fn tick_engine(
         &mut self,
         assets: &GameAssets,
-        _store: &DataStore,
         state: &mut GameRunnerState,
         player: &mut Player,
         _enemies: &mut Vec<Enemy>,
@@ -162,7 +158,6 @@ impl CutsceneState {
         if let Some(cutscene) = self.cutscene_index.and_then(|ci| assets.room.cutscenes.get(ci)) {
             let mut data = ActionData {
                 assets,
-                //store,
                 state,
                 player,
                 //enemies,

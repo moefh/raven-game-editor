@@ -3,22 +3,36 @@ use super::{
     FontDataAssetId,
 };
 
+// === SUIT ===============================================================
+
 #[derive(Clone)]
 pub struct PlayerCharSuit {
     pub name: String,
     pub anim_id: DataAssetId,
-    pub req_upgrade_id: u16,  // upgrade table item or 0xffff
+    pub req_upgrade_id: u16,      // upgrade table item or 0xffff
+    pub moveset1_index: u8,       // moveset or 0xff
+    pub moveset2_index: u8,       // moveset or 0xff
+    pub moveset3_index: u8,       // moveset or 0xff
+    pub weapon_indices: Vec<u8>,
 }
 
 impl PlayerCharSuit {
+    pub const MAX_WEAPON_INDICES: usize = 8;
+
     pub fn new(name: impl Into<String>, anim_id: DataAssetId) -> Self {
         PlayerCharSuit {
             name: name.into(),
             anim_id,
             req_upgrade_id: 0xffff,
+            moveset1_index: 0xff,
+            moveset2_index: 0xff,
+            moveset3_index: 0xff,
+            weapon_indices: Vec::new(),
         }
     }
 }
+
+// === WEAPON =============================================================
 
 #[derive(Clone)]
 pub struct PlayerCharWeaponShoot {
@@ -93,6 +107,52 @@ impl PlayerCharWeapon {
     }
 }
 
+// === MOVESET ============================================================
+
+#[derive(Clone)]
+pub struct PlayerCharMoveset {
+    pub name: String,
+
+    pub dx_accel: i16,              // 8.8 fixpoint
+    pub dx_floor_friction: i16,     // 8.8 fixpoint
+    pub dx_air_friction: i16,       // 8.8 fixpoint
+    pub dx_max: i16,                // 8.8 fixpoint
+
+    pub dy_gravity: i16,            // 8.8 fixpoint
+    pub dy_jump_start: i16,         // 8.8 fixpoint
+    pub dy_jump_hold: i16,          // 8.8 fixpoint
+    pub dy_max: i16,                // 8.8 fixpoint
+}
+
+impl PlayerCharMoveset {
+    pub const DX_ACCEL: i16          =  0x0e0;
+    pub const DX_FLOOR_FRICTION: i16 =  0x0a0;
+    pub const DX_AIR_FRICTION: i16   =  0x010;
+    pub const DX_MAX: i16            =  0x500;
+    pub const DY_GRAVITY: i16        =  0x0c0;
+    pub const DY_MAX: i16            =  0x900;
+    pub const DY_JUMP_START: i16     = -0xa00;
+    pub const DY_JUMP_HOLD: i16      = -0x060;
+
+    pub fn new(name: impl Into<String>) -> Self {
+        PlayerCharMoveset {
+            name: name.into(),
+
+            dx_accel: Self::DX_ACCEL,
+            dx_floor_friction: Self::DX_FLOOR_FRICTION,
+            dx_air_friction: Self::DX_AIR_FRICTION,
+            dx_max: Self::DX_MAX,
+
+            dy_gravity: Self::DY_GRAVITY,
+            dy_jump_start: Self::DY_JUMP_START,
+            dy_jump_hold: Self::DY_JUMP_HOLD,
+            dy_max: Self::DY_MAX,
+        }
+    }
+}
+
+// ========================================================================
+
 pub struct PlayerChar {
     pub asset: super::DataAsset,
     pub font_id: FontDataAssetId,
@@ -100,6 +160,7 @@ pub struct PlayerChar {
     pub health_pickup_id: u16,   // pickup table item or 0xffff
     pub suits: Vec<PlayerCharSuit>,
     pub weapons: Vec<PlayerCharWeapon>,
+    pub movesets: Vec<PlayerCharMoveset>,
 }
 
 impl PlayerChar {
@@ -111,6 +172,7 @@ impl PlayerChar {
             health_pickup_id: u16::MAX,
             suits: Vec::new(),
             weapons: Vec::new(),
+            movesets: Vec::new(),
         }
     }
 }
@@ -126,6 +188,9 @@ impl super::HashedData for PlayerChar {
             hasher.add_str(&suit.name);
             hasher.add_asset_id(suit.anim_id);
             hasher.add_u16(suit.req_upgrade_id);
+            hasher.add_u8(suit.moveset1_index);
+            hasher.add_u8(suit.moveset2_index);
+            hasher.add_u8(suit.moveset3_index);
         }
 
         for weapon in &self.weapons {
@@ -149,6 +214,18 @@ impl super::HashedData for PlayerChar {
             hasher.add_i16(weapon.bullet.dy);
             hasher.add_u16(weapon.bullet.damage);
         }
+
+        for moveset in &self.movesets {
+            hasher.add_str(&moveset.name);
+            hasher.add_i16(moveset.dx_accel);
+            hasher.add_i16(moveset.dx_floor_friction);
+            hasher.add_i16(moveset.dx_air_friction);
+            hasher.add_i16(moveset.dx_max);
+            hasher.add_i16(moveset.dy_gravity);
+            hasher.add_i16(moveset.dy_jump_start);
+            hasher.add_i16(moveset.dy_jump_hold);
+            hasher.add_i16(moveset.dy_max);
+        }
     }
 }
 
@@ -161,6 +238,7 @@ impl super::DuplicableAsset<PlayerChar> for PlayerChar {
             health_pickup_id: self.health_pickup_id,
             suits: self.suits.clone(),
             weapons: self.weapons.clone(),
+            movesets: self.movesets.clone(),
         }
     }
 }
@@ -170,11 +248,12 @@ impl super::GenericAsset for PlayerChar {
 
     fn data_size(&self) -> usize {
         // header: u16(2) * (font_index, gamepad_sprite_index) + u16(2) * (health_pickup_id, pad) +
-        //         u16(2) * (num_suits + num_weapons) + pointer(4) * (suits, weapons)
-        let header = 2usize * 2 + 2usize * 2 + 2usize * 2 + 4usize * 2;
+        //         u16(2) * (num_suits + num_weapons + num_movesets + pad) + pointer(4) * (suits, weapons, movesets)
+        let header = 2usize * 2 + 2usize * 2 + 2usize * 4 + 4usize * 3;
 
-        // suit: animation_index(2) + req_upgrade_id(2) + pad(2)
-        let suits = (2 + 2 + 2) * self.suits.len();
+        // suit: u16(2) * (animation_index + req_upgrade_id) +
+        //       u8(1) * (weapon_index{1,2,3} + num_weapon_indices) + u8(1) * weapon_indices[0..7]
+        let suits = (2usize * 2 + 4 + 8) * self.suits.len();
 
         // weapon:
         //   (bullet_anim_index, bullet_sfx_index, shoot_anim_index, shoot_sfx_index) * u16(2) +
@@ -192,6 +271,9 @@ impl super::GenericAsset for PlayerChar {
                 1 + 3
         ) * self.weapons.len() };
 
-        header + suits + weapons
+        // moveset: i16(2) * 8
+        let movesets = (2usize * 8) * self.movesets.len();
+
+        header + suits + weapons + movesets
     }
 }

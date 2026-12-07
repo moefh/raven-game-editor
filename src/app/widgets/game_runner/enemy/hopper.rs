@@ -1,5 +1,4 @@
 use crate::data_store::{
-    DataStore,
     SpriteAnimation,
 };
 
@@ -9,7 +8,7 @@ use super::{
     EnemyAnimLoop,
     Direction,
 };
-use super::super::consts::{*};
+use super::consts::{*};
 use super::super::collision::{*};
 use super::super::{
     GameRunnerState,
@@ -60,7 +59,7 @@ pub struct Hopper {
 }
 
 impl Hopper {
-    pub fn new(enemy: &mut EnemyInfo, _game_assets: &GameAssets, _anim: &SpriteAnimation, _store: &DataStore) -> Self {
+    pub fn new(enemy: &mut EnemyInfo, _game_assets: &GameAssets, _anim: &SpriteAnimation) -> Self {
         let state = State::AmbushWait;
         enemy.anim_loop = state.get_anim_loop();
         Hopper {
@@ -81,7 +80,6 @@ impl Hopper {
         &mut self,
         enemy: &mut EnemyInfo,
         player: &Player,
-        store: &DataStore,
         game_state: &mut GameRunnerState,
         game_assets: &GameAssets,
         anim: &SpriteAnimation,
@@ -173,7 +171,7 @@ impl Hopper {
 
         enemy.anim_loop = self.state.get_anim_loop();
 
-        if player.damage_frames_left == 0 && enemy.check_player_collision(player, store) {
+        if player.damage_frames_left == 0 && enemy.check_player_collision(player, game_assets.store) {
             game_state.actions.push(GameRunnerAction::DamagePlayer { damage: enemy.damage });
         }
     }

@@ -69,6 +69,13 @@ pub fn room_tiles_block_point(room: &GameRunnerRoomState, x: i32, y: i32) -> boo
     tile == TILE_BLOCK
 }
 
+pub fn room_tiles_block_rect(room: &GameRunnerRoomState, rect: &CollisionRect) -> bool {
+    room_tiles_block_point(room, rect.x, rect.y) ||
+        room_tiles_block_point(room, rect.x + rect.w - 1, rect.y) ||
+        room_tiles_block_point(room, rect.x, rect.y + rect.h - 1) ||
+        room_tiles_block_point(room, rect.x + rect.w - 1, rect.y + rect.h - 1)
+}
+
 fn h_move(rect: &mut CollisionRect, room: &GameRunnerRoomState, sx: i32, steps: &mut i32) -> u32 {
     if rect.x + sx < 0 {
         rect.x = 0;

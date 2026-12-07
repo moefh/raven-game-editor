@@ -10,6 +10,7 @@ use super::{
     Animation,
     Direction,
     DrawInfo,
+    GameAssets,
     GameRunnerState,
     GameRunnerAction,
 };
@@ -55,9 +56,9 @@ impl EffectDisplay {
     pub fn tick_engine(
         &mut self,
         game_state: &mut GameRunnerState,
-        store: &DataStore
+        game_assets: &GameAssets,
     ) -> bool {
-        let ended = if let Some(anim) = self.anim.get_anim(store) && let Some(cur_loop) = self.anim.advance(anim) {
+        let ended = if let Some(anim) = self.anim.get_anim(game_assets.store) && let Some(cur_loop) = self.anim.advance(anim) {
             (self.anim.frame >> 8) as usize >= cur_loop.frame_indices.len()
         } else {
             true

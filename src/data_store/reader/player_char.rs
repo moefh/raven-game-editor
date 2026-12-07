@@ -17,6 +17,7 @@ use super::super::{
     PlayerCharWeapon,
     PlayerCharWeaponShoot,
     PlayerCharWeaponBullet,
+    PlayerCharMoveset,
 };
 
 pub fn get_asset_def() -> ValueDefStruct
@@ -27,8 +28,10 @@ pub fn get_asset_def() -> ValueDefStruct
         (String::from("health_pickup_id"), ValueDef::U16),
         (String::from("num_suits"), ValueDef::U16),
         (String::from("num_weapons"), ValueDef::U16),
+        (String::from("num_movesets"), ValueDef::U16),
         (String::from("suits"), ValueDef::ArrayRef),     // PLAYER_CHAR_SUIT
         (String::from("weapons"), ValueDef::ArrayRef),   // PLAYER_CHAR_WEAPON
+        (String::from("movesets"), ValueDef::ArrayRef),  // PLAYER_CHAR_MOVESET
     ])
 }
 
@@ -37,6 +40,11 @@ pub fn get_global_struct_defs() -> Vec<(String, ValueDefStruct)> {
         (String::from("PLAYER_CHAR_SUIT"), ValueDefStruct::new(vec![
             (String::from("animation"), ValueDef::AssetRef),
             (String::from("req_upgrade_id"), ValueDef::U16),
+            (String::from("moveset1_index"), ValueDef::U8),
+            (String::from("moveset2_index"), ValueDef::U8),
+            (String::from("moveset3_index"), ValueDef::U8),
+            (String::from("num_weapon_indices"), ValueDef::U8),
+            (String::from("weapon_indices"), ValueDef::U8Array),
         ])),
         (String::from("PLAYER_CHAR_WEAPON"), ValueDefStruct::new(vec![
             (String::from("shoot_anim"), ValueDef::AssetRef),
@@ -57,17 +65,58 @@ pub fn get_global_struct_defs() -> Vec<(String, ValueDefStruct)> {
             (String::from("bullet_interval"), ValueDef::U8),
             (String::from("shoot_anim_len"), ValueDef::U8),
         ])),
+        (String::from("PLAYER_CHAR_MOVESET"), ValueDefStruct::new(vec![
+            (String::from("dx_accel"), ValueDef::I16),
+            (String::from("dx_floor_friction"), ValueDef::I16),
+            (String::from("dx_air_friction"), ValueDef::I16),
+            (String::from("dx_max"), ValueDef::I16),
+            (String::from("dy_gravity"), ValueDef::I16),
+            (String::from("dy_jump_start"), ValueDef::I16),
+            (String::from("dy_jump_hold"), ValueDef::I16),
+            (String::from("dy_max"), ValueDef::I16),
+        ])),
     ]
 }
 
 fn conv_suit(suit: &ValueStruct, name: String, project_data: &ProjectData) -> Result<PlayerCharSuit> {
     let animation_ref = suit.get_asset_ref("animation")?;
     let req_upgrade_id = suit.get_u16("req_upgrade_id")?;
+    let moveset1_index = suit.get_u8("moveset1_index")?;
+    let moveset2_index = suit.get_u8("moveset2_index")?;
+    let moveset3_index = suit.get_u8("moveset3_index")?;
+
+    let num_weapon_indices = suit.get_u8("num_weapon_indices")?;
+    let weapon_indices = suit.get_u8_array("weapon_indices")?;
+
+    if num_weapon_indices as usize != weapon_indices.values.len() {
+        return error(
+            format!(
+                "invalid weapon indices array size: expected {}, got {}",
+                num_weapon_indices,
+                weapon_indices.values.len()
+            ),
+            weapon_indices.pos
+        );
+    }
+    if weapon_indices.values.len() > PlayerCharSuit::MAX_WEAPON_INDICES {
+        return error(
+            format!(
+                "too many weapon indices: max is {}, got {}",
+                PlayerCharSuit::MAX_WEAPON_INDICES,
+                weapon_indices.values.len()
+            ),
+            weapon_indices.pos
+        );
+    }
 
     Ok(PlayerCharSuit {
         name,
         anim_id: animation_ref.get_asset_id(project_data)?,
         req_upgrade_id,
+        moveset1_index,
+        moveset2_index,
+        moveset3_index,
+        weapon_indices: weapon_indices.values.clone(),
     })
 }
 
@@ -117,6 +166,30 @@ fn conv_weapon(weapon: &ValueStruct, name: String, project_data: &ProjectData) -
     })
 }
 
+fn conv_moveset(moveset: &ValueStruct, name: String, _project_data: &ProjectData) -> Result<PlayerCharMoveset> {
+    let dx_accel = moveset.get_i16("dx_accel")?;
+    let dx_floor_friction = moveset.get_i16("dx_floor_friction")?;
+    let dx_air_friction = moveset.get_i16("dx_air_friction")?;
+    let dx_max = moveset.get_i16("dx_max")?;
+
+    let dy_gravity = moveset.get_i16("dy_gravity")?;
+    let dy_jump_start = moveset.get_i16("dy_jump_start")?;
+    let dy_jump_hold = moveset.get_i16("dy_jump_hold")?;
+    let dy_max = moveset.get_i16("dy_max")?;
+
+    Ok(PlayerCharMoveset {
+        name,
+        dx_accel,
+        dx_floor_friction,
+        dx_air_friction,
+        dx_max,
+        dy_gravity,
+        dy_jump_start,
+        dy_jump_hold,
+        dy_max,
+    })
+}
+
 pub fn create(asset_id: DataAssetId, asset_struct: &ValueStruct, project_data: &ProjectData) -> Result<PlayerChar> {
     let font_ref = asset_struct.get_struct("font")?;
     let font_id = get_font_ref_asset_id(font_ref, project_data)?;
@@ -139,13 +212,22 @@ pub fn create(asset_id: DataAssetId, asset_struct: &ValueStruct, project_data: &
 
     let num_weapons = asset_struct.get_u16("num_weapons")?;
     let weapons_array = asset_struct.get_array_ref("weapons")?;
-
     let weapons_data = weapons_array.get_struct_array(project_data)?;
     let weapons = weapons_data.values.iter().enumerate().map(|(index, weapon)| {
         let name = project_data
             .get_asset_data_name(index, "PLAYER_CHAR", name, "WEAPON")
             .unwrap_or_else(|| format!("weapon_{}", index));
         conv_weapon(weapon, name, project_data)
+    }).collect::<Result<Vec<_>>>()?;
+
+    let num_movesets = asset_struct.get_u16("num_movesets")?;
+    let movesets_array = asset_struct.get_array_ref("movesets")?;
+    let movesets_data = movesets_array.get_struct_array(project_data)?;
+    let movesets = movesets_data.values.iter().enumerate().map(|(index, moveset)| {
+        let name = project_data
+            .get_asset_data_name(index, "PLAYER_CHAR", name, "MOVESET")
+            .unwrap_or_else(|| format!("moveset_{}", index));
+        conv_moveset(moveset, name, project_data)
     }).collect::<Result<Vec<_>>>()?;
 
     if num_suits as usize != suits.len() {
@@ -162,6 +244,13 @@ pub fn create(asset_id: DataAssetId, asset_struct: &ValueStruct, project_data: &
         );
     }
 
+    if num_movesets as usize != movesets.len() {
+        return error(
+            format!("invalid number of player char movesets: expected {}, got {}", num_movesets, movesets.len()),
+            movesets_array.pos
+        );
+    }
+
     Ok(PlayerChar {
         asset: DataAsset::new(DataAssetType::PlayerChar, asset_id, DataAsset::identifier_to_name(name)),
         font_id,
@@ -169,5 +258,6 @@ pub fn create(asset_id: DataAssetId, asset_struct: &ValueStruct, project_data: &
         health_pickup_id,
         suits,
         weapons,
+        movesets,
     })
 }

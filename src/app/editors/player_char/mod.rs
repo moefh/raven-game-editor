@@ -13,6 +13,7 @@ use crate::data_store::{
     PlayerChar,
     PlayerCharSuit,
     PlayerCharWeapon,
+    PlayerCharMoveset,
     SpriteAnimation,
     Sfx,
     Font,
@@ -26,6 +27,7 @@ use super::{
     DialogResult,
 };
 use super::dialogs::ConfirmationDialog;
+use super::fixpoint::FixpointHexFormatter;
 use super::super::{
     menu_item,
     menu_item_no_image,
@@ -52,6 +54,9 @@ pub enum ItemAction {
     AddWeapon,
     SelectWeapon(usize),
     RemoveWeapon(usize),
+    AddMoveset,
+    SelectMoveset(usize),
+    RemoveMoveset(usize),
 }
 
 #[derive(Clone, Copy)]
@@ -59,6 +64,7 @@ pub enum ItemRef {
     Character,
     Suit(usize),
     Weapon(usize),
+    Moveset(usize),
 }
 
 impl ItemRef {
@@ -76,6 +82,14 @@ impl ItemRef {
 
     pub fn is_weapon(&self, weapon_index: usize) -> bool {
         if let ItemRef::Weapon(index) = self && *index == weapon_index {
+            true
+        } else {
+            false
+        }
+    }
+
+    pub fn is_moveset(&self, moveset_index: usize) -> bool {
+        if let ItemRef::Moveset(index) = self && *index == moveset_index {
             true
         } else {
             false
@@ -174,9 +188,11 @@ struct Editor {
     id_trees_panel: egui::Id,
     id_suits_tree: egui::Id,
     id_weapons_tree: egui::Id,
+    id_movesets_tree: egui::Id,
     id_grid_char: String,
     id_grid_suit: String,
     id_grid_weapon: String,
+    id_grid_moveset: String,
     selected_item: ItemRef,
     remove_item: ItemRef,
     sorted_animation_ids: Vec<DataAssetId>,
@@ -193,9 +209,11 @@ impl Editor {
             id_trees_panel: egui::Id::unique(format!("editor_{}_trees_panel", asset_id)),
             id_suits_tree: egui::Id::unique(format!("editor_{}_suits_tree", asset_id)),
             id_weapons_tree: egui::Id::unique(format!("editor_{}_weapons_tree", asset_id)),
+            id_movesets_tree: egui::Id::unique(format!("editor_{}_movesets_tree", asset_id)),
             id_grid_char: format!("editor_panel_{}_char_grid", asset_id),
             id_grid_suit: format!("editor_panel_{}_suit_grid", asset_id),
             id_grid_weapon: format!("editor_panel_{}_weapon_grid", asset_id),
+            id_grid_moveset: format!("editor_panel_{}_moveset_grid", asset_id),
             selected_item: ItemRef::Character,
             remove_item: ItemRef::Character,
             sorted_animation_ids: Vec::new(),
@@ -224,6 +242,11 @@ impl Editor {
                     self.selected_item = ItemRef::Character;
                 }
             }
+            ItemRef::Moveset(index) => {
+                if player_char.movesets.get(index).is_none() {
+                    self.selected_item = ItemRef::Character;
+                }
+            }
         }
     }
 
@@ -241,21 +264,56 @@ impl Editor {
                     self.ensure_valid_selection(player_char);
                 }
             }
+            ItemRef::Moveset(index) => {
+                if index < player_char.movesets.len() {
+                    player_char.movesets.remove(index);
+                    self.ensure_valid_selection(player_char);
+                }
+            }
             ItemRef::Character => {}
         }
     }
 
-    fn request_remove_item(&mut self, wc: &mut WindowContext, dialogs: &mut Dialogs, player_char: &PlayerChar, remove_item: ItemRef) {
+    fn request_remove_item(
+        &mut self,
+        wc: &mut WindowContext,
+        dialogs: &mut Dialogs,
+        player_char: &PlayerChar,
+        remove_item: ItemRef,
+    ) {
         self.remove_item = remove_item;
         match remove_item {
             ItemRef::Suit(index) => {
                 if let Some(suit) = player_char.suits.get(index) {
-                    dialogs.confirmation_dialog.set_open(wc, "Remove Suit", format!("Remove suit '{}'?", suit.name), "Yes", "No");
+                    dialogs.confirmation_dialog.set_open(
+                        wc,
+                        "Remove Suit",
+                        format!("Remove suit '{}'?", suit.name),
+                        "Yes",
+                        "No"
+                    );
                 }
             }
             ItemRef::Weapon(index) => {
                 if let Some(weapon) = player_char.weapons.get(index) {
-                    dialogs.confirmation_dialog.set_open(wc, "Remove Weapon", format!("Remove weapon '{}'?", weapon.name), "Yes", "No");
+                    dialogs.confirmation_dialog.set_open(
+                        wc,
+                        "Remove Weapon",
+                        format!("Remove weapon '{}'?", weapon.name),
+                        "Yes",
+                        "No"
+                    );
+                }
+            }
+            ItemRef::Moveset(index) => {
+                if let Some(moveset) = player_char.movesets.get(index) {
+                    dialogs.confirmation_dialog.set_open(
+                        wc,
+                        "Remove Moveset",
+                        format!("Remove moveset '{}'?", moveset.name),
+                        "Yes",
+                        "No"
+                    );
                 }
             }
             ItemRef::Character => {}
@@ -280,6 +338,9 @@ impl Editor {
             ItemAction::SelectWeapon(index) => {
                 self.selected_item = ItemRef::Weapon(index);
             }
+            ItemAction::SelectMoveset(index) => {
+                self.selected_item = ItemRef::Moveset(index);
+            }
             ItemAction::AddSuit => {
                 if let Some(anim_id) = assets.asset_ids.animations.get_first() {
                     let index = player_char.suits.len();
@@ -298,11 +359,19 @@ impl Editor {
                     wc.open_message_box("No Sprite Animation Available", "You must create a sprite animation first!");
                 }
             }
+            ItemAction::AddMoveset => {
+                let index = player_char.movesets.len();
+                player_char.movesets.push(PlayerCharMoveset::new("new_moveset"));
+                self.selected_item = ItemRef::Moveset(index);
+            }
             ItemAction::RemoveSuit(index) => {
                 self.request_remove_item(wc, dialogs, player_char, ItemRef::Suit(index));
             }
             ItemAction::RemoveWeapon(index) => {
                 self.request_remove_item(wc, dialogs, player_char, ItemRef::Weapon(index));
+            }
+            ItemAction::RemoveMoveset(index) => {
+                self.request_remove_item(wc, dialogs, player_char, ItemRef::Moveset(index));
             }
             ItemAction::None => {}
         }
@@ -408,12 +477,76 @@ impl Editor {
         action
     }
 
+    fn show_movesets_tree(
+        &mut self,
+        ui: &mut egui::Ui,
+        _wc: &mut WindowContext,
+        _dialogs: &mut Dialogs,
+        player_char: &mut PlayerChar
+    ) -> ItemAction {
+        let mut action = ItemAction::None;
+        let node = egui::collapsing_header::CollapsingState::load_with_default_open(ui.ctx(), self.id_movesets_tree, true);
+        let mut toggle_node_open = false;
+        let mut node_resp = node.show_header(ui, |ui| {
+            let resp = ui.add(egui::Label::new("Movesets").selectable(false).sense(egui::Sense::click()));
+            egui::Popup::context_menu(&resp).show(|ui| {
+                if ui.add(menu_item_no_image(" Add moveset")).clicked() {
+                    action = ItemAction::AddMoveset;
+                }
+            });
+            toggle_node_open = resp.clicked();
+        });
+        if toggle_node_open {
+            node_resp.toggle();
+        }
+        node_resp.body(|ui| {
+            for (moveset_index, moveset) in player_char.movesets.iter().enumerate() {
+                let mut selected = self.selected_item.is_moveset(moveset_index);
+                let resp = ui.toggle_value(&mut selected, &moveset.name);
+                if resp.clicked() || resp.secondary_clicked() {
+                    action = ItemAction::SelectMoveset(moveset_index);
+                }
+                egui::Popup::context_menu(&resp).show(|ui| {
+                    if ui.add(menu_item_no_image(" Remove moveset")).clicked() {
+                        action = ItemAction::RemoveMoveset(moveset_index);
+                    }
+                });
+            }
+        });
+        action
+    }
+
     fn show_number_editor<N: egui::emath::Numeric>(
         ui: &mut egui::Ui,
         val: &mut N,
         range: core::ops::RangeInclusive<N>,
     ) {
         ui.add(egui::DragValue::new(val).range(range).min_size(egui::Vec2::new(60.0, 0.0)));
+    }
+
+    fn show_fixpoint_hex_editor<N: egui::emath::Numeric>(
+        ui: &mut egui::Ui,
+        val: &mut N,
+        int_digits: u8,
+        frac_digits: u8,
+        range: core::ops::RangeInclusive<N>,
+        suffix: &str,
+    ) {
+        let fmt = FixpointHexFormatter::new(false, int_digits, frac_digits);
+        ui.horizontal(|ui| {
+            ui.add(
+                egui::DragValue::new(val)
+                    .custom_formatter(|n, _| { fmt.format(n as i64) })
+                    .custom_parser(|s| { fmt.parse(s).map(|n| n as f64) })
+                    .range(range)
+                    .min_size(egui::Vec2::new(60.0, 0.0))
+            );
+            if suffix.is_empty() {
+                ui.label("(hex)");
+            } else {
+                ui.label(format!("(hex) {}", suffix));
+            }
+        });
     }
 
     fn show_table_item_id_editor(
@@ -489,6 +622,29 @@ impl Editor {
                     if let Some(asset) = assets.get(id) {
                         ui.selectable_value(asset_id, Some(*id), &asset.asset().name);
                     }
+                }
+            });
+    }
+
+    fn show_moveset_index_editor(
+        ui: &mut egui::Ui,
+        combo_id: &str,
+        moveset_index: &mut u8,
+        movesets: &[PlayerCharMoveset],
+    ) {
+        let moveset_name = movesets.get(*moveset_index as usize).map(|m| m.name.as_str()).unwrap_or_else(|| {
+            if *moveset_index == u8::MAX {
+                "(none)"
+            } else {
+                "??"
+            }
+        });
+        egui::ComboBox::from_id_salt(combo_id)
+            .selected_text(moveset_name)
+            .show_ui(ui, |ui| {
+                ui.selectable_value(moveset_index, u8::MAX, "(none)");
+                for (index, moveset) in movesets.iter().enumerate() {
+                    ui.selectable_value(moveset_index, index as u8, &moveset.name);
                 }
             });
     }
@@ -622,6 +778,60 @@ impl Editor {
                                 "suit_req_upgrade_id",
                                 &mut suit.req_upgrade_id,
                                 &assets.tables.upgrade
+                            );
+                            ui.end_row();
+
+                            // === weapons =================================
+                            ui.end_row();
+                            ui.label("Weapons");
+                            ui.separator();
+                            ui.end_row();
+
+                            for (weapon_index, weapon) in player_char.weapons.iter().enumerate() {
+                                ui.label("");
+                                let orig_checked = suit.weapon_indices.contains(&((weapon_index & 0xff) as u8));
+                                let mut checked = orig_checked;
+                                ui.add(egui::Checkbox::new(&mut checked, &weapon.name));
+                                if checked != orig_checked {
+                                    if checked {
+                                        suit.weapon_indices.push((weapon_index & 0xff) as u8);
+                                    } else {
+                                        suit.weapon_indices.retain(|&idx| idx as usize != weapon_index);
+                                    }
+                                }
+                                ui.end_row();
+                            }
+
+                            // === movesets =================================
+                            ui.end_row();
+                            ui.label("Movesets");
+                            ui.separator();
+                            ui.end_row();
+
+                            ui.label("   Moveset 1:");
+                            Self::show_moveset_index_editor(
+                                ui,
+                                "suit_moveset1",
+                                &mut suit.moveset1_index,
+                                &player_char.movesets,
+                            );
+                            ui.end_row();
+
+                            ui.label("   Moveset 2:");
+                            Self::show_moveset_index_editor(
+                                ui,
+                                "suit_moveset2",
+                                &mut suit.moveset2_index,
+                                &player_char.movesets,
+                            );
+                            ui.end_row();
+
+                            ui.label("   Moveset 3:");
+                            Self::show_moveset_index_editor(
+                                ui,
+                                "suit_moveset3",
+                                &mut suit.moveset3_index,
+                                &player_char.movesets,
                             );
                             ui.end_row();
                         });
@@ -800,17 +1010,21 @@ impl Editor {
                             ui.end_row();
 
                             ui.label("   Move Dx:");
-                            ui.horizontal(|ui| {
-                                Self::show_number_editor(ui, &mut weapon.bullet.dx, i16::MIN..=i16::MAX);
-                                ui.label("px / (256 frames)");
-                            });
+                            Self::show_fixpoint_hex_editor(
+                                ui,
+                                &mut weapon.bullet.dx,
+                                1, 2, i16::MIN..=i16::MAX,
+                                "px/frame"
+                            );
                             ui.end_row();
 
                             ui.label("   Move Dy:");
-                            ui.horizontal(|ui| {
-                                Self::show_number_editor(ui, &mut weapon.bullet.dy, i16::MIN..=i16::MAX);
-                                ui.label("px / (256 frames)");
-                            });
+                            Self::show_fixpoint_hex_editor(
+                                ui,
+                                &mut weapon.bullet.dy,
+                                1, 2, i16::MIN..=i16::MAX,
+                                "px/frame"
+                            );
                             ui.end_row();
                         });
                 });
@@ -818,6 +1032,114 @@ impl Editor {
         } else {
             egui::CentralPanel::default().show(ui, |ui| {
                 ui.label("Invalid weapon selection!");
+            });
+        }
+    }
+
+    fn show_moveset_editor_tab(
+        &mut self,
+        ui: &mut egui::Ui,
+        _wc: &mut WindowContext,
+        _dialogs: &mut Dialogs,
+        player_char: &mut PlayerChar,
+        moveset_index: usize,
+        _assets: &PlayerCharEditorAssetLists,
+    ) {
+        egui::Panel::top(format!("editor_{}_moveset_top", self.asset_id)).show(ui, |ui| {
+            ui.add_space(4.0);
+            ui.heading("Moveset");
+            ui.add_space(1.0);
+        });
+        if let Some(moveset) = player_char.movesets.get_mut(moveset_index) {
+            egui::CentralPanel::default().show(ui, |ui| {
+                ui.add_space(5.0);
+                egui::ScrollArea::both().auto_shrink([false, false]).show(ui, |ui| {
+                    egui::Grid::new(&self.id_grid_moveset)
+                        .num_columns(2)
+                        .spacing([8.0, 4.0])
+                        .show(ui, |ui| {
+                            ui.label("Name:");
+                            ui.text_edit_singleline(&mut moveset.name);
+                            ui.end_row();
+
+
+                            ui.label("Floor friction:");
+                            Self::show_fixpoint_hex_editor(
+                                ui,
+                                &mut moveset.dx_floor_friction,
+                                1, 2, i16::MIN..=i16::MAX,
+                                "px/frame^2"
+                            );
+                            ui.end_row();
+
+                            ui.label("Air friction:");
+                            Self::show_fixpoint_hex_editor(
+                                ui,
+                                &mut moveset.dx_air_friction,
+                                1, 2, i16::MIN..=i16::MAX,
+                                "px/frame^2"
+                            );
+                            ui.end_row();
+
+                            ui.label("DX accel:");
+                            Self::show_fixpoint_hex_editor(
+                                ui,
+                                &mut moveset.dx_accel,
+                                1, 2, i16::MIN..=i16::MAX,
+                                "px/frame^2"
+                            );
+                            ui.end_row();
+
+                            ui.label("DX max:");
+                            Self::show_fixpoint_hex_editor(
+                                ui,
+                                &mut moveset.dx_max,
+                                1, 2, i16::MIN..=i16::MAX,
+                                "px/frame"
+                            );
+                            ui.end_row();
+
+                            ui.label("Gravity:");
+                            Self::show_fixpoint_hex_editor(
+                                ui,
+                                &mut moveset.dy_gravity,
+                                1, 2, i16::MIN..=i16::MAX,
+                                "px/frame^2"
+                            );
+                            ui.end_row();
+
+                            ui.label("Jump start:");
+                            Self::show_fixpoint_hex_editor(
+                                ui,
+                                &mut moveset.dy_jump_start,
+                                1, 2, i16::MIN..=i16::MAX,
+                                "px/frame^2"
+                            );
+                            ui.end_row();
+
+                            ui.label("Jump hold:");
+                            Self::show_fixpoint_hex_editor(
+                                ui,
+                                &mut moveset.dy_jump_hold,
+                                1, 2, i16::MIN..=i16::MAX,
+                                "px/frame^2"
+                            );
+                            ui.end_row();
+
+                            ui.label("DY max:");
+                            Self::show_fixpoint_hex_editor(
+                                ui,
+                                &mut moveset.dy_max,
+                                1, 2, i16::MIN..=i16::MAX,
+                                "px/frame"
+                            );
+                            ui.end_row();
+                        });
+                });
+            });
+        } else {
+            egui::CentralPanel::default().show(ui, |ui| {
+                ui.label("Invalid moveset selection!");
             });
         }
     }
@@ -887,6 +1209,8 @@ impl Editor {
                 self.run_action(wc, dialogs, player_char, action, assets);
                 let action = self.show_weapons_tree(ui, wc, dialogs, player_char);
                 self.run_action(wc, dialogs, player_char, action, assets);
+                let action = self.show_movesets_tree(ui, wc, dialogs, player_char);
+                self.run_action(wc, dialogs, player_char, action, assets);
             });
         });
 
@@ -894,6 +1218,7 @@ impl Editor {
             ItemRef::Character => { self.show_char_editor_tab(ui, wc, dialogs, player_char, assets); }
             ItemRef::Suit(index) => { self.show_suit_editor_tab(ui, wc, dialogs, player_char, index, assets); }
             ItemRef::Weapon(index) => { self.show_weapon_editor_tab(ui, wc, dialogs, player_char, index, assets); }
+            ItemRef::Moveset(index) => { self.show_moveset_editor_tab(ui, wc, dialogs, player_char, index, assets); }
         }
     }
 }

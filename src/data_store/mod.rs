@@ -101,6 +101,7 @@ pub use player_char::{
     PlayerCharWeapon,
     PlayerCharWeaponShoot,
     PlayerCharWeaponBullet,
+    PlayerCharMoveset,
 };
 pub use enemy::{
     Enemy,

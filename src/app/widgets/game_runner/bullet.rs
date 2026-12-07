@@ -30,15 +30,14 @@ pub struct Bullet {
 impl Bullet {
     pub fn tick_engine(
         &mut self,
-        _game_assets: &GameAssets,
+        game_assets: &GameAssets,
         enemies: &mut [Enemy],
-        store: &DataStore,
         game_state: &mut GameRunnerState
     ) -> bool {
         self.x += self.dx;
         self.y += self.dy;
 
-        if let Some(sprite_anim) = self.anim.get_anim(store) {
+        if let Some(sprite_anim) = self.anim.get_anim(game_assets.store) {
             let x = self.x >> 8;
             let y = self.y >> 8;
 
@@ -46,7 +45,7 @@ impl Bullet {
             for enemy in enemies.iter_mut() {
                 if enemy.info.health != 0 &&
                     enemy.info.health != u16::MAX &&
-                    let Some(e_anim) = enemy.info.anim.get_anim(store) {
+                    let Some(e_anim) = enemy.info.anim.get_anim(game_assets.store) {
                         let e_rect = CollisionRect::new(enemy.info.x, enemy.info.y, e_anim.clip_rect.w, e_anim.clip_rect.h);
                         if rect.intersects_rect(&e_rect) {
                             enemy.damage(self.damage);

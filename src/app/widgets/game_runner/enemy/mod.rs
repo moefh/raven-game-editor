@@ -4,6 +4,7 @@ mod hopper;
 mod floater;
 mod fallen;
 mod wall_climber;
+pub mod consts;
 
 use crate::data_store::{
     self,
@@ -98,15 +99,15 @@ enum EnemyBehavior {
 }
 
 impl EnemyBehavior {
-    pub fn new(enemy_type: EnemyType, enemy: &mut EnemyInfo, game_assets: &GameAssets, store: &DataStore) -> Self {
-        if let Some(anim) = enemy.anim.get_anim(store) {
+    pub fn new(enemy_type: EnemyType, enemy: &mut EnemyInfo, game_assets: &GameAssets) -> Self {
+        if let Some(anim) = enemy.anim.get_anim(game_assets.store) {
             match enemy_type {
-                EnemyType::Walker => { return EnemyBehavior::Walker(Walker::new(enemy, game_assets, anim, store)) }
-                EnemyType::Chiller => { return EnemyBehavior::Chiller(Chiller::new(enemy, game_assets, anim, store)) }
-                EnemyType::Hopper => { return EnemyBehavior::Hopper(Hopper::new(enemy, game_assets, anim, store)) }
-                EnemyType::Floater => { return EnemyBehavior::Floater(Floater::new(enemy, game_assets, anim, store)) }
-                EnemyType::Fallen => { return EnemyBehavior::Fallen(Fallen::new(enemy, game_assets, anim, store)) }
-                EnemyType::WallClimber => { return EnemyBehavior::WallClimber(WallClimber::new(enemy, game_assets, anim, store)) }
+                EnemyType::Walker => { return EnemyBehavior::Walker(Walker::new(enemy, game_assets, anim)) }
+                EnemyType::Chiller => { return EnemyBehavior::Chiller(Chiller::new(enemy, game_assets, anim)) }
+                EnemyType::Hopper => { return EnemyBehavior::Hopper(Hopper::new(enemy, game_assets, anim)) }
+                EnemyType::Floater => { return EnemyBehavior::Floater(Floater::new(enemy, game_assets, anim)) }
+                EnemyType::Fallen => { return EnemyBehavior::Fallen(Fallen::new(enemy, game_assets, anim)) }
+                EnemyType::WallClimber => { return EnemyBehavior::WallClimber(WallClimber::new(enemy, game_assets, anim)) }
                 EnemyType::Other(_) => {}
             }
         }
@@ -119,18 +120,17 @@ impl EnemyBehavior {
         &mut self,
         enemy: &mut EnemyInfo,
         player: &Player,
-        store: &DataStore,
         game_state: &mut GameRunnerState,
         game_assets: &GameAssets,
         anim: &SpriteAnimation,
     ) {
         match self {
-            EnemyBehavior::Walker(walker) => { walker.update(enemy, player, store, game_state, game_assets, anim); }
-            EnemyBehavior::Chiller(chiller) => { chiller.update(enemy, player, store, game_state, game_assets, anim); }
-            EnemyBehavior::Hopper(hopper) => { hopper.update(enemy, player, store, game_state, game_assets, anim); }
-            EnemyBehavior::Floater(floater) => { floater.update(enemy, player, store, game_state, game_assets, anim); }
-            EnemyBehavior::Fallen(fallen) => { fallen.update(enemy, player, store, game_state, game_assets, anim); }
-            EnemyBehavior::WallClimber(wall_climber) => { wall_climber.update(enemy, player, store, game_state, game_assets, anim); }
+            EnemyBehavior::Walker(walker) => { walker.update(enemy, player, game_state, game_assets, anim); }
+            EnemyBehavior::Chiller(chiller) => { chiller.update(enemy, player, game_state, game_assets, anim); }
+            EnemyBehavior::Hopper(hopper) => { hopper.update(enemy, player, game_state, game_assets, anim); }
+            EnemyBehavior::Floater(floater) => { floater.update(enemy, player, game_state, game_assets, anim); }
+            EnemyBehavior::Fallen(fallen) => { fallen.update(enemy, player, game_state, game_assets, anim); }
+            EnemyBehavior::WallClimber(wall_climber) => { wall_climber.update(enemy, player, game_state, game_assets, anim); }
             EnemyBehavior::Unknown => {}
         }
     }
@@ -312,11 +312,10 @@ impl Enemy {
         enemy_id: DataAssetId,
         direction: RoomEntityDirection,
         game_assets: &GameAssets,
-        store: &DataStore
     ) -> Option<Self> {
-        let enemy_data = store.assets.enemies.get(&enemy_id)?;
+        let enemy_data = game_assets.store.assets.enemies.get(&enemy_id)?;
         let mut info = EnemyInfo::new(pos.0 as i32, pos.1 as i32, direction.into(), enemy_data);
-        let behavior = EnemyBehavior::new(enemy_data.enemy_type, &mut info, game_assets, store);
+        let behavior = EnemyBehavior::new(enemy_data.enemy_type, &mut info, game_assets);
 
         Some(Enemy {
             enemy_num,
@@ -340,18 +339,17 @@ impl Enemy {
     pub fn tick_engine(
         &mut self,
         player: &Player,
-        store: &DataStore,
         game_state: &mut GameRunnerState,
         game_assets: &GameAssets,
     ) {
         if self.info.damage_frames_left != 0 {
             self.info.damage_frames_left -= 1;
         }
-        if let Some(anim) = self.info.anim.get_anim(store) {
+        if let Some(anim) = self.info.anim.get_anim(game_assets.store) {
             if self.info.health == 0 {
                 self.info.anim_loop = EnemyAnimLoop::Die;
             } else {
-                self.behavior.tick(&mut self.info, player, store, game_state, game_assets, anim);
+                self.behavior.tick(&mut self.info, player, game_state, game_assets, anim);
             }
             self.info.anim.aloop = self.info.anim_loop.index();
             self.info.anim.advance(anim);

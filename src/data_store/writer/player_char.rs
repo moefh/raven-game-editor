@@ -24,6 +24,12 @@ fn write_player_char_suits(writer: &ProjectDataWriter, player_char: &PlayerChar,
         let anim_ident = writer.ident.get_asset_ident(DataAssetType::SpriteAnimation, suit.anim_id)?;
         writer.write(format!("    {},\n", anim_ident));
         writer.write(format!("    {},\n", suit.req_upgrade_id));
+        writer.write(format!("    {}, {}, {},\n", suit.moveset1_index, suit.moveset2_index, suit.moveset3_index));
+        writer.write(format!("    {}, {{", suit.weapon_indices.len()));
+        for index in &suit.weapon_indices {
+            writer.write(format!(" {},", index));
+        }
+        writer.write(" },\n");
         writer.write("  },\n");
     }
     writer.write("};\n");
@@ -74,6 +80,35 @@ fn write_player_char_weapons(writer: &ProjectDataWriter, player_char: &PlayerCha
     Ok(())
 }
 
+fn write_player_char_movesets(writer: &ProjectDataWriter, player_char: &PlayerChar, name_id: &str) -> Result<()> {
+    writer.write(format!(
+        "static const struct {}_PLAYER_CHAR_MOVESET {}_player_char_movesets_{}[] = {{\n",
+        writer.ident.prefix_upper,
+        writer.ident.prefix_lower,
+        name_id
+    ));
+    for moveset in player_char.movesets.iter() {
+        writer.write("  {\n");
+        writer.write(format!("    {}, {}, {}, {},\n",
+            moveset.dx_accel,
+            moveset.dx_floor_friction,
+            moveset.dx_air_friction,
+            moveset.dx_max,
+        ));
+        writer.write(format!("    {}, {}, {}, {},\n",
+            moveset.dy_gravity,
+            moveset.dy_jump_start,
+            moveset.dy_jump_hold,
+            moveset.dy_max,
+        ));
+        writer.write("  },\n");
+    }
+    writer.write("};\n");
+    writer.write("\n");
+
+    Ok(())
+}
+
 pub fn write_player_chars(writer: &ProjectDataWriter, player_char_ids: &[DataAssetId]) -> Result<()> {
     writer.write("// ================================================================\n");
     writer.write("// === PLAYER CHARACTERS\n");
@@ -85,6 +120,7 @@ pub fn write_player_chars(writer: &ProjectDataWriter, player_char_ids: &[DataAss
             let name_id = writer.ident.get_asset_name_id(DataAssetType::PlayerChar, *id)?;
             write_player_char_suits(writer, player_char, name_id)?;
             write_player_char_weapons(writer, player_char, name_id)?;
+            write_player_char_movesets(writer, player_char, name_id)?;
         }
     }
 
@@ -115,12 +151,14 @@ pub fn write_player_chars(writer: &ProjectDataWriter, player_char_ids: &[DataAss
             writer.write(format!("    {},\n", gamepad_sprite_ident));
             writer.write(format!("    {},\n", player_char.health_pickup_id));
             writer.write(format!(
-                "    {}, {}, {}_player_char_suits_{}, {}_player_char_weapons_{}\n",
+                "    {}, {}, {},\n",
                 player_char.suits.len(),
                 player_char.weapons.len(),
-                writer.ident.prefix_lower, name_id,
-                writer.ident.prefix_lower, name_id,
+                player_char.movesets.len(),
             ));
+            writer.write(format!("    {}_player_char_suits_{},\n", writer.ident.prefix_lower, name_id));
+            writer.write(format!("    {}_player_char_weapons_{},\n", writer.ident.prefix_lower, name_id));
+            writer.write(format!("    {}_player_char_movesets_{}\n", writer.ident.prefix_lower, name_id));
             writer.write("  },\n");
         }
     }
@@ -147,6 +185,7 @@ fn write_player_char_suit_names(writer: &ProjectDataWriter, player_char: &Player
             suit_name_id.to_ascii_uppercase()
         ));
     }
+    writer.write(format!("  {}_PLAYER_CHAR_{}_NUM_SUITS\n", writer.ident.prefix_upper, name_id_upper));
     writer.write("};\n");
     writer.write("\n");
 
@@ -170,6 +209,31 @@ fn write_player_char_weapon_names(writer: &ProjectDataWriter, player_char: &Play
             weapon_name_id.to_ascii_uppercase()
         ));
     }
+    writer.write(format!("  {}_PLAYER_CHAR_{}_NUM_WEAPONS\n", writer.ident.prefix_upper, name_id_upper));
+    writer.write("};\n");
+    writer.write("\n");
+
+    Ok(())
+}
+
+fn write_player_char_moveset_names(writer: &ProjectDataWriter, player_char: &PlayerChar, name_id_upper: &str) -> Result<()> {
+    let mut index_to_name_id = HashMap::new();
+
+    writer.write(format!("enum {}_PLAYER_CHAR_{}_MOVESET_NAMES {{\n", writer.ident.prefix_upper, name_id_upper));
+    for (index, moveset) in player_char.movesets.iter().enumerate() {
+        let use_name_id = if moveset.name == "names" { "names0" } else { &moveset.name };
+        IdentStore::add_unique_name_id(index, use_name_id, &mut index_to_name_id);
+        let moveset_name_id = index_to_name_id.get(&index).ok_or_else(|| {
+            Error::other(format!("error reading name of moveset {} player_char {}", index, player_char.asset.id))
+        })?;
+        writer.write(format!(
+            "  {}_PLAYER_CHAR_{}_MOVESET_{},\n",
+            writer.ident.prefix_upper,
+            name_id_upper,
+            moveset_name_id.to_ascii_uppercase()
+        ));
+    }
+    writer.write(format!("  {}_PLAYER_CHAR_{}_NUM_MOVESETS\n", writer.ident.prefix_upper, name_id_upper));
     writer.write("};\n");
     writer.write("\n");
 
@@ -188,6 +252,7 @@ pub fn write_player_char_names(writer: &ProjectDataWriter, player_char_ids: &[Da
             let name_id_upper = name_id.to_ascii_uppercase();
             write_player_char_suit_names(writer, player_char, &name_id_upper)?;
             write_player_char_weapon_names(writer, player_char, &name_id_upper)?;
+            write_player_char_moveset_names(writer, player_char, &name_id_upper)?;
         }
     }
 

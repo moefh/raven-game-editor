@@ -4,7 +4,6 @@ use egui::{
 };
 
 use crate::data_store::{
-    DataStore,
     Tileset,
     RoomTriggerType,
 };
@@ -58,12 +57,11 @@ fn draw_trigger_prompt(
     prompt_info: TriggerPromptInfo,
     player: &Player,
     game_assets: &GameAssets,
-    store: &DataStore,
 ) {
     let player_anim = game_assets.char_anim;
     let player_rect = CollisionRect::new(player.x, player.y, player_anim.clip_rect.w, player_anim.clip_rect.h);
     if player_rect.intersects_rect(&prompt_info.trigger_rect) &&
-        let Some(prompt) = store.tables.interact_prompt.items.get(prompt_info.interact_prompt_id as usize) {
+        let Some(prompt) = game_assets.store.tables.interact_prompt.items.get(prompt_info.interact_prompt_id as usize) {
             let font = &game_assets.font;
             let zoom = prompt_info.zoom;
             let screen_pos = prompt_info.screen_pos;
@@ -115,7 +113,6 @@ pub fn draw_room_trigger_prompts(
     game_state: &GameRunnerState,
     game_assets: &GameAssets,
     player: &Player,
-    store: &DataStore,
     draw_info: &DrawInfo,
 ) {
     for trigger in &game_assets.room.triggers {
@@ -133,7 +130,7 @@ pub fn draw_room_trigger_prompts(
                         screen_pos: draw_info.pos,
                         zoom: draw_info.zoom,
                     };
-                    draw_trigger_prompt(ui, wc, prompt_info, player, game_assets, store);
+                    draw_trigger_prompt(ui, wc, prompt_info, player, game_assets);
                 }
             }
 
@@ -141,8 +138,8 @@ pub fn draw_room_trigger_prompts(
                 let has_flag_requirements = req_flag_id == u16::MAX || game_state.is_flag_set(req_flag_id);
                 if has_flag_requirements &&
                     ! game_state.acquired_collectable_ids.contains(&get_collectable_id) &&
-                    let Some(item) = store.tables.collectable.items.get(get_collectable_id as usize) &&
-                    let Some(sprite) = store.assets.sprites.get(&item.sprite_id) {
+                    let Some(item) = game_assets.store.tables.collectable.items.get(get_collectable_id as usize) &&
+                    let Some(sprite) = game_assets.store.assets.sprites.get(&item.sprite_id) {
                         let prompt_info = TriggerPromptInfo {
                             trigger_rect: CollisionRect {
                                 x: trigger.x as i32,
@@ -154,7 +151,7 @@ pub fn draw_room_trigger_prompts(
                             screen_pos: draw_info.pos,
                             zoom: draw_info.zoom,
                         };
-                        draw_trigger_prompt(ui, wc, prompt_info, player, game_assets, store);
+                        draw_trigger_prompt(ui, wc, prompt_info, player, game_assets);
                     }
             }
 

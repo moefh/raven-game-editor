@@ -1,5 +1,4 @@
 use crate::data_store::{
-    DataStore,
     SpriteAnimation,
 };
 
@@ -36,7 +35,7 @@ pub struct Chiller {
 }
 
 impl Chiller {
-    pub fn new(enemy: &mut EnemyInfo, _game_assets: &GameAssets, _anim: &SpriteAnimation, _store: &DataStore) -> Self {
+    pub fn new(enemy: &mut EnemyInfo, _game_assets: &GameAssets, _anim: &SpriteAnimation) -> Self {
         let state = State::Look;
         enemy.anim_loop = state.get_anim_loop();
         Chiller {
@@ -55,9 +54,8 @@ impl Chiller {
         &mut self,
         enemy: &mut EnemyInfo,
         player: &Player,
-        store: &DataStore,
         game_state: &mut GameRunnerState,
-        _game_assets: &GameAssets,
+        game_assets: &GameAssets,
         anim: &SpriteAnimation,
     ) {
         match self.state {
@@ -81,7 +79,7 @@ impl Chiller {
 
         enemy.anim_loop = self.state.get_anim_loop();
 
-        if player.damage_frames_left == 0 && enemy.check_player_collision(player, store) {
+        if player.damage_frames_left == 0 && enemy.check_player_collision(player, game_assets.store) {
             game_state.actions.push(GameRunnerAction::DamagePlayer { damage: enemy.damage });
         }
     }

@@ -57,6 +57,7 @@ use super::widgets::{
 use super::super::{
     menu_item,
 };
+use super::fixpoint::FixpointHexFormatter;
 use super::super::widgets::{
     TreeViewWidget,
     TreeViewItem,
@@ -833,6 +834,32 @@ impl Editor {
                 ui.selectable_value(direction, RoomEntityDirection::Right, "Right");
                 ui.selectable_value(direction, RoomEntityDirection::Left, "Left");
             });
+    }
+
+    fn show_fixpoint_hex_editor<N: egui::emath::Numeric>(
+        &self,
+        ui: &mut egui::Ui,
+        val: &mut N,
+        int_digits: u8,
+        frac_digits: u8,
+        range: core::ops::RangeInclusive<N>,
+        suffix: &str,
+    ) {
+        let fmt = FixpointHexFormatter::new(false, int_digits, frac_digits);
+        ui.horizontal(|ui| {
+            ui.add(
+                egui::DragValue::new(val)
+                    .custom_formatter(|n, _| { fmt.format(n as i64) })
+                    .custom_parser(|s| { fmt.parse(s).map(|n| n as f64) })
+                    .range(range)
+                    .min_size(egui::Vec2::new(60.0, 0.0))
+            );
+            if suffix.is_empty() {
+                ui.label("(hex)");
+            } else {
+                ui.label(format!("(hex) {}", suffix));
+            }
+        });
     }
 
     fn show_cutscene_index_editor(
@@ -1696,7 +1723,7 @@ impl Editor {
                 ui.end_row();
 
                 ui.label("Speed:");
-                ui.add(egui::DragValue::new(speed).speed(1.0).range(1..=u16::MAX));
+                self.show_fixpoint_hex_editor(ui, speed, 1, 2, 1..=u16::MAX, "px/frame");
                 ui.end_row();
             }
 
@@ -1706,7 +1733,7 @@ impl Editor {
                 ui.end_row();
 
                 ui.label("Speed:");
-                ui.add(egui::DragValue::new(speed).speed(1.0).range(1..=u16::MAX));
+                self.show_fixpoint_hex_editor(ui, speed, 1, 2, 1..=u16::MAX, "px/frame");
                 ui.end_row();
             }
 

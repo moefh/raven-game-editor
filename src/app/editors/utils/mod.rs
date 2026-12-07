@@ -10,6 +10,7 @@ mod pal_sprite_utils;
 mod image_zoom_option;
 mod data_table_utils;
 pub mod world_grid;
+pub mod fixpoint;
 
 pub use map_utils::{*};
 pub use room_utils::{*};
