@@ -118,6 +118,7 @@ pub enum RoomTriggerType {
         width: u16,
         height: u16,
         interact_prompt_id: u16,
+        deny_prompt_id: u16,
         set_effect_id: u16,
         set_flag_id: u16,
         req_flag_id: u16,
@@ -184,18 +185,20 @@ pub enum RoomTriggerType {
     },
     GetUpgrade {
         get_upgrade_id: u16,
+        set_effect_id: u16,
         req_flag_id: u16,
     },
     GetCollectable {
         get_collectable_id: u16,
         interact_prompt_id: u16,
+        set_effect_id: u16,
         req_flag_id: u16,
     },
     GetPickup {
         get_pickup_id: u16,
         respawn_delay: u16,
-        sfx_id: Option<DataAssetId>,
         value: u16,
+        set_effect_id: u16,
         req_flag_id: u16,
     },
     OnLoadRoom {
@@ -401,6 +404,7 @@ impl super::HashedData for Room {
                     width,
                     height,
                     interact_prompt_id,
+                    deny_prompt_id,
                     set_effect_id,
                     set_flag_id,
                     req_flag_id,
@@ -410,6 +414,7 @@ impl super::HashedData for Room {
                     hasher.add_u16(width);
                     hasher.add_u16(height);
                     hasher.add_u16(interact_prompt_id);
+                    hasher.add_u16(deny_prompt_id);
                     hasher.add_u16(set_effect_id);
                     hasher.add_u16(set_flag_id);
                     hasher.add_u16(req_flag_id);
@@ -484,28 +489,25 @@ impl super::HashedData for Room {
                     hasher.add_u16(sound_id);
                     hasher.add_u16(on_effect_id);
                 }
-                RoomTriggerType::GetUpgrade { get_upgrade_id, req_flag_id } => {
+                RoomTriggerType::GetUpgrade { get_upgrade_id, set_effect_id, req_flag_id } => {
                     hasher.add_u8(16);
                     hasher.add_u16(get_upgrade_id);
+                    hasher.add_u16(set_effect_id);
                     hasher.add_u16(req_flag_id);
                 }
-                RoomTriggerType::GetCollectable { get_collectable_id, interact_prompt_id, req_flag_id } => {
+                RoomTriggerType::GetCollectable { get_collectable_id, interact_prompt_id, set_effect_id, req_flag_id } => {
                     hasher.add_u8(17);
                     hasher.add_u16(get_collectable_id);
                     hasher.add_u16(interact_prompt_id);
+                    hasher.add_u16(set_effect_id);
                     hasher.add_u16(req_flag_id);
                 }
-                RoomTriggerType::GetPickup { get_pickup_id, respawn_delay, sfx_id, value, req_flag_id } => {
+                RoomTriggerType::GetPickup { get_pickup_id, respawn_delay, value, set_effect_id, req_flag_id } => {
                     hasher.add_u8(18);
                     hasher.add_u16(get_pickup_id);
                     hasher.add_u16(respawn_delay);
-                    if let Some(sfx_id) = sfx_id {
-                        hasher.add_u32(1);
-                        hasher.add_asset_id(sfx_id);
-                    } else {
-                        hasher.add_u32(0);
-                    }
                     hasher.add_u16(value);
+                    hasher.add_u16(set_effect_id);
                     hasher.add_u16(req_flag_id);
                 }
                 RoomTriggerType::OnLoadRoom { set_effect_id, set_flag_id, req_flag_id, deny_flag_id } => {

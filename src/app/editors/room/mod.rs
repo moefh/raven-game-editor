@@ -905,30 +905,6 @@ impl Editor {
             });
     }
 
-    fn show_optional_asset_id_editor<A: GenericAsset>(
-        &self,
-        ui: &mut egui::Ui,
-        combo_id: &str,
-        assets: &DataAssetList<A>,
-        sorted_ids: &[DataAssetId],
-        asset_id: &mut Option<DataAssetId>
-    ) {
-        let cur_name = match asset_id.and_then(|asset_id| assets.get(&asset_id)) {
-            Some(asset) => { &asset.asset().name }
-            None => { "<none>" }
-        };
-        egui::ComboBox::from_id_salt(combo_id)
-            .selected_text(cur_name)
-            .show_ui(ui, |ui| {
-                ui.selectable_value(asset_id, None, "<none>");
-                for id in sorted_ids {
-                    if let Some(asset) = assets.get(id) {
-                        ui.selectable_value(asset_id, Some(*id), &asset.asset().name);
-                    }
-                }
-            });
-    }
-
     fn show_trigger_properties_grid(
         &self,
         ui: &mut egui::Ui,
@@ -1042,13 +1018,18 @@ impl Editor {
                 width,
                 height,
                 interact_prompt_id,
+                deny_prompt_id,
                 set_effect_id,
                 set_flag_id,
                 req_flag_id,
                 req_collectable_id
             } => {
-                ui.label("Prompt:");
-                self.show_string_id_editor(ui, "wall_button_prompt_id", interact_prompt_id, &assets.tables.interact_prompt);
+                ui.label("OK Prompt:");
+                self.show_string_id_editor(ui, "wall_button_ok_prompt_id", interact_prompt_id, &assets.tables.interact_prompt);
+                ui.end_row();
+
+                ui.label("Deny Prompt:");
+                self.show_string_id_editor(ui, "wall_button_deny_prompt_id", deny_prompt_id, &assets.tables.interact_prompt);
                 ui.end_row();
 
                 ui.label("Req Flag:");
@@ -1225,20 +1206,20 @@ impl Editor {
                 self.show_effect_id_editor(ui, "play_sfx_on_effect_id", on_effect_id, &assets.tables.effect);
                 ui.end_row();
 
-                ui.label("Sfx:");
-                self.show_asset_id_editor(ui, "play_sfx_asset_id", assets.sfxs, &self.sorted_sfx_ids, sfx_id);
-                ui.end_row();
-
                 ui.label("Sound Id:");
                 ui.add(egui::DragValue::new(sound_id).speed(1.0).range(0..=u16::MAX));
                 ui.end_row();
 
+                ui.label("Sfx:");
+                self.show_asset_id_editor(ui, "play_sfx_asset_id", assets.sfxs, &self.sorted_sfx_ids, sfx_id);
+                ui.end_row();
+
                 ui.label("Volume:");
-                ui.add(egui::DragValue::new(volume).speed(1.0).range(0..=u16::MAX));
+                self.show_fixpoint_hex_editor(ui, volume, 1, 2, 1..=u16::MAX, "");
                 ui.end_row();
 
                 ui.label("Pitch Shift:");
-                ui.add(egui::DragValue::new(pitch_shift).speed(1.0).range(0..=u16::MAX));
+                self.show_fixpoint_hex_editor(ui, pitch_shift, 1, 3, 1..=u16::MAX, "");
                 ui.end_row();
 
                 ui.label("Loop:");
@@ -1258,9 +1239,13 @@ impl Editor {
                 ui.end_row();
             }
 
-            RoomTriggerType::GetUpgrade { get_upgrade_id, req_flag_id } => {
+            RoomTriggerType::GetUpgrade { get_upgrade_id, set_effect_id, req_flag_id } => {
                 ui.label("Upgrade:");
                 self.show_item_id_editor(ui, "get_upgrade_id", get_upgrade_id, &assets.tables.upgrade);
+                ui.end_row();
+
+                ui.label("Set Effect:");
+                self.show_effect_id_editor(ui, "get_upgrade_set_effect_id", set_effect_id, &assets.tables.effect);
                 ui.end_row();
 
                 ui.label("Req Flag:");
@@ -1268,7 +1253,7 @@ impl Editor {
                 ui.end_row();
             }
 
-            RoomTriggerType::GetCollectable { get_collectable_id, interact_prompt_id, req_flag_id } => {
+            RoomTriggerType::GetCollectable { get_collectable_id, interact_prompt_id, set_effect_id, req_flag_id } => {
                 ui.label("Collectable:");
                 self.show_item_id_editor(ui, "get_collectable_id", get_collectable_id, &assets.tables.collectable);
                 ui.end_row();
@@ -1277,12 +1262,16 @@ impl Editor {
                 self.show_string_id_editor(ui, "get_collectable_prompt_id", interact_prompt_id, &assets.tables.interact_prompt);
                 ui.end_row();
 
+                ui.label("Set Effect:");
+                self.show_effect_id_editor(ui, "get_collectable_set_effect_id", set_effect_id, &assets.tables.effect);
+                ui.end_row();
+
                 ui.label("Req Flag:");
                 self.show_effect_id_editor(ui, "get_collectable_req_flag_id", req_flag_id, &assets.tables.flag);
                 ui.end_row();
             }
 
-            RoomTriggerType::GetPickup { get_pickup_id, respawn_delay, sfx_id, value, req_flag_id } => {
+            RoomTriggerType::GetPickup { get_pickup_id, respawn_delay, value, set_effect_id, req_flag_id } => {
                 ui.label("Pickup:");
                 self.show_item_id_editor(ui, "get_pickup_id", get_pickup_id, &assets.tables.pickup);
                 ui.end_row();
@@ -1291,16 +1280,16 @@ impl Editor {
                 ui.add(egui::DragValue::new(respawn_delay).speed(1.0).range(0..=u16::MAX));
                 ui.end_row();
 
-                ui.label("Sfx:");
-                self.show_optional_asset_id_editor(ui, "get_pickup_sfx_asset_id", assets.sfxs, &self.sorted_sfx_ids, sfx_id);
-                ui.end_row();
-
                 ui.label("Value:");
                 ui.add(egui::DragValue::new(value).speed(1.0).range(0..=u16::MAX));
                 ui.end_row();
 
+                ui.label("Set Effect:");
+                self.show_effect_id_editor(ui, "get_pickup_set_effect_id", set_effect_id, &assets.tables.effect);
+                ui.end_row();
+
                 ui.label("Req Flag:");
-                self.show_effect_id_editor(ui, "get_collectable_req_flag_id", req_flag_id, &assets.tables.flag);
+                self.show_effect_id_editor(ui, "get_pickup_req_flag_id", req_flag_id, &assets.tables.flag);
                 ui.end_row();
             }
 

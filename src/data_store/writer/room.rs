@@ -86,16 +86,18 @@ fn write_room_triggers(writer: &ProjectDataWriter, room: &Room, name_id: &str) -
                 width,
                 height,
                 interact_prompt_id,
+                deny_prompt_id,
                 set_effect_id,
                 set_flag_id,
                 req_flag_id,
                 req_collectable_id,
             } => {
                 writer.write(format!(
-                    "    .wall_button = {{ {}, {}, {}, {}, {}, {}, {} }}\n",
+                    "    .wall_button = {{ {}, {}, {}, {}, {}, {}, {}, {} }}\n",
                     width,
                     height,
                     interact_prompt_id,
+                    deny_prompt_id,
                     set_effect_id,
                     set_flag_id,
                     req_flag_id,
@@ -175,25 +177,25 @@ fn write_room_triggers(writer: &ProjectDataWriter, room: &Room, name_id: &str) -
             RoomTriggerType::StopSfx { sound_id, on_effect_id } => {
                 writer.write(format!("    .stop_sfx = {{ {}, {} }}\n", sound_id, on_effect_id));
             }
-            RoomTriggerType::GetUpgrade { get_upgrade_id, req_flag_id } => {
-                writer.write(format!("    .get_upgrade = {{ {}, {} }}\n", get_upgrade_id, req_flag_id));
+            RoomTriggerType::GetUpgrade { get_upgrade_id, set_effect_id, req_flag_id } => {
+                writer.write(format!("    .get_upgrade = {{ {}, {}, {} }}\n", get_upgrade_id, set_effect_id, req_flag_id));
             }
-            RoomTriggerType::GetCollectable { get_collectable_id, interact_prompt_id, req_flag_id } => {
+            RoomTriggerType::GetCollectable { get_collectable_id, interact_prompt_id, set_effect_id, req_flag_id } => {
                 writer.write(format!(
-                    "    .get_collectable = {{ {}, {}, {} }}\n",
+                    "    .get_collectable = {{ {}, {}, {}, {} }}\n",
                     get_collectable_id,
                     interact_prompt_id,
+                    set_effect_id,
                     req_flag_id
                 ));
             }
-            RoomTriggerType::GetPickup { get_pickup_id, respawn_delay, sfx_id, value, req_flag_id } => {
-                let sfx_ident = writer.ident.get_asset_ident_or_none(DataAssetType::Sfx, sfx_id)?;
+            RoomTriggerType::GetPickup { get_pickup_id, respawn_delay, value, set_effect_id, req_flag_id } => {
                 writer.write(format!(
                     "    .get_pickup = {{ {}, {}, {}, {}, {} }}\n",
                     get_pickup_id,
                     respawn_delay,
-                    sfx_ident,
                     value,
+                    set_effect_id,
                     req_flag_id,
                 ));
             }

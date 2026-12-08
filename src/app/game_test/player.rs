@@ -10,7 +10,6 @@ use super::{
     WindowContext,
     GameAssets,
     GameState,
-    GameAction,
     Enemy,
     Bullet,
     Animation,
@@ -379,18 +378,21 @@ impl Player {
                         }
                     }
                 }
-                RoomTriggerType::GetUpgrade { get_upgrade_id, req_flag_id } => {
+                RoomTriggerType::GetUpgrade { get_upgrade_id, set_effect_id, req_flag_id } => {
                     let has_flag_requirements = req_flag_id == u16::MAX ||
                         game_state.acquired_flag_ids.contains(&req_flag_id);
-                    if has_flag_requirements {
+                    if has_flag_requirements && ! game_state.acquired_upgrade_ids.contains(&get_upgrade_id) {
                         let player_rect = CollisionRect::new(self.x, self.y, player_anim.clip_rect.w, player_anim.clip_rect.h);
                         let trigger_rect = CollisionRect::new(trigger.x as i32, trigger.y as i32, 16, 16);
                         if player_rect.intersects_rect(&trigger_rect) {
                             game_state.get_upgrade(get_upgrade_id, game_assets);
+                            if set_effect_id != u16::MAX {
+                                game_state.activate_effect(set_effect_id, game_assets, enemies, false);
+                            }
                         }
                     }
                 }
-                RoomTriggerType::GetCollectable { get_collectable_id, req_flag_id, .. } if pad.pressed(INTERACT_BUTTON) => {
+                RoomTriggerType::GetCollectable { get_collectable_id, set_effect_id, req_flag_id, .. } if pad.pressed(INTERACT_BUTTON) => {
                     let has_flag_requirements = req_flag_id == u16::MAX ||
                         game_state.acquired_flag_ids.contains(&req_flag_id);
                     if has_flag_requirements {
@@ -398,10 +400,13 @@ impl Player {
                         let trigger_rect = CollisionRect::new(trigger.x as i32, trigger.y as i32, 16, 16);
                         if player_rect.intersects_rect(&trigger_rect) {
                             game_state.get_collectable(get_collectable_id, game_assets);
+                            if set_effect_id != u16::MAX {
+                                game_state.activate_effect(set_effect_id, game_assets, enemies, false);
+                            }
                         }
                     }
                 }
-                RoomTriggerType::GetPickup { respawn_delay, sfx_id, get_pickup_id, value, req_flag_id } => {
+                RoomTriggerType::GetPickup { respawn_delay, get_pickup_id, value, set_effect_id, req_flag_id } => {
                     let has_flag_requirements = req_flag_id == u16::MAX ||
                         game_state.acquired_flag_ids.contains(&req_flag_id);
                     if has_flag_requirements {
@@ -409,13 +414,6 @@ impl Player {
                         let trigger_rect = CollisionRect::new(trigger.x as i32, trigger.y as i32, 16, 16);
                         if game_state.is_pickup_available(trigger.trigger_id) && player_rect.intersects_rect(&trigger_rect) {
                             game_state.get_pickup(trigger.trigger_id, respawn_delay, game_assets);
-                            if let Some(sfx_id) = sfx_id {
-                                game_state.actions.push(GameAction::PlaySfx {
-                                    sfx_id,
-                                    volume: 0x100,
-                                    pitch_shift: 1<<10,
-                                });
-                            }
                             if game_assets.player_char.health_pickup_id == get_pickup_id {
                                 self.health = (self.health + value).min(self.max_health);
                             }
@@ -423,6 +421,9 @@ impl Player {
                                 if weapon.bullet.ammo_pickup_id == get_pickup_id && let Some(ammo) = self.ammo.get_mut(index) {
                                     *ammo = ammo.saturating_add(value);
                                 }
+                            }
+                            if set_effect_id != u16::MAX {
+                                game_state.activate_effect(set_effect_id, game_assets, enemies, false);
                             }
                         }
                     }

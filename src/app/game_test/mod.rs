@@ -513,7 +513,7 @@ impl GameTest {
     ) {
         for trigger in &game_assets.room.triggers {
             match trigger.trigger_type {
-                RoomTriggerType::GetUpgrade { get_upgrade_id, req_flag_id } => {
+                RoomTriggerType::GetUpgrade { get_upgrade_id, req_flag_id, .. } => {
                     let has_flag_requirements = req_flag_id == u16::MAX || self.state.is_flag_set(req_flag_id);
                     if has_flag_requirements &&
                         ! self.state.acquired_upgrade_ids.contains(&get_upgrade_id) &&

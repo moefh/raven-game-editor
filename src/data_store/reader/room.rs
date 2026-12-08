@@ -109,6 +109,7 @@ static TRIGGER_VALUE_TYPES: LazyLock<HashMap<String,ValueDefStruct>> = LazyLock:
             (String::from("width"), ValueDef::U16),
             (String::from("height"), ValueDef::U16),
             (String::from("interact_prompt_id"), ValueDef::U16),
+            (String::from("deny_prompt_id"), ValueDef::U16),
             (String::from("set_effect_id"), ValueDef::U16),
             (String::from("set_flag_id"), ValueDef::U16),
             (String::from("req_flag_id"), ValueDef::U16),
@@ -186,20 +187,22 @@ static TRIGGER_VALUE_TYPES: LazyLock<HashMap<String,ValueDefStruct>> = LazyLock:
 
         (String::from("get_upgrade"), ValueDefStruct::new(vec![
             (String::from("get_upgrade_id"), ValueDef::U16),
+            (String::from("set_effect_id"), ValueDef::U16),
             (String::from("req_flag_id"), ValueDef::U16),
         ])),
 
         (String::from("get_collectable"), ValueDefStruct::new(vec![
             (String::from("get_collectable_id"), ValueDef::U16),
             (String::from("interact_prompt_id"), ValueDef::U16),
+            (String::from("set_effect_id"), ValueDef::U16),
             (String::from("req_flag_id"), ValueDef::U16),
         ])),
 
         (String::from("get_pickup"), ValueDefStruct::new(vec![
             (String::from("get_pickup_id"), ValueDef::U16),
             (String::from("respawn_delay"), ValueDef::U16),
-            (String::from("sfx"), ValueDef::AssetRef),
             (String::from("value"), ValueDef::U16),
+            (String::from("set_effect_id"), ValueDef::U16),
             (String::from("req_flag_id"), ValueDef::U16),
         ])),
 
@@ -385,6 +388,7 @@ fn conv_trigger_wall_button(data: &ValueStruct, _project_data: &ProjectData) -> 
         width: data.get_u16("width")?,
         height: data.get_u16("height")?,
         interact_prompt_id: data.get_u16("interact_prompt_id")?,
+        deny_prompt_id: data.get_u16("deny_prompt_id")?,
         set_effect_id: data.get_u16("set_effect_id")?,
         set_flag_id: data.get_u16("set_flag_id")?,
         req_flag_id: data.get_u16("req_flag_id")?,
@@ -503,6 +507,7 @@ fn conv_trigger_stop_sfx(data: &ValueStruct, _project_data: &ProjectData) -> Res
 fn conv_trigger_get_upgrade(data: &ValueStruct, _project_data: &ProjectData) -> Result<RoomTriggerType> {
     Ok(RoomTriggerType::GetUpgrade {
         get_upgrade_id: data.get_u16("get_upgrade_id")?,
+        set_effect_id: data.get_u16("set_effect_id")?,
         req_flag_id: data.get_u16("req_flag_id")?,
     })
 }
@@ -511,21 +516,22 @@ fn conv_trigger_get_collectable(data: &ValueStruct, _project_data: &ProjectData)
     Ok(RoomTriggerType::GetCollectable {
         get_collectable_id: data.get_u16("get_collectable_id")?,
         interact_prompt_id: data.get_u16("interact_prompt_id")?,
+        set_effect_id: data.get_u16("set_effect_id")?,
         req_flag_id: data.get_u16("req_flag_id")?,
     })
 }
 
-fn conv_trigger_get_pickup(data: &ValueStruct, project_data: &ProjectData) -> Result<RoomTriggerType> {
+fn conv_trigger_get_pickup(data: &ValueStruct, _project_data: &ProjectData) -> Result<RoomTriggerType> {
     let get_pickup_id = data.get_u16("get_pickup_id")?;
     let respawn_delay = data.get_u16("respawn_delay")?;
-    let sfx_ref = data.get_asset_ref("sfx")?;
     let value = data.get_u16("value")?;
+    let set_effect_id = data.get_u16("set_effect_id")?;
     let req_flag_id = data.get_u16("req_flag_id")?;
     Ok(RoomTriggerType::GetPickup {
         get_pickup_id,
         respawn_delay,
-        sfx_id: sfx_ref.get_asset_id_or_none(project_data)?,
         value,
+        set_effect_id,
         req_flag_id,
     })
 }

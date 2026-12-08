@@ -26,7 +26,7 @@ use super::super::editors::{
 
 struct TriggerPromptInfo {
     trigger_rect: CollisionRect,
-    interact_prompt_id: u16,
+    prompt_id: u16,
     screen_pos: Pos2,
     zoom: f32,
 }
@@ -61,7 +61,7 @@ fn draw_trigger_prompt(
     let player_anim = game_assets.char_anim;
     let player_rect = CollisionRect::new(player.x, player.y, player_anim.clip_rect.w, player_anim.clip_rect.h);
     if player_rect.intersects_rect(&prompt_info.trigger_rect) &&
-        let Some(prompt) = game_assets.store.tables.interact_prompt.items.get(prompt_info.interact_prompt_id as usize) {
+        let Some(prompt) = game_assets.store.tables.interact_prompt.items.get(prompt_info.prompt_id as usize) {
             let font = &game_assets.prompt_font;
             let zoom = prompt_info.zoom;
             let screen_pos = prompt_info.screen_pos;
@@ -117,7 +117,19 @@ pub fn draw_room_trigger_prompts(
 ) {
     for trigger in &game_assets.room.triggers {
         match trigger.trigger_type {
-            RoomTriggerType::WallButton { width, height, interact_prompt_id, set_effect_id, .. } => {
+            RoomTriggerType::WallButton {
+                width,
+                height,
+                interact_prompt_id,
+                deny_prompt_id,
+                set_effect_id,
+                req_collectable_id,
+                req_flag_id,
+                ..
+            } => {
+                let has_requirements = (req_collectable_id == u16::MAX ||
+                    game_state.acquired_collectable_ids.contains(&req_collectable_id)) &&
+                    (req_flag_id == u16::MAX || game_state.acquired_flag_ids.contains(&req_flag_id));
                 if ! game_state.is_effect_activated(set_effect_id) {
                     let prompt_info = TriggerPromptInfo {
                         trigger_rect: CollisionRect {
@@ -126,7 +138,7 @@ pub fn draw_room_trigger_prompts(
                             w: width as i32,
                             h: height as i32,
                         },
-                        interact_prompt_id,
+                        prompt_id: if has_requirements { interact_prompt_id } else { deny_prompt_id },
                         screen_pos: draw_info.pos,
                         zoom: draw_info.zoom,
                     };
@@ -147,7 +159,7 @@ pub fn draw_room_trigger_prompts(
                                 w: sprite.width as i32,
                                 h: sprite.height as i32,
                             },
-                            interact_prompt_id,
+                            prompt_id: interact_prompt_id,
                             screen_pos: draw_info.pos,
                             zoom: draw_info.zoom,
                         };

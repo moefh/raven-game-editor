@@ -360,18 +360,20 @@ struct $<PREFIX>_ROOM_TRIGGER_INFO {
         } stop_sfx;
         struct {
             uint16_t get_upgrade_id;
+            uint16_t set_effect_id;
             uint16_t req_flag_id;
         } get_upgrade;
         struct {
             uint16_t get_collectable_id;
             uint16_t interact_prompt_id;
+            uint16_t set_effect_id;
             uint16_t req_flag_id;
         } get_collectable;
         struct {
             uint16_t get_pickup_id;
             uint16_t respawn_delay;
-            uint16_t sfx_index;  // $<prefix>_sfxs[]
             uint16_t value;
+            uint16_t set_effect_id;
             uint16_t req_flag_id;
         } get_pickup;
         struct {

@@ -188,6 +188,7 @@ impl RoomTriggerTypeSel {
                     width: 16,
                     height: 16,
                     interact_prompt_id: u16::MAX,
+                    deny_prompt_id: u16::MAX,
                     set_effect_id: u16::MAX,
                     set_flag_id: u16::MAX,
                     req_flag_id: u16::MAX,
@@ -295,6 +296,7 @@ impl RoomTriggerTypeSel {
             RoomTriggerTypeSel::GetUpgrade if ! matches!(trigger_type, RoomTriggerType::GetUpgrade {..}) => {
                 *trigger_type = RoomTriggerType::GetUpgrade {
                     get_upgrade_id: u16::MAX,
+                    set_effect_id: u16::MAX,
                     req_flag_id: u16::MAX,
                 };
                 true
@@ -303,6 +305,7 @@ impl RoomTriggerTypeSel {
                 *trigger_type = RoomTriggerType::GetCollectable {
                     get_collectable_id: u16::MAX,
                     interact_prompt_id: u16::MAX,
+                    set_effect_id: u16::MAX,
                     req_flag_id: u16::MAX,
                 };
                 true
@@ -311,8 +314,8 @@ impl RoomTriggerTypeSel {
                 *trigger_type = RoomTriggerType::GetPickup {
                     get_pickup_id: u16::MAX,
                     respawn_delay: 0,
-                    sfx_id: None,
                     value: 0,
+                    set_effect_id: u16::MAX,
                     req_flag_id: u16::MAX,
                 };
                 true
