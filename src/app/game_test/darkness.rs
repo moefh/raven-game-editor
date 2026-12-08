@@ -6,7 +6,7 @@ use crate::image::{
 };
 
 use super::{
-    GameRunnerWidget,
+    GameTest,
     WindowContext,
     DrawInfo,
     GameAssets,
@@ -81,7 +81,7 @@ impl DarknessState {
                     self.radius = self.target_radius;
                     self.delta_radius = 0;
                 }
-            if self.radius>>8 >= GameRunnerWidget::WIDTH {
+            if self.radius>>8 >= GameTest::WIDTH {
                 self.enabled = false;
             } else {
                 self.load_circle(self.radius >> 8);
@@ -239,8 +239,8 @@ impl DarknessState {
         draw_info: &DrawInfo,
     ) {
         if self.radius <= 0 {
-            const WIDTH: i32 = GameRunnerWidget::WIDTH;
-            const HEIGHT: i32 = GameRunnerWidget::HEIGHT;
+            const WIDTH: i32 = GameTest::WIDTH;
+            const HEIGHT: i32 = GameTest::HEIGHT;
             let screen_x = draw_info.room_pos.0;
             let screen_y = draw_info.room_pos.1;
             Self::dark_rect(ui, draw_info, screen_x, screen_y, screen_x + WIDTH, screen_y + HEIGHT);
@@ -264,8 +264,8 @@ impl DarknessState {
         let texture = self.shape.texture(wc.tex_man, wc.egui.ctx, TextureSlot::Transparent);
         egui::Image::from_texture((texture.id(), image_size)).uv(image_uv).paint_at(ui, draw_rect);
 
-        const WIDTH: i32 = GameRunnerWidget::WIDTH;
-        const HEIGHT: i32 = GameRunnerWidget::HEIGHT;
+        const WIDTH: i32 = GameTest::WIDTH;
+        const HEIGHT: i32 = GameTest::HEIGHT;
         let image_w = self.shape.pixels.width as i32;
         let image_h = self.shape.pixels.height as i32;
         let screen_x = draw_info.room_pos.0;

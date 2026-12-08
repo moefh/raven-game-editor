@@ -11,8 +11,8 @@ use super::{
     VertWalkResult,
 };
 use super::super::{
-    GameRunnerState,
-    GameRunnerAction,
+    GameState,
+    GameAction,
 };
 use super::consts::{*};
 use super::super::collision::{*};
@@ -67,7 +67,7 @@ impl WallClimber {
         &mut self,
         enemy: &mut EnemyInfo,
         player: &Player,
-        game_state: &mut GameRunnerState,
+        game_state: &mut GameState,
         game_assets: &GameAssets,
         anim: &SpriteAnimation,
     ) {
@@ -134,7 +134,7 @@ impl WallClimber {
         enemy.anim_loop = self.state.get_anim_loop();
 
         if player.damage_frames_left == 0 && enemy.check_player_collision(player, game_assets.store) {
-            game_state.actions.push(GameRunnerAction::DamagePlayer { damage: enemy.damage });
+            game_state.actions.push(GameAction::DamagePlayer { damage: enemy.damage });
         }
     }
 }

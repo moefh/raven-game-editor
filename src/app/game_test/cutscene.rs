@@ -5,8 +5,8 @@ use crate::data_store::{
 
 use super::{
     GameAssets,
-    GameRunnerState,
-    GameRunnerAction,
+    GameState,
+    GameAction,
     Player,
     PlayerState,
     Enemy,
@@ -15,7 +15,7 @@ use super::{
 
 struct ActionData<'a> {
     assets: &'a GameAssets<'a>,
-    state: &'a mut GameRunnerState,
+    state: &'a mut GameState,
     player: &'a mut Player,
     //enemies: &'a mut Vec<Enemy>,
     darkness: &'a mut DarknessState,
@@ -90,7 +90,7 @@ impl CutsceneState {
                 }
 
                 RoomCutsceneActionType::ActivateEffect { set_effect_id } => {
-                    data.state.actions.push(GameRunnerAction::ActivateEffectForCutscene {
+                    data.state.actions.push(GameAction::ActivateEffectForCutscene {
                         effect_id: set_effect_id,
                         aborting,
                     });
@@ -125,7 +125,7 @@ impl CutsceneState {
     pub fn abort(
         &mut self,
         assets: &GameAssets,
-        state: &mut GameRunnerState,
+        state: &mut GameState,
         player: &mut Player,
         _enemies: &mut Vec<Enemy>,
         darkness: &mut DarknessState,
@@ -150,7 +150,7 @@ impl CutsceneState {
     pub fn tick_engine(
         &mut self,
         assets: &GameAssets,
-        state: &mut GameRunnerState,
+        state: &mut GameState,
         player: &mut Player,
         _enemies: &mut Vec<Enemy>,
         darkness: &mut DarknessState,

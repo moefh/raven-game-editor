@@ -8,25 +8,24 @@ use crate::data_store::{
 use super::{
     AppWindowBase,
     AppWindowAction,
+    WindowContext,
+    GameTest,
 };
 use super::super::{
+    EditorAction,
     get_setting_zoom,
-    WindowContext,
-};
-use super::super::widgets::{
-    GameRunnerWidget,
 };
 
-pub struct GameRunnerWindow {
+pub struct GameTestWindow {
     pub base: AppWindowBase,
-    display: GameDisplay,
+    display: GameTestDisplay,
 }
 
-impl GameRunnerWindow {
+impl GameTestWindow {
     pub fn new(base: AppWindowBase) -> Self {
-        GameRunnerWindow {
+        GameTestWindow {
             base,
-            display: GameDisplay::new(),
+            display: GameTestDisplay::new(),
         }
     }
 
@@ -41,38 +40,31 @@ impl GameRunnerWindow {
         }
     }
 
-    pub fn set_room(&mut self, room_id: DataAssetId, store: &DataStore) {
-        self.display.game.set_room(Some(room_id), store);
-    }
-
-    pub fn show(&mut self, wc: &mut WindowContext, store: &DataStore) -> AppWindowAction {
+    pub fn show(&mut self, wc: &mut WindowContext, store: &DataStore, game_test: &mut GameTest) -> AppWindowAction {
         let default_zoom = get_setting_zoom(wc.settings.game_runner_default_zoom);
-        let default_size = GameRunnerWidget::SCREEN_SIZE * default_zoom + egui::Vec2::new(18.0, 80.0);
+        let default_size = GameTest::SCREEN_SIZE * default_zoom + egui::Vec2::new(18.0, 80.0);
         let default_rect = self.base.default_rect(wc, default_size.x, default_size.y);
         self.base.show_window(wc, default_rect, [340.0, 320.0], |ui, wc, base| {
-            let action = base.show_title_bar(ui, Some(IMAGES.pico), "Game Tester");
-            self.display.show(ui, wc, base.id, store);
+            let action = base.show_title_bar(ui, Some(IMAGES.pico), "Game Test");
+            self.display.show(ui, wc, base.id, store, game_test);
             action
         })
     }
 }
 
-struct GameDisplay {
-    game: GameRunnerWidget,
+struct GameTestDisplay {
     sorted_room_ids: Vec<DataAssetId>,
 }
 
-impl GameDisplay {
+impl GameTestDisplay {
     fn new() -> Self {
-        GameDisplay {
-            game: GameRunnerWidget::new(),
+        GameTestDisplay {
             sorted_room_ids: Vec::new(),
         }
     }
 
     fn clear(&mut self) {
         self.sorted_room_ids.clear();
-        self.game.reset();
     }
 
     fn sort_ids(&mut self, store: &DataStore) {
@@ -82,13 +74,13 @@ impl GameDisplay {
         }
     }
 
-    fn show_room_combo(&mut self, ui: &mut egui::Ui, store: &DataStore) {
-        let cur_room_name = if let Some(room) = self.game.room_id.and_then(|room_id| store.assets.rooms.get(&room_id)) {
+    fn show_room_combo(&mut self, ui: &mut egui::Ui, store: &DataStore, game_test: &mut GameTest) {
+        let cur_room_name = if let Some(room) = game_test.room_id.and_then(|room_id| store.assets.rooms.get(&room_id)) {
             &room.asset.name
         } else {
             "--"
         };
-        let mut sel_room_id = self.game.room_id;
+        let mut sel_room_id = game_test.room_id;
         egui::ComboBox::from_id_salt("game_runner_toolbar_room_combo")
             .selected_text(cur_room_name)
             .show_ui(ui, |ui| {
@@ -99,31 +91,46 @@ impl GameDisplay {
                     }
                 }
             });
-        if self.game.room_id != sel_room_id {
-            self.game.set_room(sel_room_id, store);
+        if game_test.room_id != sel_room_id {
+            game_test.set_room(sel_room_id, store);
         }
     }
 
-    fn show(&mut self, ui: &mut egui::Ui, wc: &mut WindowContext, window_id: egui::Id, store: &DataStore) {
+    fn show(
+        &mut self,
+        ui: &mut egui::Ui,
+        wc: &mut WindowContext,
+        window_id: egui::Id,
+        store: &DataStore,
+        game_test: &mut GameTest,
+    ) {
         self.sort_ids(store);
         egui::Panel::top("game_runner_toolbar").show(ui, |ui| {
             ui.add_space(2.0);
             ui.horizontal(|ui| {
                 ui.label("Room:");
-                self.show_room_combo(ui, store);
+                self.show_room_combo(ui, store, game_test);
 
                 if ui.add_enabled(
-                    self.game.room_id.is_some(),
+                    game_test.room_id.is_some(),
                     egui::Button::image(IMAGES.reload)
                 ).on_hover_text("Restart room").clicked() {
-                    self.game.set_room(self.game.room_id, store);
+                    game_test.set_room(game_test.room_id, store);
+                }
+
+                ui.separator();
+
+                if ui.add(
+                    egui::Button::image(IMAGES.table)
+                ).on_hover_text("Open state").clicked() {
+                    wc.editor_actions.push(EditorAction::OpenGameRunnerState{});
                 }
             });
             ui.add_space(0.0);
         });
 
         egui::CentralPanel::default().show(ui, |ui| {
-            self.game.show(ui, wc, window_id, store);
+            game_test.show(ui, wc, window_id, store);
         });
     }
 }

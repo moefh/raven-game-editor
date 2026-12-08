@@ -5,10 +5,10 @@ use crate::data_store::{
     PropFont,
 };
 
-use super::super::super::{
+use super::{
     WindowContext,
 };
-use super::super::super::editors::{
+use super::super::editors::{
     FontPainter,
 };
 

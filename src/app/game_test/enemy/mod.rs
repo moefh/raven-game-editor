@@ -20,7 +20,7 @@ use super::{
     WindowContext,
     Direction,
     Player,
-    GameRunnerState,
+    GameState,
     GameAssets,
     Animation,
     AnimationDrawInfo,
@@ -120,7 +120,7 @@ impl EnemyBehavior {
         &mut self,
         enemy: &mut EnemyInfo,
         player: &Player,
-        game_state: &mut GameRunnerState,
+        game_state: &mut GameState,
         game_assets: &GameAssets,
         anim: &SpriteAnimation,
     ) {
@@ -193,7 +193,7 @@ impl EnemyInfo {
         }
     }
 
-    fn move_by(&mut self, dx: i32, dy: i32, anim: &SpriteAnimation, game_state: &GameRunnerState) -> u32 {
+    fn move_by(&mut self, dx: i32, dy: i32, anim: &SpriteAnimation, game_state: &GameState) -> u32 {
         let mut rect = CollisionRect {
             x: self.x,
             y: self.y,
@@ -214,7 +214,7 @@ impl EnemyInfo {
         &mut self,
         dx: i32,
         dy: i32,
-        game_state: &GameRunnerState,
+        game_state: &GameState,
         anim: &SpriteAnimation,
     ) -> WalkResult {
         let mut fall_rect = CollisionRect {
@@ -249,7 +249,7 @@ impl EnemyInfo {
         &mut self,
         dx: i32,
         dy: i32,
-        game_state: &GameRunnerState,
+        game_state: &GameState,
         anim: &SpriteAnimation,
     ) -> VertWalkResult {
         let mut check_wall_rect = CollisionRect {
@@ -282,7 +282,7 @@ impl EnemyInfo {
         &mut self,
         dx: i32,
         dy: i32,
-        game_state: &GameRunnerState,
+        game_state: &GameState,
         anim: &SpriteAnimation,
     ) -> bool {
         match self.try_h_walk(dx, dy, game_state, anim) {
@@ -339,7 +339,7 @@ impl Enemy {
     pub fn tick_engine(
         &mut self,
         player: &Player,
-        game_state: &mut GameRunnerState,
+        game_state: &mut GameState,
         game_assets: &GameAssets,
     ) {
         if self.info.damage_frames_left != 0 {

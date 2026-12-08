@@ -7,7 +7,7 @@ use super::{
     room_tiles_block_point,
     Direction,
     WindowContext,
-    GameRunnerState,
+    GameState,
     GameAssets,
     AnimationDrawInfo,
     Animation,
@@ -32,7 +32,7 @@ impl Bullet {
         &mut self,
         game_assets: &GameAssets,
         enemies: &mut [Enemy],
-        game_state: &mut GameRunnerState
+        game_state: &mut GameState
     ) -> bool {
         self.x += self.dx;
         self.y += self.dy;

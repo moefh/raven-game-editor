@@ -11,8 +11,8 @@ use super::{
     Direction,
     DrawInfo,
     GameAssets,
-    GameRunnerState,
-    GameRunnerAction,
+    GameState,
+    GameAction,
 };
 
 pub struct EffectDisplay {
@@ -55,7 +55,7 @@ impl EffectDisplay {
 
     pub fn tick_engine(
         &mut self,
-        game_state: &mut GameRunnerState,
+        game_state: &mut GameState,
         game_assets: &GameAssets,
     ) -> bool {
         let ended = if let Some(anim) = self.anim.get_anim(game_assets.store) && let Some(cur_loop) = self.anim.advance(anim) {
@@ -65,10 +65,10 @@ impl EffectDisplay {
         };
         if ended {
             if self.set_effect_id != u16::MAX {
-                game_state.actions.push(GameRunnerAction::ActivateEffect { effect_id: self.set_effect_id });
+                game_state.actions.push(GameAction::ActivateEffect { effect_id: self.set_effect_id });
             }
             if self.set_flag_id != u16::MAX {
-                game_state.actions.push(GameRunnerAction::SetFlag { flag_id: self.set_flag_id });
+                game_state.actions.push(GameAction::SetFlag { flag_id: self.set_flag_id });
             }
         }
         ended

@@ -1,3 +1,4 @@
+mod state;
 mod player;
 mod bullet;
 mod enemy;
@@ -10,11 +11,6 @@ mod util;
 mod font;
 pub mod controller;
 pub mod collision;
-
-use std::collections::{
-    HashSet,
-    HashMap,
-};
 
 use egui::{
     Vec2,
@@ -29,13 +25,10 @@ use crate::data_store::{
     SpriteAnimationLoop,
     Sprite,
     Room,
-    RoomMap,
     RoomTrigger,
     RoomTriggerType,
-    RoomTriggerMapLayer,
     RoomTriggerAnimationLayer,
     RoomEntityDirection,
-    MapData,
     Tileset,
     PlayerChar,
 };
@@ -45,10 +38,10 @@ use crate::image::{
     TextureSlot,
 };
 
-use super::super::{
+use super::{
     WindowContext,
 };
-use super::super::editors::{
+use super::editors::{
     get_animation_step,
     get_game_runner_step,
     draw_layer,
@@ -56,7 +49,6 @@ use super::super::editors::{
     RoomSize,
     MapLayer,
     DrawMapInfo,
-    DrawMapLayerData,
     DrawRoomLayerInfo,
     DrawRoomLayerData,
 };
@@ -65,6 +57,7 @@ use font::{*};
 use animation::{*};
 use controller::{*};
 use collision::{*};
+use state::{*};
 use player::{
     Player,
     PlayerState,
@@ -139,7 +132,7 @@ struct RoomChangeInfo {
     src_door_index: usize,
 }
 
-pub enum GameRunnerAction {
+pub enum GameAction {
     DamagePlayer {
         damage: u16,
     },
@@ -177,364 +170,6 @@ pub enum GameRunnerAction {
     StopSfx,
 }
 
-pub struct GameRunnerRoomState {
-    pub width: u32,
-    pub height: u32,
-    pub fx: Vec<u8>,
-    pub bb: Vec<u8>,
-    pub bg: Vec<u8>,
-    pub fg: Vec<u8>,
-}
-
-impl GameRunnerRoomState {
-    fn new() -> Self {
-        GameRunnerRoomState {
-            width: 0,
-            height: 0,
-            fx: Vec::new(),
-            bb: Vec::new(),
-            bg: Vec::new(),
-            fg: Vec::new(),
-        }
-    }
-
-    fn load_state_room(&mut self, game_assets: &GameAssets) {
-        let room_size = RoomSize::from_room(game_assets.room, &game_assets.store.assets.maps);
-        let layer_len = (room_size.width * room_size.height) as usize;
-        self.width = room_size.width;
-        self.height = room_size.height;
-        self.fx.clear();
-        self.bb.clear();
-        self.bg.clear();
-        self.fg.clear();
-        self.fx.resize(layer_len, 0xff);
-        self.bb.resize(layer_len, 0xff);
-        self.bg.resize(layer_len, 0xff);
-        self.fg.resize(layer_len, 0xff);
-        for room_map in &game_assets.room.maps {
-            if let Some(map) = game_assets.store.assets.maps.get(&room_map.map_id) {
-                for y in 0..map.height {
-                    let dest_start = ((y + room_map.y as u32) * room_size.width + room_map.x as u32) as usize;
-                    let dest_end = dest_start + map.width as usize;
-                    let src_start = (y * map.width) as usize;
-                    let src_end = src_start + map.width as usize;
-                    self.fx[dest_start..dest_end].copy_from_slice(&map.fx_tiles[src_start..src_end]);
-                    self.bg[dest_start..dest_end].copy_from_slice(&map.bg_tiles[src_start..src_end]);
-                    self.fg[dest_start..dest_end].copy_from_slice(&map.fg_tiles[src_start..src_end]);
-                    if map.has_bb {
-                        self.bb[dest_start..dest_end].copy_from_slice(&map.bb_tiles[src_start..src_end]);
-                    }
-                }
-            }
-        }
-    }
-
-    fn get_draw_layer_data<'a>(
-        &'a self,
-        room_map: &RoomMap,
-        map_data: &MapData,
-        layer: MapLayer,
-        store: &'a DataStore
-    ) -> Option<DrawMapLayerData<'a>> {
-        let tileset = store.assets.tilesets.get(&map_data.tileset_id)?;
-        let (tile_anim, anim_tileset) = if
-            let Some(tile_anim) = map_data.tile_anim_id.as_ref().and_then(|tile_anim_id| store.assets.tile_anims.get(tile_anim_id)) &&
-            let Some(anim_tileset) = store.assets.tilesets.get(&tile_anim.anim_tileset_id) {
-                (Some(tile_anim), Some(anim_tileset))
-            } else {
-                (None, None)
-            };
-
-        let start = (room_map.y as u32 * self.width + room_map.x as u32) as usize;
-        let (width, height, tiles) = match layer {
-            MapLayer::Foreground => {
-                (map_data.width, map_data.height, &self.fg[start..])
-            }
-            MapLayer::Background => {
-                (map_data.width, map_data.height, &self.bg[start..])
-            }
-            MapLayer::Background2 => {
-                (map_data.width, map_data.height, &self.bb[start..])
-            }
-            _ => { return None; }
-        };
-
-        Some(DrawMapLayerData {
-            tileset,
-            anim_tileset,
-            tile_anim,
-            layer,
-            width,
-            height,
-            stride: self.width,
-            tiles,
-            fx_width: map_data.width,
-            fx_height: map_data.height,
-            fx_stride: self.width,
-            fx_tiles: &self.fx[start..],
-        })
-    }
-}
-
-pub struct GameRunnerState {
-    pub room_x: i32,
-    pub room_y: i32,
-    pub room: GameRunnerRoomState,
-    pub hud_disabled: bool,
-    pub activated_effect_ids: HashSet<u16>,
-    pub acquired_upgrade_ids: HashSet<u16>,
-    pub acquired_collectable_ids: HashSet<u16>,
-    pub acquired_flag_ids: HashSet<u16>,
-    pub acquired_pickups: HashMap<u16,u16>,   // trigger_id -> respawn_delay
-    pub actions: Vec<GameRunnerAction>,
-}
-
-impl GameRunnerState {
-    pub fn new() -> Self {
-        GameRunnerState {
-            room_x: 0,
-            room_y: 0,
-            hud_disabled: false,
-            activated_effect_ids: HashSet::new(),
-            acquired_upgrade_ids: HashSet::new(),
-            acquired_collectable_ids: HashSet::new(),
-            acquired_flag_ids: HashSet::new(),
-            acquired_pickups: HashMap::new(),
-            actions: Vec::new(),
-            room: GameRunnerRoomState::new(),
-        }
-    }
-
-    pub fn reset(&mut self) {
-        self.hud_disabled = false;
-        self.activated_effect_ids.clear();
-        self.acquired_upgrade_ids.clear();
-        self.acquired_collectable_ids.clear();
-        self.acquired_flag_ids.clear();
-        self.acquired_pickups.clear();
-        self.actions.clear();
-    }
-
-    pub fn clear(&mut self) {
-        self.hud_disabled = false;
-        self.activated_effect_ids.clear();
-        self.acquired_pickups.clear();
-        self.actions.clear();
-    }
-
-    fn is_flag_set(&self, flag_id: u16) -> bool {
-        self.acquired_flag_ids.contains(&flag_id)
-    }
-
-    fn is_upgrade_set(&self, upgrade_id: u16) -> bool {
-        self.acquired_upgrade_ids.contains(&upgrade_id)
-    }
-
-    fn is_collectable_set(&self, collectable_id: u16) -> bool {
-        self.acquired_collectable_ids.contains(&collectable_id)
-    }
-
-    fn is_effect_activated(&self, effect_id: u16) -> bool {
-        self.activated_effect_ids.contains(&effect_id)
-    }
-
-    fn spawn_pickups(&mut self, game_assets: &GameAssets) {
-        for trigger in &game_assets.room.triggers {
-            if let RoomTriggerType::GetPickup { .. } = trigger.trigger_type {
-                self.acquired_pickups.insert(trigger.trigger_id, 0);
-            }
-        }
-    }
-
-    pub fn get_upgrade(&mut self, upgrade_id: u16, _game_assets: &GameAssets) {
-        self.acquired_upgrade_ids.insert(upgrade_id);
-    }
-
-    pub fn get_collectable(&mut self, collectable_id: u16, _game_assets: &GameAssets) {
-        self.acquired_collectable_ids.insert(collectable_id);
-    }
-
-    pub fn is_pickup_available(&self, trigger_id: u16) -> bool {
-        self.acquired_pickups.get(&trigger_id).copied().unwrap_or(u16::MAX) == 0
-    }
-
-    pub fn get_pickup(&mut self, trigger_id: u16, respawn: u16, _game_assets: &GameAssets) {
-        self.acquired_pickups.insert(trigger_id, if respawn == 0 { u16::MAX } else { respawn });
-    }
-
-    pub fn set_flag(&mut self, flag_id: u16, _game_assets: &GameAssets) {
-        if flag_id != u16::MAX {
-            self.acquired_flag_ids.insert(flag_id);
-        }
-    }
-
-    pub fn activate_load_room_triggers(
-        &mut self,
-        game_assets: &GameAssets,
-        enemies: &mut Vec<Enemy>,
-    ) {
-        for trigger in &game_assets.room.triggers {
-            if let RoomTriggerType::OnLoadRoom { set_effect_id, set_flag_id, req_flag_id, deny_flag_id } = trigger.trigger_type {
-                let has_flag_requirements = (req_flag_id == u16::MAX || self.is_flag_set(req_flag_id)) &&
-                    (deny_flag_id == u16::MAX || ! self.is_flag_set(deny_flag_id));
-                if has_flag_requirements {
-                    if set_flag_id != u16::MAX {
-                        self.set_flag(set_flag_id, game_assets);
-                    }
-                    if set_effect_id != u16::MAX {
-                        self.activate_effect(set_effect_id, game_assets, enemies, false);
-                    }
-                }
-            }
-        }
-    }
-
-    pub fn activate_effect(
-        &mut self,
-        effect_id: u16,
-        game_assets: &GameAssets,
-        enemies: &mut Vec<Enemy>,
-        aborting_cutscene: bool,
-    ) {
-        if effect_id == u16::MAX { return; }
-
-        self.activated_effect_ids.insert(effect_id);
-
-        const TILE_SIZE: i32 = Tileset::TILE_SIZE as i32;
-        let room_width = self.room.width as i32;
-        let room_height = self.room.height as i32;
-
-        for trigger in &game_assets.room.triggers {
-            match trigger.trigger_type {
-                RoomTriggerType::UnblockTiles { width, height, on_effect_id } if on_effect_id == effect_id => {
-                    let x_start = (trigger.x as i32 / TILE_SIZE).clamp(0, room_width);
-                    let x_end = ((trigger.x as i32 + width as i32 - 1) / TILE_SIZE).clamp(0, room_width);
-                    let y_start = (trigger.y as i32 / TILE_SIZE).clamp(0, room_height);
-                    let y_end = ((trigger.y as i32 + height as i32 - 1) / TILE_SIZE).clamp(0, room_height);
-
-                    for y in y_start ..= y_end {
-                        for x in x_start ..= x_end {
-                            self.room.fx[(y*room_width + x) as usize] |= 0x0f;
-                        }
-                    }
-                }
-
-                RoomTriggerType::ChangeTiles { map_index, tile_change_index, map_layer, on_effect_id } if on_effect_id==effect_id => {
-                    let x_start = trigger.x as i32 / TILE_SIZE;
-                    let y_start = trigger.y as i32 / TILE_SIZE;
-                    if let Some(change) = game_assets.room.maps.get(map_index as usize)
-                        .and_then(|room_map| game_assets.store.assets.maps.get(&room_map.map_id))
-                        .and_then(|map_data| map_data.tile_changes.get(tile_change_index as usize)) {
-                            for cy in 0..change.height {
-                                for cx in 0..change.width {
-                                    if let Some(tile) = change.tiles[(cy * change.width + cx) as usize] {
-                                        let x = cx as i32 + x_start;
-                                        let y = cy as i32 + y_start;
-                                        if x >= 0 && y >= 0 && x < room_width && y < room_height {
-                                            let index = (y * room_width + x) as usize;
-                                            match map_layer {
-                                                RoomTriggerMapLayer::Background2 => { self.room.bb[index] = tile; }
-                                                RoomTriggerMapLayer::Background => { self.room.bg[index] = tile; }
-                                                RoomTriggerMapLayer::Foreground => { self.room.fg[index] = tile; }
-                                            }
-                                        }
-                                    }
-                                }
-                            }
-                        }
-                }
-
-                RoomTriggerType::DisableAnimation { width, height, on_effect_id } if on_effect_id == effect_id => {
-                    let x_start = (trigger.x as i32 / TILE_SIZE).clamp(0, room_width);
-                    let x_end = ((trigger.x as i32 + width as i32 - 1) / TILE_SIZE).clamp(0, room_width);
-                    let y_start = (trigger.y as i32 / TILE_SIZE).clamp(0, room_height);
-                    let y_end = ((trigger.y as i32 + height as i32 - 1) / TILE_SIZE).clamp(0, room_height);
-
-                    for y in y_start ..= y_end {
-                        for x in x_start ..= x_end {
-                            self.room.fx[(y*room_width + x) as usize] |= 0xf0;
-                        }
-                    }
-                }
-
-                RoomTriggerType::EnemySpawn {
-                    enemy_id,
-                    enemy_num,
-                    direction,
-                    on_effect_id,
-                    req_flag_id,
-                    deny_flag_id,
-                } if on_effect_id == effect_id => {
-                    let has_flag_requirements = (req_flag_id == u16::MAX || self.is_flag_set(req_flag_id)) &&
-                        (deny_flag_id == u16::MAX || ! self.is_flag_set(deny_flag_id));
-                    if has_flag_requirements &&
-                        let Some(enemy) = Enemy::new(enemy_num, (trigger.x, trigger.y), enemy_id, direction, game_assets) {
-                            enemies.push(enemy);
-                        }
-                }
-
-                RoomTriggerType::RemoveEnemy { enemy_num, on_effect_id } if on_effect_id == effect_id => {
-                    enemies.retain(|e| e.enemy_num != enemy_num);
-                }
-
-                RoomTriggerType::PlayCutscene { cutscene_index, on_effect_id, req_flag_id, deny_flag_id } => if on_effect_id == effect_id {
-                    let has_flag_requirements = ! aborting_cutscene &&
-                        (req_flag_id == u16::MAX || self.is_flag_set(req_flag_id)) &&
-                        (deny_flag_id == u16::MAX || ! self.is_flag_set(deny_flag_id));
-                    if has_flag_requirements {
-                        self.actions.push(GameRunnerAction::PlayCutscene { cutscene_index });
-                    }
-                }
-
-                RoomTriggerType::PlayAnimation {
-                    anim_id,
-                    anim_num,
-                    direction,
-                    layer,
-                    on_effect_id,
-                    set_effect_id,
-                    set_flag_id,
-                } if on_effect_id == effect_id => {
-                    if ! aborting_cutscene {
-                        self.actions.push(GameRunnerAction::PlayAnimation {
-                            x: trigger.x as i32,
-                            y: trigger.y as i32,
-                            anim_id,
-                            anim_num,
-                            direction,
-                            layer,
-                            set_effect_id,
-                            set_flag_id,
-                        });
-                    }
-                }
-
-                RoomTriggerType::StopAnimation { anim_num, on_effect_id } if on_effect_id == effect_id => {
-                    self.actions.push(GameRunnerAction::StopAnimation {
-                        anim_num,
-                    });
-                }
-
-                RoomTriggerType::PlaySfx { sfx_id, volume, pitch_shift, on_effect_id, .. } if on_effect_id == effect_id => {
-                    if ! aborting_cutscene {
-                        self.actions.push(GameRunnerAction::PlaySfx {
-                            sfx_id,
-                            volume,
-                            pitch_shift,
-                        });
-                    }
-                }
-
-                RoomTriggerType::StopSfx { on_effect_id, .. } if on_effect_id == effect_id => {
-                    self.actions.push(GameRunnerAction::StopSfx);
-                }
-
-                _ => {}
-            }
-        }
-    }
-}
-
 struct ScreenUi {
     health_meter_sprite: Option<DataAssetId>,
     health_tank_sprite: Option<DataAssetId>,
@@ -561,31 +196,31 @@ impl ScreenUi {
     }
 }
 
-pub struct GameRunnerWidget {
+pub struct GameTest {
     pub room_id: Option<DataAssetId>,
-    frame_counter: u32,
-    enemies: Vec<Enemy>,
-    bullets: Vec<Bullet>,
+    pub state: GameState,
+    pub player: Player,
+    pub darkness: DarknessState,
+    pub cutscene: CutsceneState,
+    pub enemies: Vec<Enemy>,
+    pub bullets: Vec<Bullet>,
+    pub frame_counter: u32,
     fx_display: Vec<EffectDisplay>,
-    player: Player,
     controller: Controller,
-    darkness: DarknessState,
-    cutscene: CutsceneState,
     screen_ui: ScreenUi,
-    state: GameRunnerState,
     map_animation_step: u32,
     last_game_runner_step: u32,
     required_assets_message: Option<String>,
 }
 
-impl GameRunnerWidget {
+impl GameTest {
     pub const WIDTH: i32 = 320;
     pub const HEIGHT: i32 = 240;
     pub const SCREEN_SIZE: Vec2 = Vec2 { x: Self::WIDTH as f32, y: Self::HEIGHT as f32 };
     pub const HUD_HEIGHT: i32 = 32;
 
     pub fn new() -> Self {
-        GameRunnerWidget {
+        GameTest {
             required_assets_message: None,
             frame_counter: 0,
             screen_ui: ScreenUi::new(),
@@ -600,7 +235,7 @@ impl GameRunnerWidget {
             room_id: None,
             map_animation_step: 0,
             last_game_runner_step: 0,
-            state: GameRunnerState::new(),
+            state: GameState::new(),
         }
     }
 
@@ -613,7 +248,7 @@ impl GameRunnerWidget {
     }
 
     pub fn set_room(&mut self, room_id: Option<DataAssetId>, store: &DataStore) {
-        self.reset();
+        self.clear();
         self.screen_ui.setup(store);
         self.room_id = room_id;
         if let Some(room_id) = room_id {
@@ -621,7 +256,7 @@ impl GameRunnerWidget {
         }
     }
 
-    pub fn reset(&mut self) {
+    pub fn clear(&mut self) {
         self.required_assets_message = None;
         self.state.room_x = 0;
         self.state.room_y = 0;
@@ -691,26 +326,26 @@ impl GameRunnerWidget {
     fn run_game_action(
         &mut self,
         wc: &mut WindowContext,
-        action: &GameRunnerAction,
+        action: &GameAction,
         game_assets: &GameAssets,
     ) {
         match action {
-            GameRunnerAction::DamagePlayer { damage } => {
+            GameAction::DamagePlayer { damage } => {
                 self.player.damage(*damage);
             }
-            GameRunnerAction::ActivateEffect { effect_id } => {
+            GameAction::ActivateEffect { effect_id } => {
                 self.state.activate_effect(*effect_id, game_assets, &mut self.enemies, false);
             }
-            GameRunnerAction::ActivateEffectForCutscene { effect_id, aborting } => {
+            GameAction::ActivateEffectForCutscene { effect_id, aborting } => {
                 self.state.activate_effect(*effect_id, game_assets, &mut self.enemies, *aborting);
             }
-            GameRunnerAction::SetFlag { flag_id } => {
+            GameAction::SetFlag { flag_id } => {
                 self.state.set_flag(*flag_id, game_assets);
             }
-            GameRunnerAction::PlayCutscene { cutscene_index } => {
+            GameAction::PlayCutscene { cutscene_index } => {
                 self.cutscene.load(*cutscene_index as usize);
             }
-            GameRunnerAction::PlayAnimation { anim_id, anim_num, direction, layer, x, y, set_effect_id, set_flag_id } => {
+            GameAction::PlayAnimation { anim_id, anim_num, direction, layer, x, y, set_effect_id, set_flag_id } => {
                 self.fx_display.push(
                     EffectDisplay::new(
                         *x,
@@ -722,19 +357,20 @@ impl GameRunnerWidget {
                     ).at_end(*set_effect_id, *set_flag_id)
                 );
             }
-            GameRunnerAction::StopAnimation { anim_num } => {
+            GameAction::StopAnimation { anim_num } => {
                 self.fx_display.retain(|a| a.effect_num != *anim_num);
             }
-            GameRunnerAction::PlaySfx { sfx_id, volume, pitch_shift, .. } => {
+            GameAction::PlaySfx { sfx_id, volume, pitch_shift, .. } => {
                 if let Some(sfx) = game_assets.store.assets.sfxs.get(sfx_id) {
                     wc.sound_player.play_s16(
                         &sfx.samples,
                         44100.0 * *pitch_shift as f32 / (1<<12) as f32,
                         *volume as f32 / 256.0
                     );
+
                 }
             }
-            GameRunnerAction::StopSfx => {
+            GameAction::StopSfx => {
                 // not implemented
             }
         }

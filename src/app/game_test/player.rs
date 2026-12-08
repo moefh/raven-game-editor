@@ -9,8 +9,8 @@ use super::{
     Direction,
     WindowContext,
     GameAssets,
-    GameRunnerState,
-    GameRunnerAction,
+    GameState,
+    GameAction,
     Enemy,
     Bullet,
     Animation,
@@ -176,7 +176,7 @@ impl Player {
         self.char_anim.frame = 0;
     }
 
-    fn cycle_suit(&mut self, assets: &GameAssets, game_state: &GameRunnerState) {
+    fn cycle_suit(&mut self, assets: &GameAssets, game_state: &GameState) {
         if assets.player_char.suits.is_empty() { return; }
         let orig_suit_index = self.suit_index;
         loop {
@@ -197,7 +197,7 @@ impl Player {
         }
     }
 
-    fn cycle_weapon(&mut self, assets: &GameAssets, game_state: &GameRunnerState) {
+    fn cycle_weapon(&mut self, assets: &GameAssets, game_state: &GameState) {
         if let Some(suit) = assets.player_char.suits.get(self.suit_index) {
             if suit.weapon_indices.is_empty() { return; }
             let orig_weapon_index = self.suit_weapon_index;
@@ -213,7 +213,7 @@ impl Player {
         }
     }
 
-    fn get_weapon_index(&self, assets: &GameAssets, game_state: &GameRunnerState) -> Option<usize> {
+    fn get_weapon_index(&self, assets: &GameAssets, game_state: &GameState) -> Option<usize> {
         if let Some(suit) = assets.player_char.suits.get(self.suit_index) &&
             let Some(weapon_index) = suit.weapon_indices.get(self.suit_weapon_index) &&
             *weapon_index != 0xff &&
@@ -225,7 +225,7 @@ impl Player {
             }
     }
 
-    pub fn control(&mut self, pad: &Controller, frame_counter: u32, assets: &GameAssets, game_state: &GameRunnerState) {
+    pub fn control(&mut self, pad: &Controller, frame_counter: u32, assets: &GameAssets, game_state: &GameState) {
         let moveset = if let Some(suit) = assets.player_char.suits.get(self.suit_index) &&
              let Some(moveset) = assets.player_char.movesets.get(suit.moveset1_index as usize) {
                  moveset
@@ -328,7 +328,7 @@ impl Player {
         &mut self,
         game_assets: &GameAssets,
         pad: &Controller,
-        game_state: &mut GameRunnerState,
+        game_state: &mut GameState,
         enemies: &mut Vec<Enemy>
     ) {
         let player_anim = game_assets.char_anim;
@@ -401,7 +401,7 @@ impl Player {
                         if game_state.is_pickup_available(trigger.trigger_id) && player_rect.intersects_rect(&trigger_rect) {
                             game_state.get_pickup(trigger.trigger_id, respawn_delay, game_assets);
                             if let Some(sfx_id) = sfx_id {
-                                game_state.actions.push(GameRunnerAction::PlaySfx {
+                                game_state.actions.push(GameAction::PlaySfx {
                                     sfx_id,
                                     volume: 0x100,
                                     pitch_shift: 1<<10,
@@ -452,7 +452,7 @@ impl Player {
         &mut self,
         assets: &GameAssets,
         pad: &Controller,
-        game_state: &mut GameRunnerState,
+        game_state: &mut GameState,
         enemies: &mut Vec<Enemy>,
         bullets: &mut Vec<Bullet>,
     ) {

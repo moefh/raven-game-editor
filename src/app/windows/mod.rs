@@ -5,7 +5,8 @@ mod properties;
 mod check;
 mod project_comparer;
 mod data_tables;
-mod game_runner;
+mod game_test;
+mod game_test_state;
 
 use crate::misc::IMAGES;
 use crate::data_store::{
@@ -13,7 +14,10 @@ use crate::data_store::{
     DataStore,
 };
 
-use super::WindowContext;
+use super::{
+    WindowContext,
+    GameTest,
+};
 
 pub use settings::SettingsWindow;
 pub use status::StatusWindow;
@@ -22,7 +26,8 @@ pub use properties::PropertiesWindow;
 pub use check::CheckWindow;
 pub use project_comparer::ProjectComparerWindow;
 pub use data_tables::DataTablesWindow;
-pub use game_runner::GameRunnerWindow;
+pub use game_test::GameTestWindow;
+pub use game_test_state::GameTestStateWindow;
 
 pub enum AppWindowResize {
     FixedSize,
@@ -31,6 +36,10 @@ pub enum AppWindowResize {
 
 impl From<[f32; 2]> for AppWindowResize {
     fn from(val: [f32; 2]) -> Self { AppWindowResize::MinSize(val.into()) }
+}
+
+impl From<egui::Vec2> for AppWindowResize {
+    fn from(val: egui::Vec2) -> Self { AppWindowResize::MinSize(val) }
 }
 
 impl From<[f32; 0]> for AppWindowResize {
@@ -196,7 +205,8 @@ pub struct AppWindowsCollection {
     pub check: CheckWindow,
     pub project_comparer: ProjectComparerWindow,
     pub data_tables: DataTablesWindow,
-    pub game_runner: GameRunnerWindow,
+    pub game_test: GameTestWindow,
+    pub game_test_state: GameTestStateWindow,
 }
 
 impl AppWindowsCollection {
@@ -209,7 +219,8 @@ impl AppWindowsCollection {
             check: CheckWindow::new(AppWindowBase::new("check_window")),
             project_comparer: ProjectComparerWindow::new(AppWindowBase::new("project_comparer_window")),
             data_tables: DataTablesWindow::new(AppWindowBase::new("data_tables_window")),
-            game_runner: GameRunnerWindow::new(AppWindowBase::new("game_runner")),
+            game_test: GameTestWindow::new(AppWindowBase::new("game_test")),
+            game_test_state: GameTestStateWindow::new(AppWindowBase::new("game_test_state")),
         }
     }
 
@@ -221,7 +232,8 @@ impl AppWindowsCollection {
         window_ids.push(self.check.base.id);
         window_ids.push(self.project_comparer.base.id);
         window_ids.push(self.data_tables.base.id);
-        window_ids.push(self.game_runner.base.id);
+        window_ids.push(self.game_test.base.id);
+        window_ids.push(self.game_test_state.base.id);
     }
 
     fn get_base_window(&self, window_id: egui::Id) -> Option<&AppWindowBase> {
@@ -232,7 +244,8 @@ impl AppWindowsCollection {
         if window_id == self.check.base.id { return Some(&self.check.base) }
         if window_id == self.project_comparer.base.id { return Some(&self.project_comparer.base) }
         if window_id == self.data_tables.base.id { return Some(&self.data_tables.base) }
-        if window_id == self.game_runner.base.id { return Some(&self.game_runner.base) }
+        if window_id == self.game_test.base.id { return Some(&self.game_test.base) }
+        if window_id == self.game_test_state.base.id { return Some(&self.game_test_state.base) }
         None
     }
 
@@ -244,7 +257,8 @@ impl AppWindowsCollection {
         if window_id == self.check.base.id { return Some(&mut self.check.base) }
         if window_id == self.project_comparer.base.id { return Some(&mut self.project_comparer.base) }
         if window_id == self.data_tables.base.id { return Some(&mut self.data_tables.base) }
-        if window_id == self.game_runner.base.id { return Some(&mut self.game_runner.base) }
+        if window_id == self.game_test.base.id { return Some(&mut self.game_test.base) }
+        if window_id == self.game_test_state.base.id { return Some(&mut self.game_test_state.base) }
         None
     }
 
@@ -254,7 +268,7 @@ impl AppWindowsCollection {
         }
     }
 
-    fn show(&mut self, wc: &mut WindowContext, store: &mut DataStore) -> Vec<AppWindowAction> {
+    fn show(&mut self, wc: &mut WindowContext, store: &mut DataStore, game_test: &mut GameTest) -> Vec<AppWindowAction> {
         let mut actions = Vec::new();
         Self::add_window_action(&mut actions, self.settings.show(wc));
         Self::add_window_action(&mut actions, self.properties.show(wc, store));
@@ -263,7 +277,8 @@ impl AppWindowsCollection {
         Self::add_window_action(&mut actions, self.check.show(wc, store));
         Self::add_window_action(&mut actions, self.project_comparer.show(wc, store));
         Self::add_window_action(&mut actions, self.data_tables.show(wc, store));
-        Self::add_window_action(&mut actions, self.game_runner.show(wc, store));
+        Self::add_window_action(&mut actions, self.game_test.show(wc, store, game_test));
+        Self::add_window_action(&mut actions, self.game_test_state.show(wc, store, game_test));
         actions
     }
 }
@@ -311,12 +326,18 @@ impl AppWindows {
         self.collection.check.clear();
         self.collection.project_comparer.clear();
         self.collection.data_tables.clear();
-        self.collection.game_runner.clear();
+        self.collection.game_test.clear();
+        self.collection.game_test_state.clear();
     }
 
-    pub fn show(&mut self, wc: &mut WindowContext, store: &mut DataStore) -> Vec<AppWindowAction> {
+    pub fn show(
+        &mut self,
+        wc: &mut WindowContext,
+        store: &mut DataStore,
+        game_test: &mut GameTest,
+    ) -> Vec<AppWindowAction> {
         self.some_closed_last_frame = false;
-        self.collection.show(wc, store)
+        self.collection.show(wc, store, game_test)
     }
 
     pub fn open_log_window(&mut self, ctx: &egui::Context) { self.collection.log_window.open(ctx); }

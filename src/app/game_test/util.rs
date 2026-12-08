@@ -7,7 +7,7 @@ use crate::data_store::{
     Tileset,
 };
 
-use super::super::super::editors::{
+use super::super::editors::{
     RoomSize,
 };
 

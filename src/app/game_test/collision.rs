@@ -2,7 +2,7 @@ use crate::data_store::{
     Tileset,
 };
 
-use super::GameRunnerRoomState;
+use super::GameRoomState;
 
 pub const COLLISION_FLAGS_RAMP : u32   =  1<<0;
 pub const COLLISION_FLAGS_DOWN : u32   =  1<<1;
@@ -55,7 +55,7 @@ impl CollisionRect {
     }
 }
 
-pub fn get_room_tile_at(room: &GameRunnerRoomState, x: i32, y: i32) -> u8 {
+pub fn get_room_tile_at(room: &GameRoomState, x: i32, y: i32) -> u8 {
     if x >= 0 && y >= 0 && (x as u32) < room.width && (y as u32) < room.height {
         room.fx[(room.width * y as u32 + x as u32) as usize] & 0x0f
     } else {
@@ -63,20 +63,20 @@ pub fn get_room_tile_at(room: &GameRunnerRoomState, x: i32, y: i32) -> u8 {
     }
 }
 
-pub fn room_tiles_block_point(room: &GameRunnerRoomState, x: i32, y: i32) -> bool {
+pub fn room_tiles_block_point(room: &GameRoomState, x: i32, y: i32) -> bool {
     if x < 0 || y < 0 { return true; }
     let tile = get_room_tile_at(room, x/TILE_SIZE, y/TILE_SIZE);
     tile == TILE_BLOCK
 }
 
-pub fn room_tiles_block_rect(room: &GameRunnerRoomState, rect: &CollisionRect) -> bool {
+pub fn room_tiles_block_rect(room: &GameRoomState, rect: &CollisionRect) -> bool {
     room_tiles_block_point(room, rect.x, rect.y) ||
         room_tiles_block_point(room, rect.x + rect.w - 1, rect.y) ||
         room_tiles_block_point(room, rect.x, rect.y + rect.h - 1) ||
         room_tiles_block_point(room, rect.x + rect.w - 1, rect.y + rect.h - 1)
 }
 
-fn h_move(rect: &mut CollisionRect, room: &GameRunnerRoomState, sx: i32, steps: &mut i32) -> u32 {
+fn h_move(rect: &mut CollisionRect, room: &GameRoomState, sx: i32, steps: &mut i32) -> u32 {
     if rect.x + sx < 0 {
         rect.x = 0;
         *steps -= HORIZONTAL_STEP;
@@ -218,7 +218,7 @@ fn h_move(rect: &mut CollisionRect, room: &GameRunnerRoomState, sx: i32, steps: 
     0
 }
 
-fn v_move(rect: &mut CollisionRect, room: &GameRunnerRoomState, sy: i32, steps: &mut i32) -> u32 {
+fn v_move(rect: &mut CollisionRect, room: &GameRoomState, sy: i32, steps: &mut i32) -> u32 {
     *steps -= VERTICAL_STEP;
 
     if rect.y + sy < 0 {
@@ -330,7 +330,7 @@ fn v_move(rect: &mut CollisionRect, room: &GameRunnerRoomState, sy: i32, steps: 
     0
 }
 
-pub fn collision_move(rect: &mut CollisionRect, room: &GameRunnerRoomState, dx: i32, dy: i32) -> u32 {
+pub fn collision_move(rect: &mut CollisionRect, room: &GameRoomState, dx: i32, dy: i32) -> u32 {
     if dx == 0 && dy == 0 { return 0; }
     let sx = if dx < 0 { -1 } else { 1 };
     let sy = if dy < 0 { -1 } else { 1 };

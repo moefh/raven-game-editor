@@ -24,11 +24,13 @@ use super::super::{
     make_unique_asset_name,
     AppWindows,
     AssetImportExport,
+    GameTest,
 };
 
 pub enum EditorAction {
     StartGameRunnerOnMap { map_id: DataAssetId },
     StartGameRunnerOnRoom { room_id: DataAssetId },
+    OpenGameRunnerState {},
     ImportMap { map_id: DataAssetId },
     ImportRoom { room_id: DataAssetId },
     ImportWorld { world_id: DataAssetId },
@@ -59,14 +61,15 @@ impl EditorAction {
         editors: &mut EditorStore,
         windows: &mut AppWindows,
         asset_io: &mut AssetImportExport,
+        game_test: &mut GameTest,
     ) {
         match self {
             EditorAction::StartGameRunnerOnMap { map_id } => {
                 for room in store.assets.rooms.iter() {
                     for room_map in &room.maps {
                         if room_map.map_id == map_id {
-                            windows.collection.game_runner.set_room(room.asset.id, store);
-                            windows.collection.game_runner.open(wc.egui.ctx);
+                            game_test.set_room(Some(room.asset.id), store);
+                            windows.collection.game_test.open(wc.egui.ctx);
                             return;
                         }
                     }
@@ -79,8 +82,12 @@ impl EditorAction {
             }
 
             EditorAction::StartGameRunnerOnRoom { room_id } => {
-                windows.collection.game_runner.set_room(room_id, store);
-                windows.collection.game_runner.open(wc.egui.ctx);
+                game_test.set_room(Some(room_id), store);
+                windows.collection.game_test.open(wc.egui.ctx);
+            }
+
+            EditorAction::OpenGameRunnerState {} => {
+                windows.collection.game_test_state.open(wc.egui.ctx);
             }
 
             EditorAction::ImportMap { map_id } => {

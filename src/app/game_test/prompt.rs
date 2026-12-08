@@ -16,11 +16,11 @@ use super::{
     WindowContext,
     Player,
     GameAssets,
-    GameRunnerState,
+    GameState,
     CollisionRect,
     DrawInfo,
 };
-use super::super::super::editors::{
+use super::super::editors::{
     FontPainter,
 };
 
@@ -110,7 +110,7 @@ fn draw_trigger_prompt(
 pub fn draw_room_trigger_prompts(
     ui: &mut egui::Ui,
     wc: &mut WindowContext,
-    game_state: &GameRunnerState,
+    game_state: &GameState,
     game_assets: &GameAssets,
     player: &Player,
     draw_info: &DrawInfo,

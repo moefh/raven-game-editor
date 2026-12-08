@@ -8,7 +8,7 @@ use super::{
     EnemyAnimLoop,
     GameAssets,
 };
-use super::super::GameRunnerState;
+use super::super::GameState;
 
 pub struct Floater {
     pub float_frame: usize,
@@ -28,7 +28,7 @@ impl Floater {
         &mut self,
         enemy: &mut EnemyInfo,
         _player: &Player,
-        _game_state: &GameRunnerState,
+        _game_state: &GameState,
         _game_assets: &GameAssets,
         _anim: &SpriteAnimation,
     ) {

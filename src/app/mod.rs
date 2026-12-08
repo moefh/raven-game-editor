@@ -7,6 +7,7 @@ mod settings;
 mod recent_projects;
 mod asset_io;
 mod asset_utils;
+mod game_test;
 pub mod checker;
 pub mod project_comparer;
 pub mod widgets;
@@ -67,6 +68,9 @@ pub use windows::{
 pub use settings::{
     get_setting_zoom,
     AppSettings,
+};
+pub use game_test::{
+    GameTest,
 };
 pub use asset_io::{*};
 pub use asset_utils::{*};
@@ -130,6 +134,7 @@ pub struct RavenEditorApp {
     text_input_dialog_action: Option<TextInputDialogAction>,
     keyboard_pressed: Option<KeyboardPressed>,
     gamepad_manager: GamepadManager,
+    game_test: game_test::GameTest,
     window_tracker: AppWindowTracker,
     asset_tree: widgets::StoreAssetTree,
     asset_io: AssetImportExport,
@@ -165,6 +170,7 @@ impl RavenEditorApp {
             text_input_dialog_action: None,
             keyboard_pressed: None,
             gamepad_manager: GamepadManager::new(),
+            game_test: game_test::GameTest::new(),
             window_tracker: AppWindowTracker::new(),
             asset_tree: widgets::StoreAssetTree::new(),
             recent_projects: recent_projects::RecentProjects::new(),
@@ -390,6 +396,7 @@ impl RavenEditorApp {
         self.editors.clear(&store);
         self.tex_manager.clear();
         self.windows.clear_project();
+        self.game_test.clear();
         self.store = store;
         self.metadata = metadata;
         self.tex_manager.set_bits_per_pixel(self.store.vga_bits_per_pixel);
@@ -754,10 +761,10 @@ impl RavenEditorApp {
 
                 if ui.add(
                     egui::Button::new("\u{23f5}")
-                        .selected(self.windows.collection.game_runner.base.open)
+                        .selected(self.windows.collection.game_test.base.open)
                         .frame_when_inactive(true)
                 ).on_hover_text("Open Game Tester").clicked() {
-                    self.windows.collection.game_runner.open(ui.ctx());
+                    self.windows.collection.game_test.open(ui.ctx());
                 }
 
                 ui.add_space(5.0);
@@ -1077,10 +1084,17 @@ impl RavenEditorApp {
             }
         }
 
-        let window_actions = self.windows.show(&mut win_ctx, &mut self.store);
+        let window_actions = self.windows.show(&mut win_ctx, &mut self.store, &mut self.game_test);
 
         for editor_action in std::mem::take(&mut win_ctx.editor_actions) {
-            editor_action.run(&mut win_ctx, &mut self.store, &mut self.editors, &mut self.windows, &mut self.asset_io);
+            editor_action.run(
+                &mut win_ctx,
+                &mut self.store,
+                &mut self.editors,
+                &mut self.windows,
+                &mut self.asset_io,
+                &mut self.game_test,
+            );
         }
 
         self.map_clipboard = win_ctx.map_clipboard.take();
