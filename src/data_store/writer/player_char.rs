@@ -141,6 +141,8 @@ pub fn write_player_chars(writer: &ProjectDataWriter, player_char_ids: &[DataAss
                     ("PROP", "prop", writer.ident.get_asset_ident(DataAssetType::PropFont, font_id)?)
                 }
             };
+            let suits_sprite_ident = writer.ident.get_asset_ident(DataAssetType::Sprite, player_char.suits_sprite_id)?;
+            let weapons_sprite_ident = writer.ident.get_asset_ident(DataAssetType::Sprite, player_char.weapons_sprite_id)?;
             let gamepad_sprite_ident = writer.ident.get_asset_ident(DataAssetType::Sprite, player_char.gamepad_sprite_id)?;
             writer.write("  {\n");
             writer.write(format!(
@@ -148,6 +150,8 @@ pub fn write_player_chars(writer: &ProjectDataWriter, player_char_ids: &[DataAss
                 writer.ident.prefix_upper, font_type_upper,
                 font_type_lower, font_ident
             ));
+            writer.write(format!("    {},\n", suits_sprite_ident));
+            writer.write(format!("    {},\n", weapons_sprite_ident));
             writer.write(format!("    {},\n", gamepad_sprite_ident));
             writer.write(format!("    {},\n", player_char.health_pickup_id));
             writer.write(format!(

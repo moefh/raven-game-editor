@@ -24,6 +24,8 @@ pub fn get_asset_def() -> ValueDefStruct
 {
     ValueDefStruct::new(vec![
         (String::from("font"), super::font_ref_value_def()),
+        (String::from("suits_sprite"), ValueDef::AssetRef),
+        (String::from("weapons_sprite"), ValueDef::AssetRef),
         (String::from("gamepad_sprite"), ValueDef::AssetRef),
         (String::from("health_pickup_id"), ValueDef::U16),
         (String::from("num_suits"), ValueDef::U16),
@@ -194,6 +196,8 @@ pub fn create(asset_id: DataAssetId, asset_struct: &ValueStruct, project_data: &
     let font_ref = asset_struct.get_struct("font")?;
     let font_id = get_font_ref_asset_id(font_ref, project_data)?;
 
+    let suits_sprite_ref = asset_struct.get_asset_ref("suits_sprite")?;
+    let weapons_sprite_ref = asset_struct.get_asset_ref("weapons_sprite")?;
     let gamepad_sprite_ref = asset_struct.get_asset_ref("gamepad_sprite")?;
     let health_pickup_id = asset_struct.get_u16("health_pickup_id")?;
 
@@ -254,6 +258,8 @@ pub fn create(asset_id: DataAssetId, asset_struct: &ValueStruct, project_data: &
     Ok(PlayerChar {
         asset: DataAsset::new(DataAssetType::PlayerChar, asset_id, DataAsset::identifier_to_name(name)),
         font_id,
+        suits_sprite_id: suits_sprite_ref.get_asset_id(project_data)?,
+        weapons_sprite_id: weapons_sprite_ref.get_asset_id(project_data)?,
         gamepad_sprite_id: gamepad_sprite_ref.get_asset_id(project_data)?,
         health_pickup_id,
         suits,

@@ -713,6 +713,26 @@ impl Editor {
                         }
                         ui.end_row();
 
+                        ui.label("Suits Display:");
+                        Self::show_asset_id_editor(
+                            ui,
+                            "char_suits_sprite_id",
+                            assets.sprites,
+                            &self.sorted_sprite_ids,
+                            &mut player_char.suits_sprite_id
+                        );
+                        ui.end_row();
+
+                        ui.label("Weapons Display:");
+                        Self::show_asset_id_editor(
+                            ui,
+                            "char_weapons_sprite_id",
+                            assets.sprites,
+                            &self.sorted_sprite_ids,
+                            &mut player_char.weapons_sprite_id
+                        );
+                        ui.end_row();
+
                         ui.label("Gamepad Buttons:");
                         Self::show_asset_id_editor(
                             ui,

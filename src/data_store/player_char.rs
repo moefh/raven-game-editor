@@ -156,6 +156,8 @@ impl PlayerCharMoveset {
 pub struct PlayerChar {
     pub asset: super::DataAsset,
     pub font_id: FontDataAssetId,
+    pub suits_sprite_id: DataAssetId,
+    pub weapons_sprite_id: DataAssetId,
     pub gamepad_sprite_id: DataAssetId,
     pub health_pickup_id: u16,   // pickup table item or 0xffff
     pub suits: Vec<PlayerCharSuit>,
@@ -164,10 +166,19 @@ pub struct PlayerChar {
 }
 
 impl PlayerChar {
-    pub fn new(id: super::DataAssetId, name: String, font_id: DataAssetId, gamepad_sprite_id: DataAssetId) -> Self {
+    pub fn new(
+        id: super::DataAssetId,
+        name: String,
+        font_id: DataAssetId,
+        suits_sprite_id: DataAssetId,
+        weapons_sprite_id: DataAssetId,
+        gamepad_sprite_id: DataAssetId,
+    ) -> Self {
         PlayerChar {
             asset: super::DataAsset::new(super::DataAssetType::PlayerChar, id, name),
             font_id: FontDataAssetId::Fixed(font_id),
+            suits_sprite_id,
+            weapons_sprite_id,
             gamepad_sprite_id,
             health_pickup_id: u16::MAX,
             suits: Vec::new(),
@@ -181,6 +192,8 @@ impl super::HashedData for PlayerChar {
     fn data_hash(&self, hasher: &mut super::DataHasher) {
         hasher.add_data_asset(&self.asset);
         hasher.add_font_asset_id(self.font_id);
+        hasher.add_asset_id(self.suits_sprite_id);
+        hasher.add_asset_id(self.weapons_sprite_id);
         hasher.add_asset_id(self.gamepad_sprite_id);
         hasher.add_u16(self.health_pickup_id);
 
@@ -191,6 +204,10 @@ impl super::HashedData for PlayerChar {
             hasher.add_u8(suit.moveset1_index);
             hasher.add_u8(suit.moveset2_index);
             hasher.add_u8(suit.moveset3_index);
+            hasher.add_u8((suit.weapon_indices.len() & 0xff) as u8);
+            for &weapon_index in &suit.weapon_indices {
+                hasher.add_u8(weapon_index);
+            }
         }
 
         for weapon in &self.weapons {
@@ -234,6 +251,8 @@ impl super::DuplicableAsset<PlayerChar> for PlayerChar {
         PlayerChar {
             asset: self.asset.duplicate(dup_id, dup_name),
             font_id: self.font_id,
+            suits_sprite_id: self.suits_sprite_id,
+            weapons_sprite_id: self.weapons_sprite_id,
             gamepad_sprite_id: self.gamepad_sprite_id,
             health_pickup_id: self.health_pickup_id,
             suits: self.suits.clone(),
@@ -247,12 +266,14 @@ impl super::GenericAsset for PlayerChar {
     fn asset(&self) -> &super::DataAsset { &self.asset }
 
     fn data_size(&self) -> usize {
-        // header: u16(2) * (font_index, gamepad_sprite_index) + u16(2) * (health_pickup_id, pad) +
-        //         u16(2) * (num_suits + num_weapons + num_movesets + pad) + pointer(4) * (suits, weapons, movesets)
-        let header = 2usize * 2 + 2usize * 2 + 2usize * 4 + 4usize * 3;
+        // header: u16(2) * (font_type, font_index) +
+        //         u16(2) * (suits_sprite_index, weapons_sprite_index, gamepad_sprite_index, health_pickup_id) +
+        //         u16(2) * (num_suits + num_weapons + num_movesets + pad) +
+        //         pointer(4) * (suits, weapons, movesets)
+        let header = 2usize * 2 + 2usize * 4 + 2usize * 4 + 4usize * 3;
 
         // suit: u16(2) * (animation_index + req_upgrade_id) +
-        //       u8(1) * (weapon_index{1,2,3} + num_weapon_indices) + u8(1) * weapon_indices[0..7]
+        //       u8(1) * (moveset{1,2,3}_index + num_weapon_indices) + u8(1) * weapon_indices[0..7]
         let suits = (2usize * 2 + 4 + 8) * self.suits.len();
 
         // weapon:

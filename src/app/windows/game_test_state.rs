@@ -54,6 +54,7 @@ impl GameTestStateWindow {
 
 #[derive(Clone, Copy, PartialEq)]
 enum StateTab {
+    Info,
     Effects,
     Collectables,
     Upgrades,
@@ -62,6 +63,7 @@ enum StateTab {
 impl StateTab {
     fn name(self) -> &'static str {
         match self {
+            StateTab::Info => { "Info" }
             StateTab::Effects => { "Effects" }
             StateTab::Collectables => { "Collectables" }
             StateTab::Upgrades => { "Upgrades" }
@@ -70,14 +72,68 @@ impl StateTab {
 }
 
 struct GameTestStateDisplay {
+    id_grid_info: String,
     selected_tab: StateTab,
 }
 
 impl GameTestStateDisplay {
     pub fn new() -> Self {
         GameTestStateDisplay {
-            selected_tab: StateTab::Effects,
+            id_grid_info: String::from("game_test_state_panel_info_grid"),
+            selected_tab: StateTab::Info,
         }
+    }
+
+    fn show_info(&mut self, ui: &mut egui::Ui, _wc: &mut WindowContext, _store: &mut DataStore, _game_test: &mut GameTest) {
+        egui::CentralPanel::default().show(ui, |ui| {
+            ui.add_space(8.0);
+            ui.heading("Game Controls");
+            ui.add_space(12.0);
+            egui::Grid::new(&self.id_grid_info)
+                .num_columns(3)
+                .spacing([16.0, 1.0])
+                .show(ui, |ui| {
+                    ui.label("Action");
+                    ui.label("Keyboard");
+                    ui.label("Controller");
+                    ui.end_row();
+
+                    ui.separator();
+                    ui.separator();
+                    ui.separator();
+                    ui.end_row();
+
+                    ui.label("Jump");
+                    ui.label("Space");
+                    ui.label("X");
+                    ui.end_row();
+
+                    ui.label("Interact/Skip cutscene");
+                    ui.label("C");
+                    ui.label("triangle");
+                    ui.end_row();
+
+                    ui.label("Shoot");
+                    ui.label("Z");
+                    ui.label("circle");
+                    ui.end_row();
+
+                    ui.label("Switch suit");
+                    ui.label("Shift+C");
+                    ui.label("L1+triangle");
+                    ui.end_row();
+
+                    ui.label("Switch weapon");
+                    ui.label("Shift+Z");
+                    ui.label("L1+circle");
+                    ui.end_row();
+
+                    ui.separator();
+                    ui.separator();
+                    ui.separator();
+                    ui.end_row();
+                });
+        });
     }
 
     fn show_effects(&mut self, ui: &mut egui::Ui, _wc: &mut WindowContext, store: &mut DataStore, game_test: &mut GameTest) {
@@ -115,6 +171,7 @@ impl GameTestStateDisplay {
             ui.add_space(2.0);
             ui.horizontal_wrapped(|ui| {
                 for tab in [
+                    StateTab::Info,
                     StateTab::Effects,
                     StateTab::Collectables,
                     StateTab::Upgrades,
@@ -127,6 +184,7 @@ impl GameTestStateDisplay {
         });
 
         match self.selected_tab {
+            StateTab::Info => { self.show_info(ui, wc, store, game_test); }
             StateTab::Effects => { self.show_effects(ui, wc, store, game_test); }
             StateTab::Collectables => { self.show_collectables(ui, wc, store, game_test); }
             StateTab::Upgrades => { self.show_upgrades(ui, wc, store, game_test); }

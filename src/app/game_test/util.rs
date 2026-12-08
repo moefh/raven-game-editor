@@ -5,8 +5,19 @@ use crate::data_store::{
     RoomTriggerType,
     RoomEntityDirection,
     Tileset,
+    Sprite,
+};
+use crate::image::{
+    ImageCollection,
+    TextureSlot,
 };
 
+use super::{
+    DrawInfo,
+};
+use super::super::{
+    WindowContext,
+};
 use super::super::editors::{
     RoomSize,
 };
@@ -76,4 +87,25 @@ pub fn get_room_player_spawn(room: &Room) -> Option<&RoomTrigger> {
 pub fn get_room_size(room: &Room, store: &DataStore) -> RoomSize {
     let room_size_in_tiles = RoomSize::from_room(room, &store.assets.maps);
     RoomSize::new(room_size_in_tiles.width * Tileset::TILE_SIZE, room_size_in_tiles.height * Tileset::TILE_SIZE)
+}
+
+pub fn draw_sprite(
+    ui: &mut egui::Ui,
+    wc: &mut WindowContext,
+    sprite: &Sprite,
+    frame: u32,
+    x: i16,
+    y: i16,
+    draw_info: &DrawInfo,
+) {
+    let sprite_pos = egui::Vec2::new(x as f32, y as f32);
+    let sprite_size = egui::Vec2::new(sprite.width as f32, sprite.height as f32);
+    let sprite_uv = sprite.get_item_uv(frame);
+
+    let draw_rect = egui::Rect::from_min_size(
+        draw_info.pos + draw_info.zoom * sprite_pos,
+        draw_info.zoom * sprite_size
+    );
+    let texture = sprite.texture(wc.tex_man, wc.egui.ctx, TextureSlot::Transparent);
+    egui::Image::from_texture((texture.id(), sprite_size)).uv(sprite_uv).paint_at(ui, draw_rect);
 }

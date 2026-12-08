@@ -26,10 +26,8 @@ impl Controller {
     fn read_keyboard(&mut self, ui: &mut egui::Ui) {
         ui.input(|i| {
             self.cur = GAMEPAD_NONE |
-                if i.key_down(egui::Key::Num1) { GAMEPAD_LB } else { 0 } |
-                if i.key_down(egui::Key::Num2) { GAMEPAD_LT } else { 0 } |
-                if i.key_down(egui::Key::Num3) { GAMEPAD_RT } else { 0 } |
-                if i.key_down(egui::Key::Num4) { GAMEPAD_RB } else { 0 } |
+                if i.key_down(egui::Key::ShiftLeft) { GAMEPAD_LB } else { 0 } |
+                if i.key_down(egui::Key::ShiftRight) { GAMEPAD_LB } else { 0 } |
                 if i.key_down(egui::Key::W) { GAMEPAD_UP } else { 0 } |
                 if i.key_down(egui::Key::S) { GAMEPAD_DOWN } else { 0 } |
                 if i.key_down(egui::Key::A) { GAMEPAD_LEFT } else { 0 } |

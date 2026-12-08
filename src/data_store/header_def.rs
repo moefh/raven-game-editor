@@ -444,6 +444,8 @@ struct $<PREFIX>_PLAYER_CHAR_SUIT {
     uint8_t moveset1_index;
     uint8_t moveset2_index;
     uint8_t moveset3_index;
+    uint8_t num_weapon_indices;
+    uint8_t weapon_indices[8];
 };
 
 struct $<PREFIX>_PLAYER_CHAR_WEAPON {
@@ -480,6 +482,8 @@ struct $<PREFIX>_PLAYER_CHAR_MOVESET {
 
 struct $<PREFIX>_PLAYER_CHAR {
     struct $<PREFIX>_FONT_REF font;
+    uint16_t suits_sprite_index;    // $<prefix>_sprites[]
+    uint16_t weapons_sprite_index;  // $<prefix>_sprites[]
     uint16_t gamepad_sprite_index;  // $<prefix>_sprites[]
     uint16_t health_pickup_id;
     uint16_t num_suits;

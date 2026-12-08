@@ -62,7 +62,7 @@ fn draw_trigger_prompt(
     let player_rect = CollisionRect::new(player.x, player.y, player_anim.clip_rect.w, player_anim.clip_rect.h);
     if player_rect.intersects_rect(&prompt_info.trigger_rect) &&
         let Some(prompt) = game_assets.store.tables.interact_prompt.items.get(prompt_info.interact_prompt_id as usize) {
-            let font = &game_assets.font;
+            let font = &game_assets.prompt_font;
             let zoom = prompt_info.zoom;
             let screen_pos = prompt_info.screen_pos;
             let font_height = font.font_height();

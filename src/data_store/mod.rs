@@ -539,6 +539,8 @@ impl AssetCollection {
                 FontDataAssetId::Prop(font_id) if font_id == id => { return true; }
                 _ => {}
             }
+            if pchar.suits_sprite_id == id { return true; }
+            if pchar.weapons_sprite_id == id { return true; }
             if pchar.gamepad_sprite_id == id { return true; }
             for suit in pchar.suits.iter() {
                 if suit.anim_id == id { return true; }
@@ -986,10 +988,24 @@ impl DataStore {
         Some(id)
     }
 
-    pub fn add_player_char(&mut self, name: String, font_id: DataAssetId, gamepad_sprite_id: DataAssetId) -> Option<DataAssetId> {
+    pub fn add_player_char(
+        &mut self,
+        name: String,
+        font_id: DataAssetId,
+        suits_sprite_id: DataAssetId,
+        weapons_sprite_id: DataAssetId,
+        gamepad_sprite_id: DataAssetId,
+    ) -> Option<DataAssetId> {
         let id = self.gen_id();
         self.asset_ids.player_chars.push(id);
-        self.assets.player_chars.insert(id, PlayerChar::new(id, name, font_id, gamepad_sprite_id));
+        self.assets.player_chars.insert(id, PlayerChar::new(
+            id,
+            name,
+            font_id,
+            suits_sprite_id,
+            weapons_sprite_id,
+            gamepad_sprite_id,
+        ));
         Some(id)
     }
 

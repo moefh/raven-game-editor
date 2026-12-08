@@ -85,6 +85,7 @@ pub struct Player {
     pub direction: Direction,
     pub weapon_frames_left: u32,
     pub weapon: Option<usize>,      // currently shooting index for player_char.weapons[]
+    pub ammo: Vec<u16>,
     pub shoot_wait: u32,
     pub shoot: bool,
     pub last_shot_frame: u32,
@@ -112,6 +113,7 @@ impl Player {
             direction: Direction::Right,
             weapon_frames_left: 0,
             weapon: None,
+            ammo: vec![0, 8],
             shoot_wait: 0,
             shoot: false,
             last_shot_frame: 0,
@@ -136,6 +138,7 @@ impl Player {
         self.weapon_anim.clear();
         self.weapon_frames_left = 0;
         self.weapon = None;
+        self.ammo.retain_mut(|a| { *a = 0; true });
         self.shoot_wait = 0;
         self.shoot = false;
         self.last_shot_frame = 0;
@@ -166,6 +169,7 @@ impl Player {
         self.weapon_anim.clear();
         self.weapon_frames_left = 0;
         self.weapon = None;
+        self.ammo.retain_mut(|a| { *a = 0; true });
         self.shoot_wait = 0;
         self.shoot = false;
         self.last_shot_frame = 0;
@@ -176,7 +180,7 @@ impl Player {
         self.char_anim.frame = 0;
     }
 
-    fn cycle_suit(&mut self, assets: &GameAssets, game_state: &GameState) {
+    fn cycle_suit(&mut self, assets: &mut GameAssets, game_state: &GameState) {
         if assets.player_char.suits.is_empty() { return; }
         let orig_suit_index = self.suit_index;
         loop {
@@ -190,7 +194,12 @@ impl Player {
                     let rect = CollisionRect::new(self.x, new_y, new_anim.clip_rect.w, new_anim.clip_rect.h);
                     if ! room_tiles_block_rect(&game_state.room, &rect) {
                         self.y = new_y;
+                        self.weapon = None;
+                        self.weapon_frames_left = 0;
                         self.char_anim.load_anim_id(suit.anim_id);
+                        if let Some(char_anim) = self.char_anim.get_anim(assets.store) {
+                            assets.char_anim = char_anim;
+                        }
                         break;
                     }
                 }
@@ -410,6 +419,11 @@ impl Player {
                             if game_assets.player_char.health_pickup_id == get_pickup_id {
                                 self.health = (self.health + value).min(self.max_health);
                             }
+                            for (index, weapon) in game_assets.player_char.weapons.iter().enumerate() {
+                                if weapon.bullet.ammo_pickup_id == get_pickup_id && let Some(ammo) = self.ammo.get_mut(index) {
+                                    *ammo = ammo.saturating_add(value);
+                                }
+                            }
                         }
                     }
                 }
@@ -425,8 +439,16 @@ impl Player {
         rect.contains_point(px, py1) || rect.contains_point(px, py2)
     }
 
-    fn create_shot(&self, crouch: bool, assets: &GameAssets) -> Option<Bullet> {
-        let weapon = self.weapon.and_then(|index| assets.player_char.weapons.get(index))?;
+    fn create_shot(&mut self, crouch: bool, assets: &GameAssets) -> Option<Bullet> {
+        let weapon_index = self.weapon?;
+        let weapon = assets.player_char.weapons.get(weapon_index)?;
+
+        if weapon.bullet.ammo_pickup_id != 0xffff {
+            let ammo = self.ammo.get_mut(weapon_index)?;
+            if *ammo == 0 { return None; }
+            *ammo = ammo.saturating_sub(1);
+        }
+
         let sprite_anim_id = weapon.bullet.anim_id;
         let effect_anim_id = weapon.bullet.hit_anim_id;
         let hit_sfx_id = weapon.bullet.hit_sfx_id;
@@ -450,7 +472,7 @@ impl Player {
 
     pub fn tick_engine(
         &mut self,
-        assets: &GameAssets,
+        assets: &mut GameAssets,
         pad: &Controller,
         game_state: &mut GameState,
         enemies: &mut Vec<Enemy>,

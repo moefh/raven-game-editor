@@ -7,6 +7,7 @@ mod effect_display;
 mod darkness;
 mod cutscene;
 mod prompt;
+mod hud;
 mod util;
 mod font;
 pub mod controller;
@@ -31,14 +32,14 @@ use crate::data_store::{
     RoomEntityDirection,
     Tileset,
     PlayerChar,
+    Font,
 };
 use crate::image::{
-    colors,
-    ImageCollection,
     TextureSlot,
 };
 
 use super::{
+    get_font_by_name,
     WindowContext,
 };
 use super::editors::{
@@ -80,6 +81,9 @@ use cutscene::{
 use prompt::{
     draw_room_trigger_prompts,
 };
+use hud::{
+    Hud,
+};
 use util::{*};
 
 pub const EMPTY_ANIMATION_LOOP: SpriteAnimationLoop = SpriteAnimationLoop {
@@ -99,7 +103,8 @@ pub struct DrawInfo {
 pub struct GameAssets<'a> {
     pub store: &'a DataStore,
     pub room: &'a Room,
-    pub font: GameAssetFont<'a>,
+    pub hud_font: &'a Font,
+    pub prompt_font: GameAssetFont<'a>,
     pub gamepad_sprite: &'a Sprite,
     pub player_char: &'a PlayerChar,
     pub char_anim: &'a SpriteAnimation,
@@ -111,7 +116,8 @@ impl<'a> GameAssets<'a> {
         let room = store.assets.rooms.get(&room_id)?;
         let player_char_id = store.asset_ids.player_chars.get_first()?;
         let player_char = store.assets.player_chars.get(&player_char_id)?;
-        let font = GameAssetFont::from_font_asset_id(&player_char.font_id, store)?;
+        let hud_font = get_font_by_name(store, "6x8/normal")?;
+        let prompt_font = GameAssetFont::from_font_asset_id(&player_char.font_id, store)?;
         let gamepad_sprite = store.assets.sprites.get(&player_char.gamepad_sprite_id)?;
         let suit = player_char.suits.get(suit_index)?;
         let char_anim = store.assets.animations.get(&suit.anim_id)?;
@@ -119,7 +125,8 @@ impl<'a> GameAssets<'a> {
         Some(GameAssets {
             store,
             room,
-            font,
+            hud_font,
+            prompt_font,
             gamepad_sprite,
             player_char,
             char_anim,
@@ -170,32 +177,6 @@ pub enum GameAction {
     StopSfx,
 }
 
-struct ScreenUi {
-    health_meter_sprite: Option<DataAssetId>,
-    health_tank_sprite: Option<DataAssetId>,
-}
-
-impl ScreenUi {
-    fn new() -> Self {
-        ScreenUi {
-            health_meter_sprite: None,
-            health_tank_sprite: None,
-        }
-    }
-
-    fn find_sprite(name: &str, store: &DataStore) -> Option<DataAssetId> {
-        store.assets.sprites
-            .iter()
-            .find(|s| s.asset.name == name)
-            .map(|spr| spr.asset.id)
-    }
-
-    fn setup(&mut self, store: &DataStore) {
-        self.health_meter_sprite = Self::find_sprite("screen/health/meter_cup", store);
-        self.health_tank_sprite = Self::find_sprite("screen/health/tank_cup", store);
-    }
-}
-
 pub struct GameTest {
     pub room_id: Option<DataAssetId>,
     pub state: GameState,
@@ -207,7 +188,7 @@ pub struct GameTest {
     pub frame_counter: u32,
     fx_display: Vec<EffectDisplay>,
     controller: Controller,
-    screen_ui: ScreenUi,
+    hud: Hud,
     map_animation_step: u32,
     last_game_runner_step: u32,
     required_assets_message: Option<String>,
@@ -223,7 +204,7 @@ impl GameTest {
         GameTest {
             required_assets_message: None,
             frame_counter: 0,
-            screen_ui: ScreenUi::new(),
+            hud: Hud::new(),
             cutscene: CutsceneState::new(),
             darkness: DarknessState::new(),
             player: Player::new(),
@@ -249,7 +230,7 @@ impl GameTest {
 
     pub fn set_room(&mut self, room_id: Option<DataAssetId>, store: &DataStore) {
         self.clear();
-        self.screen_ui.setup(store);
+        self.hud.setup(store);
         self.room_id = room_id;
         if let Some(room_id) = room_id {
             self.required_assets_message = self.load_asset_ids(room_id, store).err();
@@ -496,7 +477,7 @@ impl GameTest {
     fn follow_player(&mut self, assets: &GameAssets) {
         let clip = &assets.char_anim.clip_rect;
         self.state.room_x = self.player.x + clip.w/2 - Self::WIDTH / 2;
-        self.state.room_y = self.player.y + clip.h/2 - (Self::HEIGHT - Self::HUD_HEIGHT) / 2;
+        self.state.room_y = self.player.y + clip.h - 32 - (Self::HEIGHT - Self::HUD_HEIGHT) / 2;
     }
 
     fn follow_cutscene(&mut self, assets: &GameAssets) {
@@ -523,43 +504,6 @@ impl GameTest {
         }
     }
 
-    fn draw_rect(
-        ui: &mut egui::Ui,
-        x: i16,
-        y: i16,
-        width: i16,
-        height: i16,
-        color: u8,
-        draw_info: &DrawInfo,
-    ) {
-        let rect = egui::Rect::from_min_size(
-            draw_info.pos + draw_info.zoom * egui::Vec2::new(x as f32, y as f32),
-            draw_info.zoom * egui::Vec2::new(width as f32, height as f32),
-        );
-        ui.painter().rect_filled(rect, egui::CornerRadius::ZERO, colors::color_to_rgb(color));
-    }
-
-    fn draw_sprite(
-        ui: &mut egui::Ui,
-        wc: &mut WindowContext,
-        sprite: &Sprite,
-        frame: u32,
-        x: i16,
-        y: i16,
-        draw_info: &DrawInfo,
-    ) {
-        let sprite_pos = egui::Vec2::new(x as f32, y as f32);
-        let sprite_size = egui::Vec2::new(sprite.width as f32, sprite.height as f32);
-        let sprite_uv = sprite.get_item_uv(frame);
-
-        let draw_rect = egui::Rect::from_min_size(
-            draw_info.pos + draw_info.zoom * sprite_pos,
-            draw_info.zoom * sprite_size
-        );
-        let texture = sprite.texture(wc.tex_man, wc.egui.ctx, TextureSlot::Transparent);
-        egui::Image::from_texture((texture.id(), sprite_size)).uv(sprite_uv).paint_at(ui, draw_rect);
-    }
-
     fn draw_room_triggers(
         &self,
         ui: &mut egui::Ui,
@@ -575,7 +519,7 @@ impl GameTest {
                         ! self.state.acquired_upgrade_ids.contains(&get_upgrade_id) &&
                         let Some(item) = game_assets.store.tables.upgrade.items.get(get_upgrade_id as usize) &&
                         let Some(sprite) = game_assets.store.assets.sprites.get(&item.sprite_id) {
-                            Self::draw_sprite(ui, wc, sprite, 0, trigger.x, trigger.y, draw_info);
+                            draw_sprite(ui, wc, sprite, 0, trigger.x, trigger.y, draw_info);
                         }
                 }
 
@@ -585,7 +529,7 @@ impl GameTest {
                         ! self.state.is_collectable_set(get_collectable_id) &&
                         let Some(item) = game_assets.store.tables.collectable.items.get(get_collectable_id as usize) &&
                         let Some(sprite) = game_assets.store.assets.sprites.get(&item.sprite_id) {
-                            Self::draw_sprite(ui, wc, sprite, 0, trigger.x, trigger.y, draw_info);
+                            draw_sprite(ui, wc, sprite, 0, trigger.x, trigger.y, draw_info);
                         }
                 }
 
@@ -593,7 +537,7 @@ impl GameTest {
                     if self.state.acquired_pickups.get(&trigger.trigger_id).unwrap_or(&u16::MAX) == &0 &&
                         let Some(item) = game_assets.store.tables.pickup.items.get(get_pickup_id as usize) &&
                         let Some(sprite) = game_assets.store.assets.sprites.get(&item.sprite_id) {
-                            Self::draw_sprite(ui, wc, sprite, 0, trigger.x, trigger.y, draw_info);
+                            draw_sprite(ui, wc, sprite, 0, trigger.x, trigger.y, draw_info);
                         }
                 }
 
@@ -686,45 +630,6 @@ impl GameTest {
         egui::Vec2::new(para_x as f32, para_y as f32)
     }
 
-    fn draw_hud(&mut self,
-        ui: &mut egui::Ui,
-        wc: &mut WindowContext,
-        game_assets: &GameAssets,
-        draw_info: &DrawInfo,
-    ) {
-        let header_rect = Rect::from_min_size(
-            draw_info.pos,
-            draw_info.zoom * Vec2::new(Self::WIDTH as f32, Self::HUD_HEIGHT as f32),
-        );
-        ui.painter().rect_filled(header_rect, egui::CornerRadius::ZERO, egui::Color32::from_rgb(0, 0, 0));
-        if ! self.state.hud_disabled {
-            let energy_x = 2;
-            let energy_y = 0;
-            let cup_amount = (self.player.health & 0x7f) as i16;
-            let num_cups = (self.player.health >> 7) as i16;
-            let max_cups = (self.player.max_health >> 7) as i16 - 1;
-            let (cup_amount, num_cups) = if cup_amount != 0 || num_cups == 0 { (cup_amount, num_cups) } else {
-                (0x7f, num_cups-1)
-            };
-            if cup_amount != 0 {
-                let energy_bar_h = ((cup_amount + 1) >> 3).clamp(1, 16);
-                let energy_bar_y = (16 - energy_bar_h).clamp(0, 16) + 8;
-                Self::draw_rect(ui, energy_x, energy_y + energy_bar_y, 32, energy_bar_h, 0x07, draw_info);
-            }
-            if let Some(sprite) = self.screen_ui.health_meter_sprite.and_then(|id| game_assets.store.assets.sprites.get(&id)) {
-                Self::draw_sprite(ui, wc, sprite, 0, energy_x, energy_y, draw_info);
-            }
-            if let Some(sprite) = self.screen_ui.health_tank_sprite.and_then(|id| game_assets.store.assets.sprites.get(&id)) {
-                    for tank in 0..max_cups {
-                        let tank_x = 32 + 16 * (tank / 2) + energy_x + 2;
-                        let tank_y = 16 - 10 * (tank % 2) + energy_y;
-                        let frame = if tank < num_cups { 1 } else { 0 };
-                        Self::draw_sprite(ui, wc, sprite, frame, tank_x, tank_y, draw_info);
-                    }
-                }
-        }
-    }
-
     fn draw_screen(
         &mut self,
         ui: &mut egui::Ui,
@@ -809,7 +714,7 @@ impl GameTest {
 
         draw_room_trigger_prompts(ui, wc, &self.state, game_assets, &self.player, &draw_info);
 
-        self.draw_hud(ui, wc, game_assets, &full_draw_info);
+        self.hud.draw(ui, wc, &self.state, game_assets, &self.player, &full_draw_info);
     }
 
     fn check_room_size(&self, game_assets: &GameAssets) -> bool {

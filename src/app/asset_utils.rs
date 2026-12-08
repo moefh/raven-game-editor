@@ -5,6 +5,20 @@ use crate::data_store::{
     DataAssetType,
     DataAssetId,
     DataStore,
+    Tileset,
+    TileAnimation,
+    MapData,
+    Room,
+    World,
+    Sprite,
+    SpriteAnimation,
+    PalSprite,
+    ModData,
+    Sfx,
+    Font,
+    PropFont,
+    PlayerChar,
+    Enemy,
 };
 use crate::data_store::metadata::{
     DataStoreMetadata,
@@ -14,6 +28,49 @@ use super::{
     EditorStore,
     AppWindowTracker,
 };
+
+pub fn get_tileset_by_name<'a>(store: &'a DataStore, name: &str) -> Option<&'a Tileset> {
+    store.assets.tilesets.iter().find(|asset| asset.asset.name == name)
+}
+pub fn get_tile_animation_by_name<'a>(store: &'a DataStore, name: &str) -> Option<&'a TileAnimation> {
+    store.assets.tile_anims.iter().find(|asset| asset.asset.name == name)
+}
+pub fn get_map_by_name<'a>(store: &'a DataStore, name: &str) -> Option<&'a MapData> {
+    store.assets.maps.iter().find(|asset| asset.asset.name == name)
+}
+pub fn get_room_by_name<'a>(store: &'a DataStore, name: &str) -> Option<&'a Room> {
+    store.assets.rooms.iter().find(|asset| asset.asset.name == name)
+}
+pub fn get_world_by_name<'a>(store: &'a DataStore, name: &str) -> Option<&'a World> {
+    store.assets.worlds.iter().find(|asset| asset.asset.name == name)
+}
+pub fn get_sprite_by_name<'a>(store: &'a DataStore, name: &str) -> Option<&'a Sprite> {
+    store.assets.sprites.iter().find(|asset| asset.asset.name == name)
+}
+pub fn get_sprite_animation_by_name<'a>(store: &'a DataStore, name: &str) -> Option<&'a SpriteAnimation> {
+    store.assets.animations.iter().find(|asset| asset.asset.name == name)
+}
+pub fn get_pal_sprite_by_name<'a>(store: &'a DataStore, name: &str) -> Option<&'a PalSprite> {
+    store.assets.pal_sprites.iter().find(|asset| asset.asset.name == name)
+}
+pub fn get_mod_by_name<'a>(store: &'a DataStore, name: &str) -> Option<&'a ModData> {
+    store.assets.mods.iter().find(|asset| asset.asset.name == name)
+}
+pub fn get_sfx_by_name<'a>(store: &'a DataStore, name: &str) -> Option<&'a Sfx> {
+    store.assets.sfxs.iter().find(|asset| asset.asset.name == name)
+}
+pub fn get_font_by_name<'a>(store: &'a DataStore, name: &str) -> Option<&'a Font> {
+    store.assets.fonts.iter().find(|asset| asset.asset.name == name)
+}
+pub fn get_prop_font_by_name<'a>(store: &'a DataStore, name: &str) -> Option<&'a PropFont> {
+    store.assets.prop_fonts.iter().find(|asset| asset.asset.name == name)
+}
+pub fn get_player_char_by_name<'a>(store: &'a DataStore, name: &str) -> Option<&'a PlayerChar> {
+    store.assets.player_chars.iter().find(|asset| asset.asset.name == name)
+}
+pub fn get_enemy_by_name<'a>(store: &'a DataStore, name: &str) -> Option<&'a Enemy> {
+    store.assets.enemies.iter().find(|asset| asset.asset.name == name)
+}
 
 pub fn make_unique_asset_name(
     asset_type: DataAssetType,
@@ -152,11 +209,13 @@ pub fn add_asset(
         }
         DataAssetType::PlayerChar => {
             if let Some(font_id) = store.asset_ids.fonts.get_first() &&
-                    let Some(gamepad_sprite_id) = store.asset_ids.sprites.get_first() {
+                    let Some(sprite_id) = store.asset_ids.sprites.get_first() {
                         store.add_player_char(
                             new_asset_name(asset_type, name_prefix, store),
                             font_id,
-                            gamepad_sprite_id
+                            sprite_id,
+                            sprite_id,
+                            sprite_id,
                         ).map(|id| {
                             (id, editors.add_player_char(id))
                         })

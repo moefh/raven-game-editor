@@ -15,6 +15,8 @@ mod enemy;
 mod base;
 mod utils;
 
+use super::asset_utils::{*};
+
 pub use utils::{*};
 pub use tileset::{*};
 pub use tile_animation::{*};
@@ -35,64 +37,7 @@ pub use base::{*};
 use crate::data_store::{
     DataStore,
     DataAssetType,
-    Tileset,
-    TileAnimation,
-    MapData,
-    Room,
-    World,
-    Sprite,
-    SpriteAnimation,
-    PalSprite,
-    ModData,
-    Sfx,
-    Font,
-    PropFont,
-    PlayerChar,
-    Enemy,
 };
-
-pub fn get_tileset_by_name<'a>(store: &'a DataStore, name: &str) -> Option<&'a Tileset> {
-    store.assets.tilesets.iter().find(|asset| asset.asset.name == name)
-}
-pub fn get_tile_animation_by_name<'a>(store: &'a DataStore, name: &str) -> Option<&'a TileAnimation> {
-    store.assets.tile_anims.iter().find(|asset| asset.asset.name == name)
-}
-pub fn get_map_by_name<'a>(store: &'a DataStore, name: &str) -> Option<&'a MapData> {
-    store.assets.maps.iter().find(|asset| asset.asset.name == name)
-}
-pub fn get_room_by_name<'a>(store: &'a DataStore, name: &str) -> Option<&'a Room> {
-    store.assets.rooms.iter().find(|asset| asset.asset.name == name)
-}
-pub fn get_world_by_name<'a>(store: &'a DataStore, name: &str) -> Option<&'a World> {
-    store.assets.worlds.iter().find(|asset| asset.asset.name == name)
-}
-pub fn get_sprite_by_name<'a>(store: &'a DataStore, name: &str) -> Option<&'a Sprite> {
-    store.assets.sprites.iter().find(|asset| asset.asset.name == name)
-}
-pub fn get_sprite_animation_by_name<'a>(store: &'a DataStore, name: &str) -> Option<&'a SpriteAnimation> {
-    store.assets.animations.iter().find(|asset| asset.asset.name == name)
-}
-pub fn get_pal_sprite_by_name<'a>(store: &'a DataStore, name: &str) -> Option<&'a PalSprite> {
-    store.assets.pal_sprites.iter().find(|asset| asset.asset.name == name)
-}
-pub fn get_mod_by_name<'a>(store: &'a DataStore, name: &str) -> Option<&'a ModData> {
-    store.assets.mods.iter().find(|asset| asset.asset.name == name)
-}
-pub fn get_sfx_by_name<'a>(store: &'a DataStore, name: &str) -> Option<&'a Sfx> {
-    store.assets.sfxs.iter().find(|asset| asset.asset.name == name)
-}
-pub fn get_font_by_name<'a>(store: &'a DataStore, name: &str) -> Option<&'a Font> {
-    store.assets.fonts.iter().find(|asset| asset.asset.name == name)
-}
-pub fn get_prop_font_by_name<'a>(store: &'a DataStore, name: &str) -> Option<&'a PropFont> {
-    store.assets.prop_fonts.iter().find(|asset| asset.asset.name == name)
-}
-pub fn get_player_char_by_name<'a>(store: &'a DataStore, name: &str) -> Option<&'a PlayerChar> {
-    store.assets.player_chars.iter().find(|asset| asset.asset.name == name)
-}
-pub fn get_enemy_by_name<'a>(store: &'a DataStore, name: &str) -> Option<&'a Enemy> {
-    store.assets.enemies.iter().find(|asset| asset.asset.name == name)
-}
 
 #[derive(Clone, Copy)]
 pub enum ProjectComparerAssetDiffRef {
