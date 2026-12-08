@@ -99,12 +99,14 @@ fn h_move(rect: &mut CollisionRect, room: &GameRoomState, sx: i32, steps: &mut i
             TILE_L_RAMP_FULL => {
                 if ty < ty_bot {
                     // ramp above foot level
+                    *steps -= HORIZONTAL_STEP;
                     return if sx > 0 { COLLISION_FLAGS_RIGHT } else { COLLISION_FLAGS_LEFT };
                 }
                 let ix = (rx + sx) % TILE_SIZE;
                 let iy = (rect.y + rect.h - 1) % TILE_SIZE;
                 if iy >= TILE_SIZE - 1 - ix { // under ramp
                     if sx < 0 {
+                        *steps -= HORIZONTAL_STEP;
                         return COLLISION_FLAGS_LEFT;
                     }
                     rect.x += 1;
@@ -117,6 +119,7 @@ fn h_move(rect: &mut CollisionRect, room: &GameRoomState, sx: i32, steps: &mut i
             TILE_R_RAMP_FULL => {
                 if ty < ty_bot {
                     // ramp above foot level
+                    *steps -= HORIZONTAL_STEP;
                     return if sx > 0 { COLLISION_FLAGS_RIGHT } else { COLLISION_FLAGS_LEFT };
                 }
                 let ix = (rx + sx) % TILE_SIZE;
@@ -124,6 +127,7 @@ fn h_move(rect: &mut CollisionRect, room: &GameRoomState, sx: i32, steps: &mut i
                 if iy >= ix { // under ramp
                     if sx > 0 {
                         // ramp from the wrong size
+                        *steps -= HORIZONTAL_STEP;
                         return COLLISION_FLAGS_RIGHT;
                     }
                     rect.x -= 1;
@@ -136,6 +140,7 @@ fn h_move(rect: &mut CollisionRect, room: &GameRoomState, sx: i32, steps: &mut i
             TILE_L_RAMP_TOP => {
                 if ty < ty_bot {
                     // ramp above foot level
+                    *steps -= HORIZONTAL_STEP;
                     return if sx > 0 { COLLISION_FLAGS_RIGHT } else { COLLISION_FLAGS_LEFT };
                 }
                 let ix = (rx + sx) % TILE_SIZE;
@@ -143,6 +148,7 @@ fn h_move(rect: &mut CollisionRect, room: &GameRoomState, sx: i32, steps: &mut i
                 if 2*iy >= TILE_SIZE - 1 - ix { // under ramp
                     if sx < 0 {
                         // ramp from the wrong size
+                        *steps -= HORIZONTAL_STEP;
                         return COLLISION_FLAGS_LEFT;
                     }
                     rect.x += 1;
@@ -155,6 +161,7 @@ fn h_move(rect: &mut CollisionRect, room: &GameRoomState, sx: i32, steps: &mut i
             TILE_L_RAMP_BOT => {
                 if ty < ty_bot {
                     // ramp above foot level
+                    *steps -= HORIZONTAL_STEP;
                     return if sx > 0 { COLLISION_FLAGS_RIGHT } else { COLLISION_FLAGS_LEFT };
                 }
                 let ix = (rx + sx) % TILE_SIZE;
@@ -162,6 +169,7 @@ fn h_move(rect: &mut CollisionRect, room: &GameRoomState, sx: i32, steps: &mut i
                 if 2*iy - TILE_SIZE >= TILE_SIZE - 1 - ix { // under ramp
                     if sx < 0 {
                         // ramp from the wrong size
+                        *steps -= HORIZONTAL_STEP;
                         return COLLISION_FLAGS_LEFT;
                     }
                     rect.x += 1;
@@ -174,6 +182,7 @@ fn h_move(rect: &mut CollisionRect, room: &GameRoomState, sx: i32, steps: &mut i
             TILE_R_RAMP_TOP => {
                 if ty < ty_bot {
                     // ramp above foot level
+                    *steps -= HORIZONTAL_STEP;
                     return if sx > 0 { COLLISION_FLAGS_RIGHT } else { COLLISION_FLAGS_LEFT };
                 }
                 let ix = (rx + sx) % TILE_SIZE;
@@ -181,6 +190,7 @@ fn h_move(rect: &mut CollisionRect, room: &GameRoomState, sx: i32, steps: &mut i
                 if 2*iy >= ix { // under ramp
                     if sx > 0 {
                         // ramp from the wrong size
+                        *steps -= HORIZONTAL_STEP;
                         return COLLISION_FLAGS_RIGHT;
                     }
                     rect.x -= 1;
@@ -193,6 +203,7 @@ fn h_move(rect: &mut CollisionRect, room: &GameRoomState, sx: i32, steps: &mut i
             TILE_R_RAMP_BOT => {
                 if ty < ty_bot {
                     // ramp above foot level
+                    *steps -= HORIZONTAL_STEP;
                     return if sx > 0 { COLLISION_FLAGS_RIGHT } else { COLLISION_FLAGS_LEFT };
                 }
                 let ix = (rx + sx) % TILE_SIZE;
@@ -200,6 +211,7 @@ fn h_move(rect: &mut CollisionRect, room: &GameRoomState, sx: i32, steps: &mut i
                 if 2*iy - TILE_SIZE >= ix { // under ramp
                     if sx > 0 {
                         // ramp from the wrong size
+                        *steps -= HORIZONTAL_STEP;
                         return COLLISION_FLAGS_RIGHT;
                     }
                     rect.x -= 1;
