@@ -113,6 +113,7 @@ pub enum RoomTriggerType {
         dest_room_id: DataAssetId,
         dest_trigger_id: u16,
         req_flag_id: u16,
+        deny_flag_id: u16,
     },
     WallButton {
         width: u16,
@@ -120,16 +121,16 @@ pub enum RoomTriggerType {
         interact_prompt_id: u16,
         deny_prompt_id: u16,
         set_effect_id: u16,
-        set_flag_id: u16,
         req_flag_id: u16,
+        deny_flag_id: u16,
         req_collectable_id: u16,
     },
     DetectorButton {
         width: u16,
         height: u16,
         set_effect_id: u16,
-        set_flag_id: u16,
         req_flag_id: u16,
+        deny_flag_id: u16,
         req_collectable_id: u16,
     },
     UnblockTiles {
@@ -165,7 +166,6 @@ pub enum RoomTriggerType {
         layer: RoomTriggerAnimationLayer,
         on_effect_id: u16,
         set_effect_id: u16,
-        set_flag_id: u16,
     },
     StopAnimation {
         anim_num: u16,
@@ -187,12 +187,14 @@ pub enum RoomTriggerType {
         get_upgrade_id: u16,
         set_effect_id: u16,
         req_flag_id: u16,
+        deny_flag_id: u16,
     },
     GetCollectable {
         get_collectable_id: u16,
         interact_prompt_id: u16,
         set_effect_id: u16,
         req_flag_id: u16,
+        deny_flag_id: u16,
     },
     GetPickup {
         get_pickup_id: u16,
@@ -200,12 +202,19 @@ pub enum RoomTriggerType {
         value: u16,
         set_effect_id: u16,
         req_flag_id: u16,
+        deny_flag_id: u16,
     },
     OnLoadRoom {
         set_effect_id: u16,
-        set_flag_id: u16,
         req_flag_id: u16,
         deny_flag_id: u16,
+    },
+    SetFlag {
+        set_flag_id: u16,
+        on_effect_id: u16,
+    },
+    SaveGame {
+        on_effect_id: u16,
     },
 }
 
@@ -370,7 +379,16 @@ impl super::HashedData for Room {
             hasher.add_i16(trigger.x);
             hasher.add_i16(trigger.y);
             match trigger.trigger_type {
-                RoomTriggerType::Unknown { data0, data1, data2, data3, data4, data5, data6, data7 } => {
+                RoomTriggerType::Unknown {
+                    data0,
+                    data1,
+                    data2,
+                    data3,
+                    data4,
+                    data5,
+                    data6,
+                    data7,
+                } => {
                     hasher.add_u8(0);
                     hasher.add_u16(data0);
                     hasher.add_u16(data1);
@@ -381,11 +399,20 @@ impl super::HashedData for Room {
                     hasher.add_u16(data6);
                     hasher.add_u16(data7);
                 }
-                RoomTriggerType::PlayerSpawn { direction } => {
+                RoomTriggerType::PlayerSpawn {
+                    direction,
+                } => {
                     hasher.add_u8(1);
                     hasher.add_u8(direction.value());
                 }
-                RoomTriggerType::EnemySpawn { enemy_id, enemy_num, direction, on_effect_id, req_flag_id, deny_flag_id } => {
+                RoomTriggerType::EnemySpawn {
+                    enemy_id,
+                    enemy_num,
+                    direction,
+                    on_effect_id,
+                    req_flag_id,
+                    deny_flag_id,
+                } => {
                     hasher.add_u8(2);
                     hasher.add_asset_id(enemy_id);
                     hasher.add_u16(enemy_num);
@@ -394,11 +421,17 @@ impl super::HashedData for Room {
                     hasher.add_u16(req_flag_id);
                     hasher.add_u16(deny_flag_id);
                 }
-                RoomTriggerType::Door { dest_room_id, dest_trigger_id, req_flag_id } => {
+                RoomTriggerType::Door {
+                    dest_room_id,
+                    dest_trigger_id,
+                    req_flag_id,
+                    deny_flag_id,
+                } => {
                     hasher.add_u8(3);
                     hasher.add_asset_id(dest_room_id);
                     hasher.add_u16(dest_trigger_id);
                     hasher.add_u16(req_flag_id);
+                    hasher.add_u16(deny_flag_id);
                 }
                 RoomTriggerType::WallButton {
                     width,
@@ -406,8 +439,8 @@ impl super::HashedData for Room {
                     interact_prompt_id,
                     deny_prompt_id,
                     set_effect_id,
-                    set_flag_id,
                     req_flag_id,
+                    deny_flag_id,
                     req_collectable_id,
                 } => {
                     hasher.add_u8(5);
@@ -416,44 +449,74 @@ impl super::HashedData for Room {
                     hasher.add_u16(interact_prompt_id);
                     hasher.add_u16(deny_prompt_id);
                     hasher.add_u16(set_effect_id);
-                    hasher.add_u16(set_flag_id);
                     hasher.add_u16(req_flag_id);
+                    hasher.add_u16(deny_flag_id);
                     hasher.add_u16(req_collectable_id);
                 }
-                RoomTriggerType::DetectorButton { width, height, set_effect_id, set_flag_id, req_flag_id, req_collectable_id } => {
+                RoomTriggerType::DetectorButton {
+                    width,
+                    height,
+                    set_effect_id,
+                    req_flag_id,
+                    deny_flag_id,
+                    req_collectable_id,
+                } => {
                     hasher.add_u8(6);
                     hasher.add_u16(width);
                     hasher.add_u16(height);
                     hasher.add_u16(set_effect_id);
-                    hasher.add_u16(set_flag_id);
                     hasher.add_u16(req_flag_id);
+                    hasher.add_u16(deny_flag_id);
                     hasher.add_u16(req_collectable_id);
                 }
-                RoomTriggerType::UnblockTiles { width, height, on_effect_id } => {
+                RoomTriggerType::UnblockTiles {
+                    width,
+                    height,
+                    on_effect_id,
+                } => {
                     hasher.add_u8(7);
                     hasher.add_u16(width);
                     hasher.add_u16(height);
                     hasher.add_u16(on_effect_id);
                 }
-                RoomTriggerType::DisableAnimation { width, height, on_effect_id } => {
+                RoomTriggerType::DisableAnimation {
+                    width,
+                    height,
+                    on_effect_id,
+                } => {
                     hasher.add_u8(8);
                     hasher.add_u16(width);
                     hasher.add_u16(height);
                     hasher.add_u16(on_effect_id);
                 }
-                RoomTriggerType::ChangeTiles { map_index, tile_change_index, map_layer, on_effect_id } => {
+                RoomTriggerType::ChangeTiles {
+                    map_index,
+                    tile_change_index,
+                    map_layer,
+                    on_effect_id,
+                } => {
                     hasher.add_u8(9);
                     hasher.add_u16(map_index);
                     hasher.add_u16(tile_change_index);
                     hasher.add_u8(map_layer.value());
                     hasher.add_u16(on_effect_id);
                 }
-                RoomTriggerType::RemoveEnemy { enemy_num, on_effect_id } => {
+                RoomTriggerType::RemoveEnemy {
+                    enemy_num,
+                    on_effect_id,
+                } => {
                     hasher.add_u8(10);
                     hasher.add_u16(enemy_num);
                     hasher.add_u16(on_effect_id);
                 }
-                RoomTriggerType::PlayAnimation { anim_id, anim_num, direction, layer, on_effect_id, set_effect_id, set_flag_id } => {
+                RoomTriggerType::PlayAnimation {
+                    anim_id,
+                    anim_num,
+                    direction,
+                    layer,
+                    on_effect_id,
+                    set_effect_id,
+                } => {
                     hasher.add_u8(11);
                     hasher.add_asset_id(anim_id);
                     hasher.add_u16(anim_num);
@@ -461,21 +524,35 @@ impl super::HashedData for Room {
                     hasher.add_u8(layer.value());
                     hasher.add_u16(on_effect_id);
                     hasher.add_u16(set_effect_id);
-                    hasher.add_u16(set_flag_id);
                 }
-                RoomTriggerType::StopAnimation { anim_num, on_effect_id } => {
+                RoomTriggerType::StopAnimation {
+                    anim_num,
+                    on_effect_id,
+                } => {
                     hasher.add_u8(12);
                     hasher.add_u16(anim_num);
                     hasher.add_u16(on_effect_id);
                 }
-                RoomTriggerType::PlayCutscene { cutscene_index, on_effect_id, req_flag_id, deny_flag_id } => {
+                RoomTriggerType::PlayCutscene {
+                    cutscene_index,
+                    on_effect_id,
+                    req_flag_id,
+                    deny_flag_id,
+                } => {
                     hasher.add_u8(13);
                     hasher.add_u16(cutscene_index);
                     hasher.add_u16(on_effect_id);
                     hasher.add_u16(req_flag_id);
                     hasher.add_u16(deny_flag_id);
                 }
-                RoomTriggerType::PlaySfx { sfx_id, sound_id, volume, pitch_shift, play_loop, on_effect_id } => {
+                RoomTriggerType::PlaySfx {
+                    sfx_id,
+                    sound_id,
+                    volume,
+                    pitch_shift,
+                    play_loop,
+                    on_effect_id,
+                } => {
                     hasher.add_u8(14);
                     hasher.add_asset_id(sfx_id);
                     hasher.add_u16(sound_id);
@@ -484,38 +561,79 @@ impl super::HashedData for Room {
                     hasher.add_u8(play_loop);
                     hasher.add_u16(on_effect_id);
                 }
-                RoomTriggerType::StopSfx { sound_id, on_effect_id } => {
+                RoomTriggerType::StopSfx {
+                    sound_id,
+                    on_effect_id,
+                } => {
                     hasher.add_u8(15);
                     hasher.add_u16(sound_id);
                     hasher.add_u16(on_effect_id);
                 }
-                RoomTriggerType::GetUpgrade { get_upgrade_id, set_effect_id, req_flag_id } => {
+                RoomTriggerType::GetUpgrade {
+                    get_upgrade_id,
+                    set_effect_id,
+                    req_flag_id,
+                    deny_flag_id,
+                } => {
                     hasher.add_u8(16);
                     hasher.add_u16(get_upgrade_id);
                     hasher.add_u16(set_effect_id);
                     hasher.add_u16(req_flag_id);
+                    hasher.add_u16(deny_flag_id);
                 }
-                RoomTriggerType::GetCollectable { get_collectable_id, interact_prompt_id, set_effect_id, req_flag_id } => {
+                RoomTriggerType::GetCollectable {
+                    get_collectable_id,
+                    interact_prompt_id,
+                    set_effect_id,
+                    req_flag_id,
+                    deny_flag_id,
+                } => {
                     hasher.add_u8(17);
                     hasher.add_u16(get_collectable_id);
                     hasher.add_u16(interact_prompt_id);
                     hasher.add_u16(set_effect_id);
                     hasher.add_u16(req_flag_id);
+                    hasher.add_u16(deny_flag_id);
                 }
-                RoomTriggerType::GetPickup { get_pickup_id, respawn_delay, value, set_effect_id, req_flag_id } => {
+                RoomTriggerType::GetPickup {
+                    get_pickup_id,
+                    respawn_delay,
+                    value,
+                    set_effect_id,
+                    req_flag_id,
+                    deny_flag_id,
+                } => {
                     hasher.add_u8(18);
                     hasher.add_u16(get_pickup_id);
                     hasher.add_u16(respawn_delay);
                     hasher.add_u16(value);
                     hasher.add_u16(set_effect_id);
                     hasher.add_u16(req_flag_id);
+                    hasher.add_u16(deny_flag_id);
                 }
-                RoomTriggerType::OnLoadRoom { set_effect_id, set_flag_id, req_flag_id, deny_flag_id } => {
+                RoomTriggerType::OnLoadRoom {
+                    set_effect_id,
+                    req_flag_id,
+                    deny_flag_id,
+                } => {
                     hasher.add_u8(19);
-                    hasher.add_u16(set_flag_id);
                     hasher.add_u16(set_effect_id);
                     hasher.add_u16(req_flag_id);
                     hasher.add_u16(deny_flag_id);
+                }
+                RoomTriggerType::SetFlag {
+                    set_flag_id,
+                    on_effect_id,
+                } => {
+                    hasher.add_u8(20);
+                    hasher.add_u16(set_flag_id);
+                    hasher.add_u16(on_effect_id);
+                }
+                RoomTriggerType::SaveGame {
+                    on_effect_id,
+                } => {
+                    hasher.add_u8(21);
+                    hasher.add_u16(on_effect_id);
                 }
             }
         }
@@ -584,6 +702,8 @@ pub enum RoomTriggerTypeIdent {
     GetCollectable,
     GetPickup,
     OnLoadRoom,
+    SetFlag,
+    SaveGame,
 }
 
 impl RoomTriggerTypeIdent {
@@ -608,6 +728,8 @@ impl RoomTriggerTypeIdent {
             RoomTriggerType::GetCollectable {..} => { RoomTriggerTypeIdent::GetCollectable }
             RoomTriggerType::GetPickup {..} => { RoomTriggerTypeIdent::GetPickup }
             RoomTriggerType::OnLoadRoom {..} => { RoomTriggerTypeIdent::OnLoadRoom }
+            RoomTriggerType::SetFlag {..} => { RoomTriggerTypeIdent::SetFlag }
+            RoomTriggerType::SaveGame {..} => { RoomTriggerTypeIdent::SaveGame }
         }
     }
 
@@ -632,6 +754,8 @@ impl RoomTriggerTypeIdent {
             RoomTriggerTypeIdent::GetCollectable => { "ROOM_TRIGGER_TYPE_GET_COLLECTABLE" }
             RoomTriggerTypeIdent::GetPickup => { "ROOM_TRIGGER_TYPE_GET_PICKUP" }
             RoomTriggerTypeIdent::OnLoadRoom => { "ROOM_TRIGGER_TYPE_ON_LOAD_ROOM" }
+            RoomTriggerTypeIdent::SetFlag => { "ROOM_TRIGGER_TYPE_SET_FLAG" }
+            RoomTriggerTypeIdent::SaveGame => { "ROOM_TRIGGER_TYPE_SAVE_GAME" }
         }
     }
 

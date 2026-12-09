@@ -200,6 +200,8 @@ enum $<PREFIX>_ROOM_TRIGGER_TYPE {
    $<PREFIX>_ROOM_TRIGGER_TYPE_GET_COLLECTABLE,
    $<PREFIX>_ROOM_TRIGGER_TYPE_GET_PICKUP,
    $<PREFIX>_ROOM_TRIGGER_TYPE_ON_LOAD_ROOM,
+   $<PREFIX>_ROOM_TRIGGER_TYPE_SET_FLAG,
+   $<PREFIX>_ROOM_TRIGGER_TYPE_SAVE_GAME,
 };
 
 struct $<PREFIX>_ROOM_MAP_INFO {
@@ -281,6 +283,7 @@ struct $<PREFIX>_ROOM_TRIGGER_INFO {
             uint16_t dest_room_index; // $<prefix>_rooms[]
             uint16_t dest_trigger_id;
             uint16_t req_flag_id;
+            uint16_t deny_flag_id;
         } door;
         struct {
             uint16_t enemy_num;
@@ -296,16 +299,16 @@ struct $<PREFIX>_ROOM_TRIGGER_INFO {
             uint16_t interact_prompt_id;
             uint16_t deny_prompt_id;
             uint16_t set_effect_id;
-            uint16_t set_flag_id;
             uint16_t req_flag_id;
+            uint16_t deny_flag_id;
             uint16_t req_collectable_id;
         } wall_button;
         struct {
             uint16_t width;
             uint16_t height;
             uint16_t set_effect_id;
-            uint16_t set_flag_id;
             uint16_t req_flag_id;
+            uint16_t deny_flag_id;
             uint16_t req_collectable_id;
         } detector_button;
         struct {
@@ -335,7 +338,6 @@ struct $<PREFIX>_ROOM_TRIGGER_INFO {
             uint8_t layer;
             uint16_t on_effect_id;
             uint16_t set_effect_id;
-            uint16_t set_flag_id;
         } play_animation;
         struct {
             uint16_t anim_num;
@@ -363,12 +365,14 @@ struct $<PREFIX>_ROOM_TRIGGER_INFO {
             uint16_t get_upgrade_id;
             uint16_t set_effect_id;
             uint16_t req_flag_id;
+            uint16_t deny_flag_id;
         } get_upgrade;
         struct {
             uint16_t get_collectable_id;
             uint16_t interact_prompt_id;
             uint16_t set_effect_id;
             uint16_t req_flag_id;
+            uint16_t deny_flag_id;
         } get_collectable;
         struct {
             uint16_t get_pickup_id;
@@ -376,13 +380,20 @@ struct $<PREFIX>_ROOM_TRIGGER_INFO {
             uint16_t value;
             uint16_t set_effect_id;
             uint16_t req_flag_id;
+            uint16_t deny_flag_id;
         } get_pickup;
         struct {
             uint16_t set_effect_id;
-            uint16_t set_flag_id;
             uint16_t req_flag_id;
             uint16_t deny_flag_id;
         } on_load_room;
+        struct {
+            uint16_t set_flag_id;
+            uint16_t on_effect_id;
+        } set_flag;
+        struct {
+            uint16_t on_effect_id;
+        } save_game;
     };
 };
 

@@ -223,23 +223,40 @@ fn check_room_project_table_refs(
         match trigger.trigger_type {
             RoomTriggerType::Unknown {..} => {}
             RoomTriggerType::PlayerSpawn {..} => {}
-            RoomTriggerType::EnemySpawn { req_flag_id, .. } => {
+            RoomTriggerType::EnemySpawn { on_effect_id, req_flag_id, deny_flag_id, .. } => {
+                check_room_trigger_effect(on_effect_id, tables, trigger_index, errors);
                 check_room_trigger_flag(req_flag_id, tables, trigger_index, errors);
+                check_room_trigger_flag(deny_flag_id, tables, trigger_index, errors);
             }
             RoomTriggerType::Door { req_flag_id, .. } => {
                 check_room_trigger_flag(req_flag_id, tables, trigger_index, errors);
             }
-            RoomTriggerType::WallButton { interact_prompt_id, set_effect_id, set_flag_id, req_flag_id, req_collectable_id, .. } => {
+            RoomTriggerType::WallButton {
+                interact_prompt_id,
+                deny_prompt_id,
+                set_effect_id,
+                req_flag_id,
+                deny_flag_id,
+                req_collectable_id,
+                ..
+            } => {
                 check_room_trigger_interact_prompt_id(interact_prompt_id, tables, trigger_index, errors);
+                check_room_trigger_interact_prompt_id(deny_prompt_id, tables, trigger_index, errors);
                 check_room_trigger_effect(set_effect_id, tables, trigger_index, errors);
-                check_room_trigger_flag(set_flag_id, tables, trigger_index, errors);
                 check_room_trigger_flag(req_flag_id, tables, trigger_index, errors);
+                check_room_trigger_flag(deny_flag_id, tables, trigger_index, errors);
                 check_room_trigger_collectable(req_collectable_id, tables, trigger_index, errors);
             }
-            RoomTriggerType::DetectorButton { set_effect_id, set_flag_id, req_flag_id, req_collectable_id, .. } => {
+            RoomTriggerType::DetectorButton {
+                set_effect_id,
+                req_flag_id,
+                deny_flag_id,
+                req_collectable_id,
+                ..
+            } => {
                 check_room_trigger_effect(set_effect_id, tables, trigger_index, errors);
-                check_room_trigger_flag(set_flag_id, tables, trigger_index, errors);
                 check_room_trigger_flag(req_flag_id, tables, trigger_index, errors);
+                check_room_trigger_flag(deny_flag_id, tables, trigger_index, errors);
                 check_room_trigger_collectable(req_collectable_id, tables, trigger_index, errors);
             }
             RoomTriggerType::UnblockTiles { on_effect_id, .. } => {
@@ -254,10 +271,9 @@ fn check_room_project_table_refs(
             RoomTriggerType::RemoveEnemy { on_effect_id, .. } => {
                 check_room_trigger_effect(on_effect_id, tables, trigger_index, errors);
             }
-            RoomTriggerType::PlayAnimation { on_effect_id, set_effect_id, set_flag_id, .. } => {
+            RoomTriggerType::PlayAnimation { on_effect_id, set_effect_id, .. } => {
                 check_room_trigger_effect(on_effect_id, tables, trigger_index, errors);
                 check_room_trigger_effect(set_effect_id, tables, trigger_index, errors);
-                check_room_trigger_flag(set_flag_id, tables, trigger_index, errors);
             }
             RoomTriggerType::StopAnimation { on_effect_id, .. } => {
                 check_room_trigger_effect(on_effect_id, tables, trigger_index, errors);
@@ -276,27 +292,57 @@ fn check_room_project_table_refs(
             RoomTriggerType::StopSfx { on_effect_id, .. } => {
                 check_room_trigger_effect(on_effect_id, tables, trigger_index, errors);
             }
-            RoomTriggerType::GetUpgrade { get_upgrade_id, set_effect_id, req_flag_id } => {
+            RoomTriggerType::GetUpgrade {
+                get_upgrade_id,
+                set_effect_id,
+                req_flag_id,
+                deny_flag_id,
+            } => {
                 check_room_trigger_upgrade(get_upgrade_id, tables, trigger_index, errors);
                 check_room_trigger_effect(set_effect_id, tables, trigger_index, errors);
                 check_room_trigger_flag(req_flag_id, tables, trigger_index, errors);
+                check_room_trigger_flag(deny_flag_id, tables, trigger_index, errors);
             }
-            RoomTriggerType::GetCollectable { get_collectable_id, interact_prompt_id, set_effect_id, req_flag_id } => {
+            RoomTriggerType::GetCollectable {
+                get_collectable_id,
+                interact_prompt_id,
+                set_effect_id,
+                req_flag_id,
+                deny_flag_id,
+            } => {
                 check_room_trigger_collectable(get_collectable_id, tables, trigger_index, errors);
                 check_room_trigger_interact_prompt_id(interact_prompt_id, tables, trigger_index, errors);
                 check_room_trigger_effect(set_effect_id, tables, trigger_index, errors);
                 check_room_trigger_flag(req_flag_id, tables, trigger_index, errors);
+                check_room_trigger_flag(deny_flag_id, tables, trigger_index, errors);
             }
-            RoomTriggerType::GetPickup { get_pickup_id, set_effect_id, req_flag_id, .. } => {
+            RoomTriggerType::GetPickup {
+                get_pickup_id,
+                set_effect_id,
+                req_flag_id,
+                deny_flag_id,
+                ..
+            } => {
                 check_room_trigger_pickup(get_pickup_id, tables, trigger_index, errors);
                 check_room_trigger_effect(set_effect_id, tables, trigger_index, errors);
                 check_room_trigger_flag(req_flag_id, tables, trigger_index, errors);
+                check_room_trigger_flag(deny_flag_id, tables, trigger_index, errors);
             }
-            RoomTriggerType::OnLoadRoom { set_effect_id, set_flag_id, req_flag_id, deny_flag_id } => {
+            RoomTriggerType::OnLoadRoom {
+                set_effect_id,
+                req_flag_id,
+                deny_flag_id,
+            } => {
                 check_room_trigger_effect(set_effect_id, tables, trigger_index, errors);
-                check_room_trigger_flag(set_flag_id, tables, trigger_index, errors);
                 check_room_trigger_flag(req_flag_id, tables, trigger_index, errors);
                 check_room_trigger_flag(deny_flag_id, tables, trigger_index, errors);
+            }
+            RoomTriggerType::SetFlag { set_flag_id, on_effect_id }=> {
+                check_room_trigger_effect(set_flag_id, tables, trigger_index, errors);
+                check_room_trigger_effect(on_effect_id, tables, trigger_index, errors);
+            }
+            RoomTriggerType::SaveGame { on_effect_id }=> {
+                check_room_trigger_effect(on_effect_id, tables, trigger_index, errors);
             }
         }
     }

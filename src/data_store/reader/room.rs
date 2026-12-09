@@ -90,6 +90,7 @@ static TRIGGER_VALUE_TYPES: LazyLock<HashMap<String,ValueDefStruct>> = LazyLock:
             (String::from("dest_room"), ValueDef::AssetRef),
             (String::from("dest_trigger_id"), ValueDef::U16),
             (String::from("req_flag_id"), ValueDef::U16),
+            (String::from("deny_flag_id"), ValueDef::U16),
         ])),
 
         (String::from("player_spawn"), ValueDefStruct::new(vec![
@@ -111,8 +112,8 @@ static TRIGGER_VALUE_TYPES: LazyLock<HashMap<String,ValueDefStruct>> = LazyLock:
             (String::from("interact_prompt_id"), ValueDef::U16),
             (String::from("deny_prompt_id"), ValueDef::U16),
             (String::from("set_effect_id"), ValueDef::U16),
-            (String::from("set_flag_id"), ValueDef::U16),
             (String::from("req_flag_id"), ValueDef::U16),
+            (String::from("deny_flag_id"), ValueDef::U16),
             (String::from("req_collectable_id"), ValueDef::U16),
         ])),
 
@@ -120,8 +121,8 @@ static TRIGGER_VALUE_TYPES: LazyLock<HashMap<String,ValueDefStruct>> = LazyLock:
             (String::from("width"), ValueDef::U16),
             (String::from("height"), ValueDef::U16),
             (String::from("set_effect_id"), ValueDef::U16),
-            (String::from("set_flag_id"), ValueDef::U16),
             (String::from("req_flag_id"), ValueDef::U16),
+            (String::from("deny_flag_id"), ValueDef::U16),
             (String::from("req_collectable_id"), ValueDef::U16),
         ])),
 
@@ -151,7 +152,6 @@ static TRIGGER_VALUE_TYPES: LazyLock<HashMap<String,ValueDefStruct>> = LazyLock:
             (String::from("layer"), ValueDef::U8),
             (String::from("on_effect_id"), ValueDef::U16),
             (String::from("set_effect_id"), ValueDef::U16),
-            (String::from("set_flag_id"), ValueDef::U16),
         ])),
 
         (String::from("stop_animation"), ValueDefStruct::new(vec![
@@ -189,6 +189,7 @@ static TRIGGER_VALUE_TYPES: LazyLock<HashMap<String,ValueDefStruct>> = LazyLock:
             (String::from("get_upgrade_id"), ValueDef::U16),
             (String::from("set_effect_id"), ValueDef::U16),
             (String::from("req_flag_id"), ValueDef::U16),
+            (String::from("deny_flag_id"), ValueDef::U16),
         ])),
 
         (String::from("get_collectable"), ValueDefStruct::new(vec![
@@ -196,6 +197,7 @@ static TRIGGER_VALUE_TYPES: LazyLock<HashMap<String,ValueDefStruct>> = LazyLock:
             (String::from("interact_prompt_id"), ValueDef::U16),
             (String::from("set_effect_id"), ValueDef::U16),
             (String::from("req_flag_id"), ValueDef::U16),
+            (String::from("deny_flag_id"), ValueDef::U16),
         ])),
 
         (String::from("get_pickup"), ValueDefStruct::new(vec![
@@ -204,15 +206,23 @@ static TRIGGER_VALUE_TYPES: LazyLock<HashMap<String,ValueDefStruct>> = LazyLock:
             (String::from("value"), ValueDef::U16),
             (String::from("set_effect_id"), ValueDef::U16),
             (String::from("req_flag_id"), ValueDef::U16),
+            (String::from("deny_flag_id"), ValueDef::U16),
         ])),
 
         (String::from("on_load_room"), ValueDefStruct::new(vec![
             (String::from("set_effect_id"), ValueDef::U16),
-            (String::from("set_flag_id"), ValueDef::U16),
             (String::from("req_flag_id"), ValueDef::U16),
             (String::from("deny_flag_id"), ValueDef::U16),
         ])),
 
+        (String::from("set_flag"), ValueDefStruct::new(vec![
+            (String::from("set_flag_id"), ValueDef::U16),
+            (String::from("on_effect_id"), ValueDef::U16),
+        ])),
+
+        (String::from("save_game"), ValueDefStruct::new(vec![
+            (String::from("on_effect_id"), ValueDef::U16),
+        ])),
     ])
 });
 
@@ -350,12 +360,11 @@ fn conv_trigger_any(data: &ValueStruct, _project_data: &ProjectData) -> Result<R
 
 fn conv_trigger_door(data: &ValueStruct, project_data: &ProjectData) -> Result<RoomTriggerType> {
     let dest_room_ref = data.get_asset_ref("dest_room")?;
-    let dest_trigger_id = data.get_u16("dest_trigger_id")?;
-    let req_flag_id = data.get_u16("req_flag_id")?;
     Ok(RoomTriggerType::Door {
         dest_room_id: dest_room_ref.get_asset_id(project_data)?,
-        dest_trigger_id,
-        req_flag_id,
+        dest_trigger_id: data.get_u16("dest_trigger_id")?,
+        req_flag_id: data.get_u16("req_flag_id")?,
+        deny_flag_id: data.get_u16("deny_flag_id")?,
     })
 }
 
@@ -368,18 +377,14 @@ fn conv_trigger_player_spawn(data: &ValueStruct, _project_data: &ProjectData) ->
 
 fn conv_trigger_enemy_spawn(data: &ValueStruct, project_data: &ProjectData) -> Result<RoomTriggerType> {
     let enemy_ref = data.get_asset_ref("enemy")?;
-    let enemy_num = data.get_u16("enemy_num")?;
     let direction = data.get_u8("direction")?;
-    let on_effect_id = data.get_u16("on_effect_id")?;
-    let req_flag_id = data.get_u16("req_flag_id")?;
-    let deny_flag_id = data.get_u16("deny_flag_id")?;
     Ok(RoomTriggerType::EnemySpawn {
         enemy_id: enemy_ref.get_asset_id(project_data)?,
         direction: RoomEntityDirection::from(direction),
-        enemy_num,
-        on_effect_id,
-        req_flag_id,
-        deny_flag_id,
+        enemy_num: data.get_u16("enemy_num")?,
+        on_effect_id: data.get_u16("on_effect_id")?,
+        req_flag_id: data.get_u16("req_flag_id")?,
+        deny_flag_id: data.get_u16("deny_flag_id")?,
     })
 }
 
@@ -390,8 +395,8 @@ fn conv_trigger_wall_button(data: &ValueStruct, _project_data: &ProjectData) -> 
         interact_prompt_id: data.get_u16("interact_prompt_id")?,
         deny_prompt_id: data.get_u16("deny_prompt_id")?,
         set_effect_id: data.get_u16("set_effect_id")?,
-        set_flag_id: data.get_u16("set_flag_id")?,
         req_flag_id: data.get_u16("req_flag_id")?,
+        deny_flag_id: data.get_u16("deny_flag_id")?,
         req_collectable_id: data.get_u16("req_collectable_id")?,
     })
 }
@@ -401,8 +406,8 @@ fn conv_trigger_detector_button(data: &ValueStruct, _project_data: &ProjectData)
         width: data.get_u16("width")?,
         height: data.get_u16("height")?,
         set_effect_id: data.get_u16("set_effect_id")?,
-        set_flag_id: data.get_u16("set_flag_id")?,
         req_flag_id: data.get_u16("req_flag_id")?,
+        deny_flag_id: data.get_u16("deny_flag_id")?,
         req_collectable_id: data.get_u16("req_collectable_id")?,
     })
 }
@@ -446,7 +451,6 @@ fn conv_trigger_play_animation(data: &ValueStruct, project_data: &ProjectData) -
     let layer = data.get_u8("layer")?;
     let on_effect_id = data.get_u16("on_effect_id")?;
     let set_effect_id = data.get_u16("set_effect_id")?;
-    let set_flag_id = data.get_u16("set_flag_id")?;
     Ok(RoomTriggerType::PlayAnimation {
         anim_id: anim_ref.get_asset_id(project_data)?,
         anim_num,
@@ -454,7 +458,6 @@ fn conv_trigger_play_animation(data: &ValueStruct, project_data: &ProjectData) -
         layer: RoomTriggerAnimationLayer::from(layer),
         on_effect_id,
         set_effect_id,
-        set_flag_id,
     })
 }
 
@@ -509,6 +512,7 @@ fn conv_trigger_get_upgrade(data: &ValueStruct, _project_data: &ProjectData) -> 
         get_upgrade_id: data.get_u16("get_upgrade_id")?,
         set_effect_id: data.get_u16("set_effect_id")?,
         req_flag_id: data.get_u16("req_flag_id")?,
+        deny_flag_id: data.get_u16("deny_flag_id")?,
     })
 }
 
@@ -518,30 +522,39 @@ fn conv_trigger_get_collectable(data: &ValueStruct, _project_data: &ProjectData)
         interact_prompt_id: data.get_u16("interact_prompt_id")?,
         set_effect_id: data.get_u16("set_effect_id")?,
         req_flag_id: data.get_u16("req_flag_id")?,
+        deny_flag_id: data.get_u16("deny_flag_id")?,
     })
 }
 
 fn conv_trigger_get_pickup(data: &ValueStruct, _project_data: &ProjectData) -> Result<RoomTriggerType> {
-    let get_pickup_id = data.get_u16("get_pickup_id")?;
-    let respawn_delay = data.get_u16("respawn_delay")?;
-    let value = data.get_u16("value")?;
-    let set_effect_id = data.get_u16("set_effect_id")?;
-    let req_flag_id = data.get_u16("req_flag_id")?;
     Ok(RoomTriggerType::GetPickup {
-        get_pickup_id,
-        respawn_delay,
-        value,
-        set_effect_id,
-        req_flag_id,
+        get_pickup_id: data.get_u16("get_pickup_id")?,
+        respawn_delay: data.get_u16("respawn_delay")?,
+        value: data.get_u16("value")?,
+        set_effect_id: data.get_u16("set_effect_id")?,
+        req_flag_id: data.get_u16("req_flag_id")?,
+        deny_flag_id: data.get_u16("deny_flag_id")?,
     })
 }
 
 fn conv_trigger_on_load_room(data: &ValueStruct, _project_data: &ProjectData) -> Result<RoomTriggerType> {
     Ok(RoomTriggerType::OnLoadRoom {
         set_effect_id: data.get_u16("set_effect_id")?,
-        set_flag_id: data.get_u16("set_flag_id")?,
         req_flag_id: data.get_u16("req_flag_id")?,
         deny_flag_id: data.get_u16("deny_flag_id")?,
+    })
+}
+
+fn conv_trigger_set_flag(data: &ValueStruct, _project_data: &ProjectData) -> Result<RoomTriggerType> {
+    Ok(RoomTriggerType::SetFlag {
+        set_flag_id: data.get_u16("set_flag_id")?,
+        on_effect_id: data.get_u16("on_effect_id")?,
+    })
+}
+
+fn conv_trigger_save_game(data: &ValueStruct, _project_data: &ProjectData) -> Result<RoomTriggerType> {
+    Ok(RoomTriggerType::SaveGame {
+        on_effect_id: data.get_u16("on_effect_id")?,
     })
 }
 
@@ -591,6 +604,10 @@ fn conv_trigger(trigger: &ValueStruct, name: String, project_data: &ProjectData)
         conv_trigger_get_pickup(type_data, project_data)?
     } else if RoomTriggerTypeIdent::OnLoadRoom.matches_enum_ident(&trigger_type.name, prefix) {
         conv_trigger_on_load_room(type_data, project_data)?
+    } else if RoomTriggerTypeIdent::SetFlag.matches_enum_ident(&trigger_type.name, prefix) {
+        conv_trigger_set_flag(type_data, project_data)?
+    } else if RoomTriggerTypeIdent::SaveGame.matches_enum_ident(&trigger_type.name, prefix) {
+        conv_trigger_save_game(type_data, project_data)?
     } else {
         error(format!("unknown trigger type ident: {}", trigger_type.name), trigger_type.pos)?
     };

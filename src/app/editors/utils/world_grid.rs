@@ -390,6 +390,7 @@ impl WorldGridStore {
                     dest_room_id,
                     dest_trigger_id,
                     req_flag_id: u16::MAX,
+                    deny_flag_id: u16::MAX,
                 };
                 true
             } else {

@@ -23,7 +23,6 @@ pub struct EffectDisplay {
     pub layer: RoomTriggerAnimationLayer,
     pub anim: Animation,
     pub set_effect_id: u16,
-    pub set_flag_id: u16,
 }
 
 impl EffectDisplay {
@@ -43,13 +42,11 @@ impl EffectDisplay {
             layer,
             anim: Animation::with_anim_id(sprite_anim_id),
             set_effect_id: u16::MAX,
-            set_flag_id: u16::MAX,
         }
     }
 
-    pub fn at_end(mut self, set_effect_id: u16, set_flag_id: u16) -> Self {
+    pub fn at_end(mut self, set_effect_id: u16) -> Self {
         self.set_effect_id = set_effect_id;
-        self.set_flag_id = set_flag_id;
         self
     }
 
@@ -63,13 +60,8 @@ impl EffectDisplay {
         } else {
             true
         };
-        if ended {
-            if self.set_effect_id != u16::MAX {
-                game_state.actions.push(GameAction::ActivateEffect { effect_id: self.set_effect_id });
-            }
-            if self.set_flag_id != u16::MAX {
-                game_state.actions.push(GameAction::SetFlag { flag_id: self.set_flag_id });
-            }
+        if ended && self.set_effect_id != u16::MAX {
+            game_state.actions.push(GameAction::ActivateEffect { effect_id: self.set_effect_id });
         }
         ended
     }

@@ -220,16 +220,11 @@ impl GameState {
         enemies: &mut Vec<Enemy>,
     ) {
         for trigger in &game_assets.room.triggers {
-            if let RoomTriggerType::OnLoadRoom { set_effect_id, set_flag_id, req_flag_id, deny_flag_id } = trigger.trigger_type {
+            if let RoomTriggerType::OnLoadRoom { set_effect_id, req_flag_id, deny_flag_id } = trigger.trigger_type {
                 let has_flag_requirements = (req_flag_id == u16::MAX || self.is_flag_set(req_flag_id)) &&
                     (deny_flag_id == u16::MAX || ! self.is_flag_set(deny_flag_id));
-                if has_flag_requirements {
-                    if set_flag_id != u16::MAX {
-                        self.set_flag(set_flag_id, game_assets);
-                    }
-                    if set_effect_id != u16::MAX {
-                        self.activate_effect(set_effect_id, game_assets, enemies, false);
-                    }
+                if has_flag_requirements && set_effect_id != u16::MAX {
+                    self.activate_effect(set_effect_id, game_assets, enemies, false);
                 }
             }
         }
@@ -339,7 +334,6 @@ impl GameState {
                     layer,
                     on_effect_id,
                     set_effect_id,
-                    set_flag_id,
                 } if on_effect_id == effect_id => {
                     if ! aborting_cutscene {
                         self.actions.push(GameAction::PlayAnimation {
@@ -350,7 +344,6 @@ impl GameState {
                             direction,
                             layer,
                             set_effect_id,
-                            set_flag_id,
                         });
                     }
                 }
@@ -373,6 +366,10 @@ impl GameState {
 
                 RoomTriggerType::StopSfx { on_effect_id, .. } if on_effect_id == effect_id => {
                     self.actions.push(GameAction::StopSfx);
+                }
+
+                RoomTriggerType::SetFlag { set_flag_id, on_effect_id } if on_effect_id == effect_id => {
+                    self.actions.push(GameAction::SetFlag { flag_id: set_flag_id });
                 }
 
                 _ => {}

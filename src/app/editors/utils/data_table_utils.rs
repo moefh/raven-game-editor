@@ -251,42 +251,42 @@ impl DataTableReference {
 
 fn fix_removed_effect(effect_id: &mut u16, data_table_ref: DataTableReference, index: usize) {
     if data_table_ref == DataTableReference::Effects {
-        if *effect_id > index as u16 { *effect_id -= 1; }
+        if *effect_id > index as u16 && *effect_id != u16::MAX { *effect_id -= 1; }
         else if *effect_id == index as u16 { *effect_id = u16::MAX; }
     }
 }
 
 fn fix_removed_flag(flag_id: &mut u16, data_table_ref: DataTableReference, index: usize) {
     if data_table_ref == DataTableReference::Flags {
-        if *flag_id > index as u16 { *flag_id -= 1; }
+        if *flag_id > index as u16 && *flag_id != u16::MAX { *flag_id -= 1; }
         else if *flag_id == index as u16 { *flag_id = u16::MAX; }
     }
 }
 
 fn fix_removed_upgrade(upgrade_id: &mut u16, data_table_ref: DataTableReference, index: usize) {
     if data_table_ref == DataTableReference::Upgrades {
-        if *upgrade_id > index as u16 { *upgrade_id -= 1; }
+        if *upgrade_id > index as u16 && *upgrade_id != u16::MAX { *upgrade_id -= 1; }
         else if *upgrade_id == index as u16 { *upgrade_id = u16::MAX; }
     }
 }
 
 fn fix_removed_collectable(collectable_id: &mut u16, data_table_ref: DataTableReference, index: usize) {
     if data_table_ref == DataTableReference::Collectables {
-        if *collectable_id > index as u16 { *collectable_id -= 1; }
+        if *collectable_id > index as u16 && *collectable_id != u16::MAX { *collectable_id -= 1; }
         else if *collectable_id == index as u16 { *collectable_id = u16::MAX; }
     }
 }
 
 fn fix_removed_pickup(pickup_id: &mut u16, data_table_ref: DataTableReference, index: usize) {
     if data_table_ref == DataTableReference::Pickups {
-        if *pickup_id > index as u16 { *pickup_id -= 1; }
+        if *pickup_id > index as u16 && *pickup_id != u16::MAX { *pickup_id -= 1; }
         else if *pickup_id == index as u16 { *pickup_id = u16::MAX; }
     }
 }
 
 fn fix_removed_interact_prompt(prompt_id: &mut u16, data_table_ref: DataTableReference, index: usize) {
     if data_table_ref == DataTableReference::InteractPrompts {
-        if *prompt_id > index as u16 { *prompt_id -= 1; }
+        if *prompt_id > index as u16 && *prompt_id != u16::MAX { *prompt_id -= 1; }
         else if *prompt_id == index as u16 { *prompt_id = u16::MAX; }
     }
 }
@@ -324,22 +324,28 @@ pub fn fix_after_data_table_item_removed(
                     interact_prompt_id,
                     deny_prompt_id,
                     set_effect_id,
-                    set_flag_id,
                     req_flag_id,
+                    deny_flag_id,
                     req_collectable_id,
                     ..
                 } => {
                     fix_removed_interact_prompt(interact_prompt_id, data_table_ref, index);
                     fix_removed_interact_prompt(deny_prompt_id, data_table_ref, index);
                     fix_removed_effect(set_effect_id, data_table_ref, index);
-                    fix_removed_flag(set_flag_id, data_table_ref, index);
                     fix_removed_flag(req_flag_id, data_table_ref, index);
+                    fix_removed_flag(deny_flag_id, data_table_ref, index);
                     fix_removed_collectable(req_collectable_id, data_table_ref, index);
                 }
-                RoomTriggerType::DetectorButton { set_effect_id, set_flag_id, req_flag_id, req_collectable_id, .. } => {
+                RoomTriggerType::DetectorButton {
+                    set_effect_id,
+                    req_flag_id,
+                    deny_flag_id,
+                    req_collectable_id,
+                    ..
+                } => {
                     fix_removed_effect(set_effect_id, data_table_ref, index);
-                    fix_removed_flag(set_flag_id, data_table_ref, index);
                     fix_removed_flag(req_flag_id, data_table_ref, index);
+                    fix_removed_flag(deny_flag_id, data_table_ref, index);
                     fix_removed_collectable(req_collectable_id, data_table_ref, index);
                 }
                 RoomTriggerType::UnblockTiles { on_effect_id, .. } => {
@@ -354,10 +360,9 @@ pub fn fix_after_data_table_item_removed(
                 RoomTriggerType::RemoveEnemy { on_effect_id, .. } => {
                     fix_removed_effect(on_effect_id, data_table_ref, index);
                 }
-                RoomTriggerType::PlayAnimation { on_effect_id, set_effect_id, set_flag_id, .. } => {
+                RoomTriggerType::PlayAnimation { on_effect_id, set_effect_id, .. } => {
                     fix_removed_effect(on_effect_id, data_table_ref, index);
                     fix_removed_effect(set_effect_id, data_table_ref, index);
-                    fix_removed_flag(set_flag_id, data_table_ref, index);
                 }
                 RoomTriggerType::StopAnimation { on_effect_id, .. } => {
                     fix_removed_effect(on_effect_id, data_table_ref, index);
@@ -373,37 +378,78 @@ pub fn fix_after_data_table_item_removed(
                 RoomTriggerType::StopSfx { on_effect_id, .. } => {
                     fix_removed_effect(on_effect_id, data_table_ref, index);
                 }
-                RoomTriggerType::GetUpgrade { get_upgrade_id, set_effect_id, req_flag_id } => {
+                RoomTriggerType::GetUpgrade {
+                    get_upgrade_id,
+                    set_effect_id,
+                    req_flag_id,
+                    deny_flag_id,
+                } => {
                     fix_removed_upgrade(get_upgrade_id, data_table_ref, index);
                     fix_removed_effect(set_effect_id, data_table_ref, index);
                     fix_removed_flag(req_flag_id, data_table_ref, index);
+                    fix_removed_flag(deny_flag_id, data_table_ref, index);
                 }
-                RoomTriggerType::GetCollectable { get_collectable_id, interact_prompt_id, set_effect_id, req_flag_id } => {
+                RoomTriggerType::GetCollectable {
+                    get_collectable_id,
+                    interact_prompt_id,
+                    set_effect_id,
+                    req_flag_id,
+                    deny_flag_id,
+                } => {
                     fix_removed_collectable(get_collectable_id, data_table_ref, index);
                     fix_removed_interact_prompt(interact_prompt_id, data_table_ref, index);
                     fix_removed_effect(set_effect_id, data_table_ref, index);
                     fix_removed_flag(req_flag_id, data_table_ref, index);
+                    fix_removed_flag(deny_flag_id, data_table_ref, index);
                 }
-                RoomTriggerType::GetPickup { get_pickup_id, set_effect_id, req_flag_id, .. } => {
+                RoomTriggerType::GetPickup {
+                    get_pickup_id,
+                    set_effect_id,
+                    req_flag_id,
+                    deny_flag_id,
+                    ..
+                } => {
                     fix_removed_pickup(get_pickup_id, data_table_ref, index);
                     fix_removed_effect(set_effect_id, data_table_ref, index);
                     fix_removed_flag(req_flag_id, data_table_ref, index);
+                    fix_removed_flag(deny_flag_id, data_table_ref, index);
                 }
-                RoomTriggerType::Door { req_flag_id, .. } => {
+                RoomTriggerType::Door {
+                    req_flag_id,
+                    deny_flag_id,
+                    ..
+                } => {
                     fix_removed_flag(req_flag_id, data_table_ref, index);
+                    fix_removed_flag(deny_flag_id, data_table_ref, index);
                 }
-                RoomTriggerType::EnemySpawn { on_effect_id, req_flag_id, deny_flag_id, .. } => {
+                RoomTriggerType::EnemySpawn {
+                    on_effect_id,
+                    req_flag_id,
+                    deny_flag_id,
+                    ..
+                } => {
                     fix_removed_effect(on_effect_id, data_table_ref, index);
                     fix_removed_flag(req_flag_id, data_table_ref, index);
                     fix_removed_flag(deny_flag_id, data_table_ref, index);
                 }
-                RoomTriggerType::OnLoadRoom { set_effect_id, set_flag_id, req_flag_id, deny_flag_id } => {
+                RoomTriggerType::OnLoadRoom {
+                    set_effect_id,
+                    req_flag_id,
+                    deny_flag_id,
+                } => {
                     fix_removed_effect(set_effect_id, data_table_ref, index);
-                    fix_removed_flag(set_flag_id, data_table_ref, index);
                     fix_removed_flag(req_flag_id, data_table_ref, index);
                     fix_removed_flag(deny_flag_id, data_table_ref, index);
                 }
-                RoomTriggerType::Unknown {..} | RoomTriggerType::PlayerSpawn {..} => {
+                RoomTriggerType::SetFlag { set_flag_id, on_effect_id } => {
+                    fix_removed_flag(set_flag_id, data_table_ref, index);
+                    fix_removed_effect(on_effect_id, data_table_ref, index);
+                }
+                RoomTriggerType::SaveGame { on_effect_id } => {
+                    fix_removed_effect(on_effect_id, data_table_ref, index);
+                }
+                RoomTriggerType::Unknown {..} |
+                RoomTriggerType::PlayerSpawn {..} => {
                     // nothing to fix
                 }
             }
@@ -489,22 +535,28 @@ pub fn fix_after_data_table_items_swapped(
                     interact_prompt_id,
                     deny_prompt_id,
                     set_effect_id,
-                    set_flag_id,
                     req_flag_id,
+                    deny_flag_id,
                     req_collectable_id,
                     ..
                 } => {
                     fix_swapped_interact_prompt(interact_prompt_id, data_table_ref, index1, index2);
                     fix_swapped_interact_prompt(deny_prompt_id, data_table_ref, index1, index2);
                     fix_swapped_effect(set_effect_id, data_table_ref, index1, index2);
-                    fix_swapped_flag(set_flag_id, data_table_ref, index1, index2);
                     fix_swapped_flag(req_flag_id, data_table_ref, index1, index2);
+                    fix_swapped_flag(deny_flag_id, data_table_ref, index1, index2);
                     fix_swapped_collectable(req_collectable_id, data_table_ref, index1, index2);
                 }
-                RoomTriggerType::DetectorButton { set_effect_id, set_flag_id, req_flag_id, req_collectable_id, .. } => {
+                RoomTriggerType::DetectorButton {
+                    set_effect_id,
+                    req_flag_id,
+                    deny_flag_id,
+                    req_collectable_id,
+                    ..
+                } => {
                     fix_swapped_effect(set_effect_id, data_table_ref, index1, index2);
-                    fix_swapped_flag(set_flag_id, data_table_ref, index1, index2);
                     fix_swapped_flag(req_flag_id, data_table_ref, index1, index2);
+                    fix_swapped_flag(deny_flag_id, data_table_ref, index1, index2);
                     fix_swapped_collectable(req_collectable_id, data_table_ref, index1, index2);
                 }
                 RoomTriggerType::UnblockTiles { on_effect_id, .. } => {
@@ -519,15 +571,19 @@ pub fn fix_after_data_table_items_swapped(
                 RoomTriggerType::RemoveEnemy { on_effect_id, .. } => {
                     fix_swapped_effect(on_effect_id, data_table_ref, index1, index2);
                 }
-                RoomTriggerType::PlayAnimation { on_effect_id, set_effect_id, set_flag_id, .. } => {
+                RoomTriggerType::PlayAnimation { on_effect_id, set_effect_id, .. } => {
                     fix_swapped_effect(on_effect_id, data_table_ref, index1, index2);
                     fix_swapped_effect(set_effect_id, data_table_ref, index1, index2);
-                    fix_swapped_flag(set_flag_id, data_table_ref, index1, index2);
                 }
                 RoomTriggerType::StopAnimation { on_effect_id, .. } => {
-                    fix_swapped_flag(on_effect_id, data_table_ref, index1, index2);
+                    fix_swapped_effect(on_effect_id, data_table_ref, index1, index2);
                 }
-                RoomTriggerType::PlayCutscene { on_effect_id, req_flag_id, deny_flag_id, .. } => {
+                RoomTriggerType::PlayCutscene {
+                    on_effect_id,
+                    req_flag_id,
+                    deny_flag_id,
+                    ..
+                } => {
                     fix_swapped_effect(on_effect_id, data_table_ref, index1, index2);
                     fix_swapped_flag(req_flag_id, data_table_ref, index1, index2);
                     fix_swapped_flag(deny_flag_id, data_table_ref, index1, index2);
@@ -538,37 +594,73 @@ pub fn fix_after_data_table_items_swapped(
                 RoomTriggerType::StopSfx { on_effect_id, .. } => {
                     fix_swapped_effect(on_effect_id, data_table_ref, index1, index2);
                 }
-                RoomTriggerType::GetUpgrade { get_upgrade_id, set_effect_id, req_flag_id } => {
+                RoomTriggerType::GetUpgrade {
+                    get_upgrade_id,
+                    set_effect_id,
+                    req_flag_id,
+                    deny_flag_id,
+                } => {
                     fix_swapped_upgrade(get_upgrade_id, data_table_ref, index1, index2);
                     fix_swapped_effect(set_effect_id, data_table_ref, index1, index2);
                     fix_swapped_flag(req_flag_id, data_table_ref, index1, index2);
+                    fix_swapped_flag(deny_flag_id, data_table_ref, index1, index2);
                 }
-                RoomTriggerType::GetCollectable { get_collectable_id, interact_prompt_id, set_effect_id, req_flag_id } => {
+                RoomTriggerType::GetCollectable {
+                    get_collectable_id,
+                    interact_prompt_id,
+                    set_effect_id,
+                    req_flag_id,
+                    deny_flag_id,
+                } => {
                     fix_swapped_collectable(get_collectable_id, data_table_ref, index1, index2);
                     fix_swapped_interact_prompt(interact_prompt_id, data_table_ref, index1, index2);
                     fix_swapped_effect(set_effect_id, data_table_ref, index1, index2);
                     fix_swapped_flag(req_flag_id, data_table_ref, index1, index2);
+                    fix_swapped_flag(deny_flag_id, data_table_ref, index1, index2);
                 }
-                RoomTriggerType::GetPickup { get_pickup_id, set_effect_id, req_flag_id, .. } => {
+                RoomTriggerType::GetPickup {
+                    get_pickup_id,
+                    set_effect_id,
+                    req_flag_id,
+                    deny_flag_id,
+                    ..
+                } => {
                     fix_swapped_pickup(get_pickup_id, data_table_ref, index1, index2);
                     fix_swapped_effect(set_effect_id, data_table_ref, index1, index2);
                     fix_swapped_flag(req_flag_id, data_table_ref, index1, index2);
+                    fix_swapped_flag(deny_flag_id, data_table_ref, index1, index2);
                 }
-                RoomTriggerType::Door { req_flag_id, ..} => {
+                RoomTriggerType::Door {
+                    req_flag_id,
+                    deny_flag_id,
+                    ..
+                } => {
                     fix_swapped_flag(req_flag_id, data_table_ref, index1, index2);
+                    fix_swapped_flag(deny_flag_id, data_table_ref, index1, index2);
                 }
                 RoomTriggerType::EnemySpawn { on_effect_id, req_flag_id, deny_flag_id, ..} => {
                     fix_swapped_effect(on_effect_id, data_table_ref, index1, index2);
                     fix_swapped_flag(req_flag_id, data_table_ref, index1, index2);
                     fix_swapped_flag(deny_flag_id, data_table_ref, index1, index2);
                 }
-                RoomTriggerType::OnLoadRoom { set_effect_id, set_flag_id, req_flag_id, deny_flag_id } => {
+                RoomTriggerType::OnLoadRoom {
+                    set_effect_id,
+                    req_flag_id,
+                    deny_flag_id,
+                } => {
                     fix_swapped_effect(set_effect_id, data_table_ref, index1, index2);
-                    fix_swapped_flag(set_flag_id, data_table_ref, index1, index2);
                     fix_swapped_flag(req_flag_id, data_table_ref, index1, index2);
                     fix_swapped_flag(deny_flag_id, data_table_ref, index1, index2);
                 }
-                RoomTriggerType::Unknown {..} | RoomTriggerType::PlayerSpawn {..} => {
+                RoomTriggerType::SetFlag { set_flag_id, on_effect_id } => {
+                    fix_swapped_flag(set_flag_id, data_table_ref, index1, index2);
+                    fix_swapped_effect(on_effect_id, data_table_ref, index1, index2);
+                }
+                RoomTriggerType::SaveGame { on_effect_id } => {
+                    fix_swapped_effect(on_effect_id, data_table_ref, index1, index2);
+                }
+                RoomTriggerType::Unknown {..} |
+                RoomTriggerType::PlayerSpawn {..}  => {
                     // nothing to fix
                 }
             }

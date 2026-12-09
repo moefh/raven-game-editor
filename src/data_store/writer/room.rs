@@ -39,9 +39,25 @@ fn write_room_triggers(writer: &ProjectDataWriter, room: &Room, name_id: &str) -
         let enum_type_ident = RoomTriggerTypeIdent::from_trigger_type(&trg.trigger_type).enum_ident();
 
         writer.write("  {\n");
-        writer.write(format!("    {}_{}, {}, {}, {},\n", writer.ident.prefix_upper, enum_type_ident, trg.trigger_id, trg.x, trg.y));
+        writer.write(format!(
+            "    {}_{}, {}, {}, {},\n",
+            writer.ident.prefix_upper,
+            enum_type_ident,
+            trg.trigger_id,
+            trg.x,
+            trg.y,
+        ));
         match trg.trigger_type {
-            RoomTriggerType::Unknown { data0, data1, data2, data3, data4, data5, data6, data7 } => {
+            RoomTriggerType::Unknown {
+                data0,
+                data1,
+                data2,
+                data3,
+                data4,
+                data5,
+                data6,
+                data7,
+            } => {
                 writer.write(format!(
                     "    .any = {{ {}, {}, {}, {}, {}, {}, {}, {} }}\n",
                     data0,
@@ -54,21 +70,39 @@ fn write_room_triggers(writer: &ProjectDataWriter, room: &Room, name_id: &str) -
                     data7,
                 ));
             }
-            RoomTriggerType::Door { dest_room_id, dest_trigger_id, req_flag_id } => {
+            RoomTriggerType::Door {
+                dest_room_id,
+                dest_trigger_id,
+                req_flag_id,
+                deny_flag_id,
+            } => {
                 let dest_room_ident = writer.ident.get_asset_ident(DataAssetType::Room, dest_room_id)?;
                 writer.write(
                     format!(
-                        "    .door = {{ {}, {}, {} }}\n",
+                        "    .door = {{ {}, {}, {}, {} }}\n",
                         dest_room_ident,
                         dest_trigger_id,
-                        req_flag_id
+                        req_flag_id,
+                        deny_flag_id,
                     )
                 );
             }
-            RoomTriggerType::PlayerSpawn { direction } => {
-                writer.write(format!("    .player_spawn = {{ {} }}\n", direction.value()));
+            RoomTriggerType::PlayerSpawn {
+                direction,
+            } => {
+                writer.write(format!(
+                    "    .player_spawn = {{ {} }}\n",
+                    direction.value(),
+                ));
             }
-            RoomTriggerType::EnemySpawn { enemy_id, enemy_num, direction, on_effect_id, req_flag_id, deny_flag_id } => {
+            RoomTriggerType::EnemySpawn {
+                enemy_id,
+                enemy_num,
+                direction,
+                on_effect_id,
+                req_flag_id,
+                deny_flag_id,
+            } => {
                 let enemy_ident = writer.ident.get_asset_ident(DataAssetType::Enemy, enemy_id)?;
                 writer.write(
                     format!(
@@ -88,8 +122,8 @@ fn write_room_triggers(writer: &ProjectDataWriter, room: &Room, name_id: &str) -
                 interact_prompt_id,
                 deny_prompt_id,
                 set_effect_id,
-                set_flag_id,
                 req_flag_id,
+                deny_flag_id,
                 req_collectable_id,
             } => {
                 writer.write(format!(
@@ -99,29 +133,59 @@ fn write_room_triggers(writer: &ProjectDataWriter, room: &Room, name_id: &str) -
                     interact_prompt_id,
                     deny_prompt_id,
                     set_effect_id,
-                    set_flag_id,
                     req_flag_id,
+                    deny_flag_id,
                     req_collectable_id
                 ));
             }
-            RoomTriggerType::DetectorButton { width, height, set_effect_id, set_flag_id, req_flag_id, req_collectable_id } => {
+            RoomTriggerType::DetectorButton {
+                width,
+                height,
+                set_effect_id,
+                req_flag_id,
+                deny_flag_id,
+                req_collectable_id,
+            } => {
                 writer.write(format!(
                     "    .detector_button = {{ {}, {}, {}, {}, {}, {} }}\n",
                     width,
                     height,
                     set_effect_id,
-                    set_flag_id,
                     req_flag_id,
+                    deny_flag_id,
                     req_collectable_id
                 ));
             }
-            RoomTriggerType::UnblockTiles { width, height, on_effect_id } => {
-                writer.write(format!("    .unblock_tiles = {{ {}, {}, {} }}\n", width, height, on_effect_id));
+            RoomTriggerType::UnblockTiles {
+                width,
+                height,
+                on_effect_id,
+            } => {
+                writer.write(format!(
+                    "    .unblock_tiles = {{ {}, {}, {} }}\n",
+                    width,
+                    height,
+                    on_effect_id,
+                ));
             }
-            RoomTriggerType::DisableAnimation { width, height, on_effect_id } => {
-                writer.write(format!("    .disable_animation = {{ {}, {}, {} }}\n", width, height, on_effect_id));
+            RoomTriggerType::DisableAnimation {
+                width,
+                height,
+                on_effect_id,
+            } => {
+                writer.write(format!(
+                    "    .disable_animation = {{ {}, {}, {} }}\n",
+                    width,
+                    height,
+                    on_effect_id,
+                ));
             }
-            RoomTriggerType::ChangeTiles { map_index, tile_change_index, map_layer, on_effect_id } => {
+            RoomTriggerType::ChangeTiles {
+                map_index,
+                tile_change_index,
+                map_layer,
+                on_effect_id,
+            } => {
                 writer.write(format!(
                     "    .change_tiles = {{ {}, {}, {}, {} }}\n",
                     map_index,
@@ -130,30 +194,51 @@ fn write_room_triggers(writer: &ProjectDataWriter, room: &Room, name_id: &str) -
                     on_effect_id
                 ));
             }
-            RoomTriggerType::RemoveEnemy { enemy_num, on_effect_id } => {
-                writer.write(format!("    .remove_enemy = {{ {}, {} }}\n", enemy_num, on_effect_id));
+            RoomTriggerType::RemoveEnemy {
+                enemy_num,
+                on_effect_id,
+            } => {
+                writer.write(format!(
+                    "    .remove_enemy = {{ {}, {} }}\n",
+                    enemy_num,
+                    on_effect_id,
+                ));
             }
-            RoomTriggerType::PlayAnimation { anim_id, anim_num, direction, layer, on_effect_id, set_effect_id, set_flag_id } => {
+            RoomTriggerType::PlayAnimation {
+                anim_id,
+                anim_num,
+                direction,
+                layer,
+                on_effect_id,
+                set_effect_id,
+            } => {
                 let anim_ident = writer.ident.get_asset_ident(DataAssetType::SpriteAnimation, anim_id)?;
                 writer.write(format!(
-                    "    .play_animation = {{ {}, {}, {}, {}, {}, {}, {} }}\n",
+                    "    .play_animation = {{ {}, {}, {}, {}, {}, {} }}\n",
                     anim_ident,
                     anim_num,
                     direction.value(),
                     layer.value(),
                     on_effect_id,
                     set_effect_id,
-                    set_flag_id,
                 ));
             }
-            RoomTriggerType::StopAnimation { anim_num, on_effect_id } => {
+            RoomTriggerType::StopAnimation {
+                anim_num,
+                on_effect_id,
+            } => {
                 writer.write(format!(
                     "    .stop_animation = {{ {}, {} }}\n",
                     anim_num,
                     on_effect_id,
                 ));
             }
-            RoomTriggerType::PlayCutscene { cutscene_index, on_effect_id, req_flag_id, deny_flag_id } => {
+            RoomTriggerType::PlayCutscene {
+                cutscene_index,
+                on_effect_id,
+                req_flag_id,
+                deny_flag_id,
+            } => {
                 writer.write(format!(
                     "    .play_cutscene = {{ {}, {}, {}, {} }}\n",
                     cutscene_index,
@@ -162,7 +247,14 @@ fn write_room_triggers(writer: &ProjectDataWriter, room: &Room, name_id: &str) -
                     deny_flag_id,
                 ));
             }
-            RoomTriggerType::PlaySfx { sfx_id, sound_id, volume, pitch_shift, play_loop, on_effect_id } => {
+            RoomTriggerType::PlaySfx {
+                sfx_id,
+                sound_id,
+                volume,
+                pitch_shift,
+                play_loop,
+                on_effect_id,
+            } => {
                 let sfx_ident = writer.ident.get_asset_ident(DataAssetType::Sfx, sfx_id)?;
                 writer.write(format!(
                     "    .play_sfx = {{ {}, {}, {}, {}, {}, {} }}\n",
@@ -174,38 +266,92 @@ fn write_room_triggers(writer: &ProjectDataWriter, room: &Room, name_id: &str) -
                     on_effect_id,
                 ));
             }
-            RoomTriggerType::StopSfx { sound_id, on_effect_id } => {
-                writer.write(format!("    .stop_sfx = {{ {}, {} }}\n", sound_id, on_effect_id));
-            }
-            RoomTriggerType::GetUpgrade { get_upgrade_id, set_effect_id, req_flag_id } => {
-                writer.write(format!("    .get_upgrade = {{ {}, {}, {} }}\n", get_upgrade_id, set_effect_id, req_flag_id));
-            }
-            RoomTriggerType::GetCollectable { get_collectable_id, interact_prompt_id, set_effect_id, req_flag_id } => {
+            RoomTriggerType::StopSfx {
+                sound_id,
+                on_effect_id,
+            } => {
                 writer.write(format!(
-                    "    .get_collectable = {{ {}, {}, {}, {} }}\n",
+                    "    .stop_sfx = {{ {}, {} }}\n",
+                    sound_id,
+                    on_effect_id,
+                ));
+            }
+            RoomTriggerType::GetUpgrade {
+                get_upgrade_id,
+                set_effect_id,
+                req_flag_id,
+                deny_flag_id,
+            } => {
+                writer.write(format!(
+                    "    .get_upgrade = {{ {}, {}, {}, {} }}\n",
+                    get_upgrade_id,
+                    set_effect_id,
+                    req_flag_id,
+                    deny_flag_id,
+                ));
+            }
+            RoomTriggerType::GetCollectable {
+                get_collectable_id,
+                interact_prompt_id,
+                set_effect_id,
+                req_flag_id,
+                deny_flag_id,
+            } => {
+                writer.write(format!(
+                    "    .get_collectable = {{ {}, {}, {}, {}, {} }}\n",
                     get_collectable_id,
                     interact_prompt_id,
                     set_effect_id,
-                    req_flag_id
+                    req_flag_id,
+                    deny_flag_id,
                 ));
             }
-            RoomTriggerType::GetPickup { get_pickup_id, respawn_delay, value, set_effect_id, req_flag_id } => {
+            RoomTriggerType::GetPickup {
+                get_pickup_id,
+                respawn_delay,
+                value,
+                set_effect_id,
+                req_flag_id,
+                deny_flag_id,
+            } => {
                 writer.write(format!(
-                    "    .get_pickup = {{ {}, {}, {}, {}, {} }}\n",
+                    "    .get_pickup = {{ {}, {}, {}, {}, {}, {} }}\n",
                     get_pickup_id,
                     respawn_delay,
                     value,
                     set_effect_id,
                     req_flag_id,
+                    deny_flag_id,
                 ));
             }
-            RoomTriggerType::OnLoadRoom { set_effect_id, set_flag_id, req_flag_id, deny_flag_id } => {
+            RoomTriggerType::OnLoadRoom {
+                set_effect_id,
+                req_flag_id,
+                deny_flag_id,
+            } => {
                 writer.write(format!(
-                    "    .on_load_room = {{ {}, {}, {}, {} }}\n",
+                    "    .on_load_room = {{ {}, {}, {} }}\n",
                     set_effect_id,
-                    set_flag_id,
                     req_flag_id,
                     deny_flag_id,
+                ));
+            }
+            RoomTriggerType::SetFlag {
+                set_flag_id,
+                on_effect_id,
+            } => {
+                writer.write(format!(
+                    "    .set_flag = {{ {}, {} }}\n",
+                    set_flag_id,
+                    on_effect_id,
+                ));
+            }
+            RoomTriggerType::SaveGame {
+                on_effect_id,
+            } => {
+                writer.write(format!(
+                    "    .on_effect_id = {{ {} }}\n",
+                    on_effect_id,
                 ));
             }
         }

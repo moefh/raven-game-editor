@@ -342,48 +342,92 @@ impl Player {
         let player_anim = game_assets.char_anim;
         for trigger in &game_assets.room.triggers {
             match trigger.trigger_type {
-                RoomTriggerType::WallButton { width, height, set_effect_id, set_flag_id, req_flag_id, req_collectable_id, .. } => {
+                RoomTriggerType::WallButton {
+                    width,
+                    height,
+                    set_effect_id,
+                    req_flag_id,
+                    deny_flag_id,
+                    req_collectable_id,
+                    ..
+                } => {
                     if ! game_state.is_effect_activated(set_effect_id) {
                         let has_col_requirements = req_collectable_id == u16::MAX ||
-                            game_state.acquired_collectable_ids.contains(&req_collectable_id);
-                        let has_flag_requirements = req_flag_id == u16::MAX ||
-                            game_state.acquired_flag_ids.contains(&req_flag_id);
+                            game_state.is_collectable_set(req_collectable_id);
+                        let has_flag_requirements = (req_flag_id == u16::MAX || game_state.is_flag_set(req_flag_id)) &&
+                            (deny_flag_id == u16::MAX || ! game_state.is_flag_set(deny_flag_id));
                         if has_col_requirements && has_flag_requirements && pad.pressed(INTERACT_BUTTON) {
-                            let player_rect = CollisionRect::new(self.x, self.y, player_anim.clip_rect.w, player_anim.clip_rect.h);
-                            let trigger_rect = CollisionRect::new(trigger.x as i32, trigger.y as i32, width as i32, height as i32);
+                            let player_rect = CollisionRect::new(
+                                self.x,
+                                self.y,
+                                player_anim.clip_rect.w,
+                                player_anim.clip_rect.h,
+                            );
+                            let trigger_rect = CollisionRect::new(
+                                trigger.x as i32,
+                                trigger.y as i32,
+                                width as i32,
+                                height as i32,
+                            );
                             if player_rect.intersects_rect(&trigger_rect) {
                                 game_state.activate_effect(set_effect_id, game_assets, enemies, false);
-                                if set_flag_id != u16::MAX && ! game_state.acquired_flag_ids.contains(&set_flag_id) {
-                                    game_state.set_flag(set_flag_id, game_assets);
-                                }
                             }
                         }
                     }
                 }
-                RoomTriggerType::DetectorButton { width, height, set_effect_id, set_flag_id, req_flag_id, req_collectable_id } => {
+                RoomTriggerType::DetectorButton {
+                    width,
+                    height,
+                    set_effect_id,
+                    req_flag_id,
+                    deny_flag_id,
+                    req_collectable_id,
+                } => {
                     if ! game_state.is_effect_activated(set_effect_id) {
                         let has_col_requirements = req_collectable_id == u16::MAX ||
-                            game_state.acquired_collectable_ids.contains(&req_collectable_id);
-                        let has_flag_requirements = req_flag_id == u16::MAX ||
-                            game_state.acquired_flag_ids.contains(&req_flag_id);
+                            game_state.is_collectable_set(req_collectable_id);
+                        let has_flag_requirements = (req_flag_id == u16::MAX || game_state.is_flag_set(req_flag_id)) &&
+                            (deny_flag_id == u16::MAX || ! game_state.is_flag_set(deny_flag_id));
                         if has_col_requirements && has_flag_requirements {
-                            let player_rect = CollisionRect::new(self.x, self.y, player_anim.clip_rect.w, player_anim.clip_rect.h);
-                            let trigger_rect = CollisionRect::new(trigger.x as i32, trigger.y as i32, width as i32, height as i32);
+                            let player_rect = CollisionRect::new(
+                                self.x,
+                                self.y,
+                                player_anim.clip_rect.w,
+                                player_anim.clip_rect.h,
+                            );
+                            let trigger_rect = CollisionRect::new(
+                                trigger.x as i32,
+                                trigger.y as i32,
+                                width as i32,
+                                height as i32,
+                            );
                             if player_rect.intersects_rect(&trigger_rect) {
                                 game_state.activate_effect(set_effect_id, game_assets, enemies, false);
-                                if set_flag_id != u16::MAX && ! game_state.acquired_flag_ids.contains(&set_flag_id) {
-                                    game_state.set_flag(set_flag_id, game_assets);
-                                }
                             }
                         }
                     }
                 }
-                RoomTriggerType::GetUpgrade { get_upgrade_id, set_effect_id, req_flag_id } => {
-                    let has_flag_requirements = req_flag_id == u16::MAX ||
-                        game_state.acquired_flag_ids.contains(&req_flag_id);
-                    if has_flag_requirements && ! game_state.acquired_upgrade_ids.contains(&get_upgrade_id) {
-                        let player_rect = CollisionRect::new(self.x, self.y, player_anim.clip_rect.w, player_anim.clip_rect.h);
-                        let trigger_rect = CollisionRect::new(trigger.x as i32, trigger.y as i32, 16, 16);
+                RoomTriggerType::GetUpgrade {
+                    get_upgrade_id,
+                    set_effect_id,
+                    req_flag_id,
+                    deny_flag_id,
+                } => {
+                    let has_flag_requirements = (req_flag_id == u16::MAX || game_state.is_flag_set(req_flag_id)) &&
+                        (deny_flag_id == u16::MAX || ! game_state.is_flag_set(deny_flag_id));
+                    if has_flag_requirements && ! game_state.is_upgrade_set(get_upgrade_id) {
+                        let player_rect = CollisionRect::new(
+                            self.x,
+                            self.y,
+                            player_anim.clip_rect.w,
+                            player_anim.clip_rect.h,
+                        );
+                        let trigger_rect = CollisionRect::new(
+                            trigger.x as i32,
+                            trigger.y as i32,
+                            16,
+                            16,
+                        );
                         if player_rect.intersects_rect(&trigger_rect) {
                             game_state.get_upgrade(get_upgrade_id, game_assets);
                             if set_effect_id != u16::MAX {
@@ -392,12 +436,28 @@ impl Player {
                         }
                     }
                 }
-                RoomTriggerType::GetCollectable { get_collectable_id, set_effect_id, req_flag_id, .. } if pad.pressed(INTERACT_BUTTON) => {
-                    let has_flag_requirements = req_flag_id == u16::MAX ||
-                        game_state.acquired_flag_ids.contains(&req_flag_id);
+                RoomTriggerType::GetCollectable {
+                    get_collectable_id,
+                    set_effect_id,
+                    req_flag_id,
+                    deny_flag_id,
+                    ..
+                } if pad.pressed(INTERACT_BUTTON) => {
+                    let has_flag_requirements = (req_flag_id == u16::MAX || game_state.is_flag_set(req_flag_id)) &&
+                        (deny_flag_id == u16::MAX || ! game_state.is_flag_set(deny_flag_id));
                     if has_flag_requirements {
-                        let player_rect = CollisionRect::new(self.x, self.y, player_anim.clip_rect.w, player_anim.clip_rect.h);
-                        let trigger_rect = CollisionRect::new(trigger.x as i32, trigger.y as i32, 16, 16);
+                        let player_rect = CollisionRect::new(
+                            self.x,
+                            self.y,
+                            player_anim.clip_rect.w,
+                            player_anim.clip_rect.h,
+                        );
+                        let trigger_rect = CollisionRect::new(
+                            trigger.x as i32,
+                            trigger.y as i32,
+                            16,
+                            16,
+                        );
                         if player_rect.intersects_rect(&trigger_rect) {
                             game_state.get_collectable(get_collectable_id, game_assets);
                             if set_effect_id != u16::MAX {
@@ -406,12 +466,29 @@ impl Player {
                         }
                     }
                 }
-                RoomTriggerType::GetPickup { respawn_delay, get_pickup_id, value, set_effect_id, req_flag_id } => {
-                    let has_flag_requirements = req_flag_id == u16::MAX ||
-                        game_state.acquired_flag_ids.contains(&req_flag_id);
+                RoomTriggerType::GetPickup {
+                    respawn_delay,
+                    get_pickup_id,
+                    value,
+                    set_effect_id,
+                    req_flag_id,
+                    deny_flag_id,
+                } => {
+                    let has_flag_requirements = (req_flag_id == u16::MAX || game_state.is_flag_set(req_flag_id)) &&
+                        (deny_flag_id == u16::MAX || ! game_state.is_flag_set(deny_flag_id));
                     if has_flag_requirements {
-                        let player_rect = CollisionRect::new(self.x, self.y, player_anim.clip_rect.w, player_anim.clip_rect.h);
-                        let trigger_rect = CollisionRect::new(trigger.x as i32, trigger.y as i32, 16, 16);
+                        let player_rect = CollisionRect::new(
+                            self.x,
+                            self.y,
+                            player_anim.clip_rect.w,
+                            player_anim.clip_rect.h,
+                        );
+                        let trigger_rect = CollisionRect::new(
+                            trigger.x as i32,
+                            trigger.y as i32,
+                            16,
+                            16,
+                        );
                         if game_state.is_pickup_available(trigger.trigger_id) && player_rect.intersects_rect(&trigger_rect) {
                             game_state.get_pickup(trigger.trigger_id, respawn_delay, game_assets);
                             if game_assets.player_char.health_pickup_id == get_pickup_id {

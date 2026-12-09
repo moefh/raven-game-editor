@@ -164,7 +164,6 @@ pub enum GameAction {
         direction: RoomEntityDirection,
         layer: RoomTriggerAnimationLayer,
         set_effect_id: u16,
-        set_flag_id: u16,
     },
     StopAnimation {
         anim_num: u16,
@@ -326,7 +325,7 @@ impl GameTest {
             GameAction::PlayCutscene { cutscene_index } => {
                 self.cutscene.load(*cutscene_index as usize);
             }
-            GameAction::PlayAnimation { anim_id, anim_num, direction, layer, x, y, set_effect_id, set_flag_id } => {
+            GameAction::PlayAnimation { anim_id, anim_num, direction, layer, x, y, set_effect_id } => {
                 self.fx_display.push(
                     EffectDisplay::new(
                         *x,
@@ -335,7 +334,7 @@ impl GameTest {
                         Direction::from_room_entity(*direction),
                         *layer,
                         *anim_id,
-                    ).at_end(*set_effect_id, *set_flag_id)
+                    ).at_end(*set_effect_id)
                 );
             }
             GameAction::StopAnimation { anim_num } => {
@@ -513,18 +512,20 @@ impl GameTest {
     ) {
         for trigger in &game_assets.room.triggers {
             match trigger.trigger_type {
-                RoomTriggerType::GetUpgrade { get_upgrade_id, req_flag_id, .. } => {
-                    let has_flag_requirements = req_flag_id == u16::MAX || self.state.is_flag_set(req_flag_id);
+                RoomTriggerType::GetUpgrade { get_upgrade_id, req_flag_id, deny_flag_id, .. } => {
+                    let has_flag_requirements = (req_flag_id == u16::MAX || self.state.is_flag_set(req_flag_id)) &&
+                        (deny_flag_id == u16::MAX || ! self.state.is_flag_set(deny_flag_id));
                     if has_flag_requirements &&
-                        ! self.state.acquired_upgrade_ids.contains(&get_upgrade_id) &&
+                        ! self.state.is_upgrade_set(get_upgrade_id) &&
                         let Some(item) = game_assets.store.tables.upgrade.items.get(get_upgrade_id as usize) &&
                         let Some(sprite) = game_assets.store.assets.sprites.get(&item.sprite_id) {
                             draw_sprite(ui, wc, sprite, 0, trigger.x, trigger.y, draw_info);
                         }
                 }
 
-                RoomTriggerType::GetCollectable { get_collectable_id, req_flag_id, .. } => {
-                    let has_flag_requirements = req_flag_id == u16::MAX || self.state.is_flag_set(req_flag_id);
+                RoomTriggerType::GetCollectable { get_collectable_id, req_flag_id, deny_flag_id, .. } => {
+                    let has_flag_requirements = (req_flag_id == u16::MAX || self.state.is_flag_set(req_flag_id)) &&
+                        (deny_flag_id == u16::MAX || ! self.state.is_flag_set(deny_flag_id));
                     if has_flag_requirements &&
                         ! self.state.is_collectable_set(get_collectable_id) &&
                         let Some(item) = game_assets.store.tables.collectable.items.get(get_collectable_id as usize) &&
@@ -533,8 +534,11 @@ impl GameTest {
                         }
                 }
 
-                RoomTriggerType::GetPickup { get_pickup_id, .. } => {
-                    if self.state.acquired_pickups.get(&trigger.trigger_id).unwrap_or(&u16::MAX) == &0 &&
+                RoomTriggerType::GetPickup { get_pickup_id, req_flag_id, deny_flag_id, .. } => {
+                    let has_flag_requirements = (req_flag_id == u16::MAX || self.state.is_flag_set(req_flag_id)) &&
+                        (deny_flag_id == u16::MAX || ! self.state.is_flag_set(deny_flag_id));
+                    if has_flag_requirements &&
+                        self.state.acquired_pickups.get(&trigger.trigger_id).unwrap_or(&u16::MAX) == &0 &&
                         let Some(item) = game_assets.store.tables.pickup.items.get(get_pickup_id as usize) &&
                         let Some(sprite) = game_assets.store.assets.sprites.get(&item.sprite_id) {
                             draw_sprite(ui, wc, sprite, 0, trigger.x, trigger.y, draw_info);

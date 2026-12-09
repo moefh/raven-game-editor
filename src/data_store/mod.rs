@@ -513,9 +513,11 @@ impl AssetCollection {
                     RoomTriggerType::ChangeTiles {..} |
                     RoomTriggerType::RemoveEnemy {..} |
                     RoomTriggerType::PlayCutscene {..} |
-                    RoomTriggerType::OnLoadRoom {..} |
                     RoomTriggerType::StopAnimation {..} |
-                    RoomTriggerType::StopSfx {..} => { false }
+                    RoomTriggerType::StopSfx {..} |
+                    RoomTriggerType::OnLoadRoom {..} |
+                    RoomTriggerType::SetFlag {..} |
+                    RoomTriggerType::SaveGame {..} => { false }
 
                     RoomTriggerType::EnemySpawn { enemy_id, .. } => { enemy_id == id }
                     RoomTriggerType::Door { dest_room_id, .. } => { dest_room_id == id && room.asset.id != id }

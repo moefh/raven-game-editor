@@ -72,13 +72,10 @@ impl RoomSize {
 #[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 pub enum RoomTriggerTypeSel {
     Unknown,
-    OnLoadRoom,
-    PlayCutscene,
-    PlayerSpawn,
-    Door,
-    EnemySpawn,
     WallButton,
     DetectorButton,
+    SaveGame,
+    SetFlag,
     UnblockTiles,
     DisableAnimation,
     ChangeTiles,
@@ -90,6 +87,11 @@ pub enum RoomTriggerTypeSel {
     GetUpgrade,
     GetCollectable,
     GetPickup,
+    Door,
+    PlayerSpawn,
+    EnemySpawn,
+    PlayCutscene,
+    OnLoadRoom,
 }
 
 impl RoomTriggerTypeSel {
@@ -97,6 +99,7 @@ impl RoomTriggerTypeSel {
         [
             RoomTriggerTypeSel::Unknown,
             RoomTriggerTypeSel::Door,
+            RoomTriggerTypeSel::SetFlag,
             RoomTriggerTypeSel::PlayerSpawn,
             RoomTriggerTypeSel::EnemySpawn,
             RoomTriggerTypeSel::WallButton,
@@ -113,6 +116,7 @@ impl RoomTriggerTypeSel {
             RoomTriggerTypeSel::GetUpgrade,
             RoomTriggerTypeSel::GetCollectable,
             RoomTriggerTypeSel::GetPickup,
+            RoomTriggerTypeSel::SaveGame,
             RoomTriggerTypeSel::OnLoadRoom,
         ].into_iter()
     }
@@ -138,6 +142,8 @@ impl RoomTriggerTypeSel {
             RoomTriggerType::GetCollectable {..} => { RoomTriggerTypeSel::GetCollectable }
             RoomTriggerType::GetPickup {..} => { RoomTriggerTypeSel::GetPickup }
             RoomTriggerType::OnLoadRoom {..} => { RoomTriggerTypeSel::OnLoadRoom }
+            RoomTriggerType::SetFlag {..} => { RoomTriggerTypeSel::SetFlag }
+            RoomTriggerType::SaveGame {..} => { RoomTriggerTypeSel::SaveGame }
         }
     }
 
@@ -157,7 +163,9 @@ impl RoomTriggerTypeSel {
                 true
             }
             RoomTriggerTypeSel::PlayerSpawn if ! matches!(trigger_type, RoomTriggerType::PlayerSpawn {..}) => {
-                *trigger_type = RoomTriggerType::PlayerSpawn { direction: RoomEntityDirection::Right };
+                *trigger_type = RoomTriggerType::PlayerSpawn {
+                    direction: RoomEntityDirection::Right,
+                };
                 true
             }
             RoomTriggerTypeSel::EnemySpawn if ! matches!(trigger_type, RoomTriggerType::EnemySpawn {..}) => {
@@ -177,7 +185,12 @@ impl RoomTriggerTypeSel {
             }
             RoomTriggerTypeSel::Door if ! matches!(trigger_type, RoomTriggerType::Door {..}) => {
                 if let Some(room_id) = asset_ids.rooms.get_first() {
-                    *trigger_type = RoomTriggerType::Door { dest_room_id: room_id, dest_trigger_id: 0, req_flag_id: u16::MAX };
+                    *trigger_type = RoomTriggerType::Door {
+                        dest_room_id: room_id,
+                        dest_trigger_id: 0,
+                        req_flag_id: u16::MAX,
+                        deny_flag_id: u16::MAX,
+                    };
                     true
                 } else {
                     false
@@ -190,8 +203,8 @@ impl RoomTriggerTypeSel {
                     interact_prompt_id: u16::MAX,
                     deny_prompt_id: u16::MAX,
                     set_effect_id: u16::MAX,
-                    set_flag_id: u16::MAX,
                     req_flag_id: u16::MAX,
+                    deny_flag_id: u16::MAX,
                     req_collectable_id: u16::MAX,
                 };
                 true
@@ -201,8 +214,8 @@ impl RoomTriggerTypeSel {
                     width: 16,
                     height: 16,
                     set_effect_id: u16::MAX,
-                    set_flag_id: u16::MAX,
                     req_flag_id: u16::MAX,
+                    deny_flag_id: u16::MAX,
                     req_collectable_id: u16::MAX,
                 };
                 true
@@ -248,7 +261,6 @@ impl RoomTriggerTypeSel {
                         layer: RoomTriggerAnimationLayer::Foreground,
                         on_effect_id: u16::MAX,
                         set_effect_id: u16::MAX,
-                        set_flag_id: u16::MAX,
                     };
                     true
                 } else {
@@ -298,6 +310,7 @@ impl RoomTriggerTypeSel {
                     get_upgrade_id: u16::MAX,
                     set_effect_id: u16::MAX,
                     req_flag_id: u16::MAX,
+                    deny_flag_id: u16::MAX,
                 };
                 true
             }
@@ -307,6 +320,7 @@ impl RoomTriggerTypeSel {
                     interact_prompt_id: u16::MAX,
                     set_effect_id: u16::MAX,
                     req_flag_id: u16::MAX,
+                    deny_flag_id: u16::MAX,
                 };
                 true
             }
@@ -317,15 +331,28 @@ impl RoomTriggerTypeSel {
                     value: 0,
                     set_effect_id: u16::MAX,
                     req_flag_id: u16::MAX,
+                    deny_flag_id: u16::MAX,
                 };
                 true
             }
             RoomTriggerTypeSel::OnLoadRoom if ! matches!(trigger_type, RoomTriggerType::OnLoadRoom {..}) => {
                 *trigger_type = RoomTriggerType::OnLoadRoom {
                     set_effect_id: u16::MAX,
-                    set_flag_id: u16::MAX,
                     req_flag_id: u16::MAX,
                     deny_flag_id: u16::MAX,
+                };
+                true
+            }
+            RoomTriggerTypeSel::SetFlag if ! matches!(trigger_type, RoomTriggerType::SetFlag {..}) => {
+                *trigger_type = RoomTriggerType::SetFlag {
+                    set_flag_id: u16::MAX,
+                    on_effect_id: u16::MAX,
+                };
+                true
+            }
+            RoomTriggerTypeSel::SaveGame if ! matches!(trigger_type, RoomTriggerType::SaveGame {..}) => {
+                *trigger_type = RoomTriggerType::SaveGame {
+                    on_effect_id: u16::MAX,
                 };
                 true
             }
@@ -337,6 +364,7 @@ impl RoomTriggerTypeSel {
         match self {
             RoomTriggerTypeSel::Unknown => { "any" }
             RoomTriggerTypeSel::Door => { "door" }
+            RoomTriggerTypeSel::SetFlag => { "set flag" }
             RoomTriggerTypeSel::PlayerSpawn => { "player spawn" }
             RoomTriggerTypeSel::EnemySpawn => { "enemy spawn" }
             RoomTriggerTypeSel::WallButton => { "wall button" }
@@ -354,6 +382,7 @@ impl RoomTriggerTypeSel {
             RoomTriggerTypeSel::GetCollectable => { "collectable" }
             RoomTriggerTypeSel::GetPickup => { "pickup" }
             RoomTriggerTypeSel::OnLoadRoom => { "on load room" }
+            RoomTriggerTypeSel::SaveGame => { "save game" }
         }
     }
 }

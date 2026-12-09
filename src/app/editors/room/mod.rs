@@ -104,9 +104,11 @@ fn get_trigger_image(trigger: &RoomTrigger) -> egui::ImageSource<'static> {
         RoomTriggerType::RemoveEnemy {..} => { IMAGES.enemy }
         RoomTriggerType::WallButton {..} => { IMAGES.switch }
         RoomTriggerType::DetectorButton {..} => { IMAGES.switch }
+        RoomTriggerType::SetFlag {..} => { IMAGES.room_effect }
         RoomTriggerType::UnblockTiles {..} => { IMAGES.room_effect }
         RoomTriggerType::DisableAnimation {..} => { IMAGES.room_effect }
         RoomTriggerType::ChangeTiles {..} => { IMAGES.room_effect }
+        RoomTriggerType::SaveGame {..} => { IMAGES.room_effect }
         RoomTriggerType::PlayAnimation {..} => { IMAGES.animation }
         RoomTriggerType::StopAnimation {..} => { IMAGES.animation }
         RoomTriggerType::PlayCutscene {..} => { IMAGES.cutscene }
@@ -939,7 +941,16 @@ impl Editor {
         ui.end_row();
 
         match &mut trigger.trigger_type {
-            RoomTriggerType::Unknown { data0, data1, data2, data3, data4, data5, data6, data7 } => {
+            RoomTriggerType::Unknown {
+                data0,
+                data1,
+                data2,
+                data3,
+                data4,
+                data5,
+                data6,
+                data7,
+            } => {
                 ui.label("Data0:"); ui.add(egui::DragValue::new(data0).speed(1.0).range(0..=u16::MAX)); ui.end_row();
                 ui.label("Data1:"); ui.add(egui::DragValue::new(data1).speed(1.0).range(0..=u16::MAX)); ui.end_row();
                 ui.label("Data2:"); ui.add(egui::DragValue::new(data2).speed(1.0).range(0..=u16::MAX)); ui.end_row();
@@ -950,13 +961,22 @@ impl Editor {
                 ui.label("Data7:"); ui.add(egui::DragValue::new(data7).speed(1.0).range(0..=u16::MAX)); ui.end_row();
             }
 
-            RoomTriggerType::PlayerSpawn { direction } => {
+            RoomTriggerType::PlayerSpawn {
+                direction,
+            } => {
                 ui.label("Dir:");
                 self.show_direction_editor(ui, "player_spawn_direction", direction);
                 ui.end_row();
             }
 
-            RoomTriggerType::EnemySpawn { enemy_id, enemy_num, direction, on_effect_id, req_flag_id, deny_flag_id } => {
+            RoomTriggerType::EnemySpawn {
+                enemy_id,
+                enemy_num,
+                direction,
+                on_effect_id,
+                req_flag_id,
+                deny_flag_id,
+            } => {
                 ui.label("On Effect:");
                 self.show_effect_id_editor(ui, "enemy_spawn_on_effect_id", on_effect_id, &assets.tables.effect);
                 ui.end_row();
@@ -988,7 +1008,12 @@ impl Editor {
                 ui.end_row();
             }
 
-            RoomTriggerType::Door { dest_room_id, dest_trigger_id, req_flag_id } => {
+            RoomTriggerType::Door {
+                dest_room_id,
+                dest_trigger_id,
+                req_flag_id,
+                deny_flag_id,
+            } => {
                 ui.label("To room:");
                 let cur_room_name = match assets.room_names.get(dest_room_id) {
                     Some(name) => { name }
@@ -1012,6 +1037,10 @@ impl Editor {
                 ui.label("Req Flag:");
                 self.show_effect_id_editor(ui, "door_req_flag_id", req_flag_id, &assets.tables.flag);
                 ui.end_row();
+
+                ui.label("Deny Flag:");
+                self.show_effect_id_editor(ui, "door_deny_flag_id", deny_flag_id, &assets.tables.flag);
+                ui.end_row();
             }
 
             RoomTriggerType::WallButton {
@@ -1020,8 +1049,8 @@ impl Editor {
                 interact_prompt_id,
                 deny_prompt_id,
                 set_effect_id,
-                set_flag_id,
                 req_flag_id,
+                deny_flag_id,
                 req_collectable_id
             } => {
                 ui.label("OK Prompt:");
@@ -1036,6 +1065,10 @@ impl Editor {
                 self.show_effect_id_editor(ui, "wall_button_req_flag_id", req_flag_id, &assets.tables.flag);
                 ui.end_row();
 
+                ui.label("Deny Flag:");
+                self.show_effect_id_editor(ui, "wall_button_deny_flag_id", deny_flag_id, &assets.tables.flag);
+                ui.end_row();
+
                 ui.label("Req Item:");
                 self.show_item_id_editor(ui, "wall_button_req_collectable_id", req_collectable_id, &assets.tables.collectable);
                 ui.end_row();
@@ -1044,10 +1077,6 @@ impl Editor {
                 self.show_effect_id_editor(ui, "wall_button_effect_id", set_effect_id, &assets.tables.effect);
                 ui.end_row();
 
-                ui.label("Set Flag:");
-                self.show_effect_id_editor(ui, "wall_button_flag_id", set_flag_id, &assets.tables.flag);
-                ui.end_row();
-
                 ui.label("Width:");
                 ui.add(egui::DragValue::new(width).speed(1.0).range(0..=u16::MAX));
                 ui.end_row();
@@ -1057,23 +1086,30 @@ impl Editor {
                 ui.end_row();
             }
 
-            RoomTriggerType::DetectorButton { width, height, set_effect_id, set_flag_id, req_flag_id, req_collectable_id } => {
+            RoomTriggerType::DetectorButton {
+                width,
+                height,
+                set_effect_id,
+                req_flag_id,
+                deny_flag_id,
+                req_collectable_id,
+            } => {
+                ui.label("Set Effect:");
+                self.show_effect_id_editor(ui, "detector_button_effect_id", set_effect_id, &assets.tables.effect);
+                ui.end_row();
+
                 ui.label("Req Flag:");
                 self.show_effect_id_editor(ui, "detector_button_req_flag_id", req_flag_id, &assets.tables.flag);
+                ui.end_row();
+
+                ui.label("Deny Flag:");
+                self.show_effect_id_editor(ui, "detector_button_deny_flag_id", deny_flag_id, &assets.tables.flag);
                 ui.end_row();
 
                 ui.label("Req Item:");
                 self.show_item_id_editor(ui, "detector_button_req_collectable_id", req_collectable_id, &assets.tables.collectable);
                 ui.end_row();
 
-                ui.label("Set Effect:");
-                self.show_effect_id_editor(ui, "detector_button_effect_id", set_effect_id, &assets.tables.effect);
-                ui.end_row();
-
-                ui.label("Set Flag:");
-                self.show_effect_id_editor(ui, "detector_button_flag_id", set_flag_id, &assets.tables.flag);
-                ui.end_row();
-
                 ui.label("Width:");
                 ui.add(egui::DragValue::new(width).speed(1.0).range(0..=u16::MAX));
                 ui.end_row();
@@ -1083,7 +1119,11 @@ impl Editor {
                 ui.end_row();
             }
 
-            RoomTriggerType::UnblockTiles { width, height, on_effect_id } => {
+            RoomTriggerType::UnblockTiles {
+                width,
+                height,
+                on_effect_id,
+            } => {
                 ui.label("On Effect:");
                 self.show_effect_id_editor(ui, "unblock_tiles_on_effect_id", on_effect_id, &assets.tables.effect);
                 ui.end_row();
@@ -1097,7 +1137,11 @@ impl Editor {
                 ui.end_row();
             }
 
-            RoomTriggerType::DisableAnimation { width, height, on_effect_id } => {
+            RoomTriggerType::DisableAnimation {
+                width,
+                height,
+                on_effect_id,
+            } => {
                 ui.label("On Effect:");
                 self.show_effect_id_editor(ui, "disable_animation_on_effect_id", on_effect_id, &assets.tables.effect);
                 ui.end_row();
@@ -1111,7 +1155,12 @@ impl Editor {
                 ui.end_row();
             }
 
-            RoomTriggerType::ChangeTiles { map_index, tile_change_index, map_layer, on_effect_id } => {
+            RoomTriggerType::ChangeTiles {
+                map_index,
+                tile_change_index,
+                map_layer,
+                on_effect_id,
+            } => {
                 ui.label("On Effect:");
                 self.show_effect_id_editor(ui, "change_tiles_on_effect_id", on_effect_id, &assets.tables.effect);
                 ui.end_row();
@@ -1133,7 +1182,10 @@ impl Editor {
                 ui.end_row();
             }
 
-            RoomTriggerType::RemoveEnemy { enemy_num, on_effect_id } => {
+            RoomTriggerType::RemoveEnemy {
+                enemy_num,
+                on_effect_id,
+            } => {
                 ui.label("On Effect:");
                 self.show_effect_id_editor(ui, "remove_enemy_on_effect_id", on_effect_id, &assets.tables.effect);
                 ui.end_row();
@@ -1143,7 +1195,14 @@ impl Editor {
                 ui.end_row();
             }
 
-            RoomTriggerType::PlayAnimation { anim_id, anim_num, direction, layer, on_effect_id, set_effect_id, set_flag_id } => {
+            RoomTriggerType::PlayAnimation {
+                anim_id,
+                anim_num,
+                direction,
+                layer,
+                on_effect_id,
+                set_effect_id,
+            } => {
                 ui.label("On Effect:");
                 self.show_effect_id_editor(ui, "play_animation_on_effect_id", on_effect_id, &assets.tables.effect);
                 ui.end_row();
@@ -1167,13 +1226,12 @@ impl Editor {
                 ui.label("Set Effect:");
                 self.show_effect_id_editor(ui, "play_animation_set_effect_id", set_effect_id, &assets.tables.effect);
                 ui.end_row();
-
-                ui.label("Set Flag:");
-                self.show_effect_id_editor(ui, "play_animation_set_flag_id", set_flag_id, &assets.tables.flag);
-                ui.end_row();
             }
 
-            RoomTriggerType::StopAnimation { anim_num, on_effect_id } => {
+            RoomTriggerType::StopAnimation {
+                anim_num,
+                on_effect_id,
+            } => {
                 ui.label("On Effect:");
                 self.show_effect_id_editor(ui, "stop_animation_on_effect_id", on_effect_id, &assets.tables.effect);
                 ui.end_row();
@@ -1183,7 +1241,12 @@ impl Editor {
                 ui.end_row();
             }
 
-            RoomTriggerType::PlayCutscene { cutscene_index, on_effect_id, req_flag_id, deny_flag_id } => {
+            RoomTriggerType::PlayCutscene {
+                cutscene_index,
+                on_effect_id,
+                req_flag_id,
+                deny_flag_id,
+            } => {
                 ui.label("On Effect:");
                 self.show_effect_id_editor(ui, "play_cutscene_on_effect_id", on_effect_id, &assets.tables.effect);
                 ui.end_row();
@@ -1201,7 +1264,14 @@ impl Editor {
                 ui.end_row();
             }
 
-            RoomTriggerType::PlaySfx { sfx_id, sound_id, volume, pitch_shift, play_loop, on_effect_id } => {
+            RoomTriggerType::PlaySfx {
+                sfx_id,
+                sound_id,
+                volume,
+                pitch_shift,
+                play_loop,
+                on_effect_id,
+            } => {
                 ui.label("On Effect:");
                 self.show_effect_id_editor(ui, "play_sfx_on_effect_id", on_effect_id, &assets.tables.effect);
                 ui.end_row();
@@ -1229,7 +1299,10 @@ impl Editor {
                 ui.end_row();
             }
 
-            RoomTriggerType::StopSfx { sound_id, on_effect_id } => {
+            RoomTriggerType::StopSfx {
+                sound_id,
+                on_effect_id,
+            } => {
                 ui.label("On Effect:");
                 self.show_effect_id_editor(ui, "stop_sfx_on_effect_id", on_effect_id, &assets.tables.effect);
                 ui.end_row();
@@ -1239,7 +1312,12 @@ impl Editor {
                 ui.end_row();
             }
 
-            RoomTriggerType::GetUpgrade { get_upgrade_id, set_effect_id, req_flag_id } => {
+            RoomTriggerType::GetUpgrade {
+                get_upgrade_id,
+                set_effect_id,
+                req_flag_id,
+                deny_flag_id,
+            } => {
                 ui.label("Upgrade:");
                 self.show_item_id_editor(ui, "get_upgrade_id", get_upgrade_id, &assets.tables.upgrade);
                 ui.end_row();
@@ -1251,9 +1329,19 @@ impl Editor {
                 ui.label("Req Flag:");
                 self.show_effect_id_editor(ui, "get_upgrade_req_flag_id", req_flag_id, &assets.tables.flag);
                 ui.end_row();
+
+                ui.label("Deny Flag:");
+                self.show_effect_id_editor(ui, "get_upgrade_deny_flag_id", deny_flag_id, &assets.tables.flag);
+                ui.end_row();
             }
 
-            RoomTriggerType::GetCollectable { get_collectable_id, interact_prompt_id, set_effect_id, req_flag_id } => {
+            RoomTriggerType::GetCollectable {
+                get_collectable_id,
+                interact_prompt_id,
+                set_effect_id,
+                req_flag_id,
+                deny_flag_id,
+            } => {
                 ui.label("Collectable:");
                 self.show_item_id_editor(ui, "get_collectable_id", get_collectable_id, &assets.tables.collectable);
                 ui.end_row();
@@ -1269,9 +1357,20 @@ impl Editor {
                 ui.label("Req Flag:");
                 self.show_effect_id_editor(ui, "get_collectable_req_flag_id", req_flag_id, &assets.tables.flag);
                 ui.end_row();
+
+                ui.label("Deny Flag:");
+                self.show_effect_id_editor(ui, "get_upgrade_deny_flag_id", deny_flag_id, &assets.tables.flag);
+                ui.end_row();
             }
 
-            RoomTriggerType::GetPickup { get_pickup_id, respawn_delay, value, set_effect_id, req_flag_id } => {
+            RoomTriggerType::GetPickup {
+                get_pickup_id,
+                respawn_delay,
+                value,
+                set_effect_id,
+                req_flag_id,
+                deny_flag_id,
+            } => {
                 ui.label("Pickup:");
                 self.show_item_id_editor(ui, "get_pickup_id", get_pickup_id, &assets.tables.pickup);
                 ui.end_row();
@@ -1291,15 +1390,19 @@ impl Editor {
                 ui.label("Req Flag:");
                 self.show_effect_id_editor(ui, "get_pickup_req_flag_id", req_flag_id, &assets.tables.flag);
                 ui.end_row();
+
+                ui.label("Deny Flag:");
+                self.show_effect_id_editor(ui, "get_upgrade_deny_flag_id", deny_flag_id, &assets.tables.flag);
+                ui.end_row();
             }
 
-            RoomTriggerType::OnLoadRoom { set_effect_id, set_flag_id, req_flag_id, deny_flag_id } => {
+            RoomTriggerType::OnLoadRoom {
+                set_effect_id,
+                req_flag_id,
+                deny_flag_id,
+            } => {
                 ui.label("Set Effect:");
                 self.show_effect_id_editor(ui, "on_load_room_set_effect_id", set_effect_id, &assets.tables.effect);
-                ui.end_row();
-
-                ui.label("Set Flag:");
-                self.show_effect_id_editor(ui, "on_load_room_set_flag_id", set_flag_id, &assets.tables.flag);
                 ui.end_row();
 
                 ui.label("Req Flag:");
@@ -1308,6 +1411,27 @@ impl Editor {
 
                 ui.label("Deny Flag:");
                 self.show_effect_id_editor(ui, "play_cutscene_deny_flag_id", deny_flag_id, &assets.tables.flag);
+                ui.end_row();
+            }
+
+            RoomTriggerType::SetFlag {
+                set_flag_id,
+                on_effect_id,
+            } => {
+                ui.label("On Effect:");
+                self.show_effect_id_editor(ui, "set_flag_on_effect_id", on_effect_id, &assets.tables.effect);
+                ui.end_row();
+
+                ui.label("Set Flag:");
+                self.show_effect_id_editor(ui, "set_flag_id", set_flag_id, &assets.tables.flag);
+                ui.end_row();
+            }
+
+            RoomTriggerType::SaveGame {
+                on_effect_id,
+            } => {
+                ui.label("On Effect:");
+                self.show_effect_id_editor(ui, "save_game_on_effect_id", on_effect_id, &assets.tables.effect);
                 ui.end_row();
             }
         }

@@ -242,7 +242,9 @@ impl TriggerRect {
             RoomTriggerType::RemoveEnemy {..} |
             RoomTriggerType::PlaySfx {..} |
             RoomTriggerType::StopAnimation {..} |
-            RoomTriggerType::StopSfx {..} => {
+            RoomTriggerType::StopSfx {..} |
+            RoomTriggerType::SetFlag {..} |
+            RoomTriggerType::SaveGame {..} => {
                 None
             }
 
@@ -290,6 +292,8 @@ impl TriggerRect {
             RoomTriggerType::PlaySfx {..} |
             RoomTriggerType::StopSfx {..} |
             RoomTriggerType::ChangeTiles {..} |
+            RoomTriggerType::SetFlag {..} |
+            RoomTriggerType::SaveGame {..} |
             RoomTriggerType::Unknown {..} => {
                 // not resizable
             }
