@@ -294,6 +294,7 @@ struct $<PREFIX>_ROOM_TRIGGER_INFO {
             uint16_t width;
             uint16_t height;
             uint16_t interact_prompt_id;
+            uint16_t deny_prompt_id;
             uint16_t set_effect_id;
             uint16_t set_flag_id;
             uint16_t req_flag_id;
