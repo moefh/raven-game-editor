@@ -393,7 +393,7 @@ struct $<PREFIX>_ROOM_TRIGGER_INFO {
             uint16_t deny_flag_id;
         } on_load_room;
         struct {
-            uint16_t set_flag_id;
+            uint16_t set_effect_id;
             uint16_t on_effect_id;
             uint16_t req_flag_id;
             uint16_t deny_flag_id;
