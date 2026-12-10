@@ -1073,7 +1073,13 @@ impl<'a> ProjectDataReader<'a> {
         if let Some(values) = self.data.string_table_values.get(&table_name) {
             let mut items = Vec::new();
             for (index, value) in values.iter().enumerate() {
-                let name = names.get(index).cloned().unwrap_or_else(|| format!("item{}", index));
+                let name = names.get(index)
+                    .map(|name| {
+                        name.replace("__", "/")
+                    })
+                    .unwrap_or_else(|| {
+                        format!("item_{}", index)
+                    });
                 items.push(DataStoreStringTableItem {
                     name,
                     value: value.clone(),
@@ -1089,9 +1095,13 @@ impl<'a> ProjectDataReader<'a> {
         let mut items = Vec::new();
         if let Some(values) = self.data.item_tables.get(&item_table_type) {
             for (index, data) in values.iter().enumerate() {
-                let name = self.data.get_enum_item_name(index, item_table_type.enum_name()).unwrap_or_else(|| {
-                    format!("item_{}", index).to_string()
-                });
+                let name = self.data.get_enum_item_name(index, item_table_type.enum_name())
+                    .map(|name| {
+                        name.replace("__", "/")
+                    })
+                    .unwrap_or_else(|| {
+                        format!("item_{}", index)
+                    });
                 let sprite_ref = data.get_asset_ref("sprite")?;
                 let sprite_id = sprite_ref.get_asset_id(&self.data)?;
                 items.push(DataStoreTableItem { name, sprite_id });
@@ -1101,8 +1111,14 @@ impl<'a> ProjectDataReader<'a> {
     }
 
     fn create_effect_table(&self, enum_name: &str) -> DataStoreEffectTable {
+        let names = self.data.get_enum_item_names(enum_name)
+            .iter()
+            .map(|name| {
+                name.replace("__", "/")
+            })
+            .collect::<Vec<_>>();
         DataStoreEffectTable {
-            names: self.data.get_enum_item_names(enum_name),
+            names,
         }
     }
 

@@ -14,7 +14,6 @@ use super::{
     fix_after_pal_sprite_frames_added,
     fix_after_pal_sprite_frames_removed,
     fix_after_data_table_item_removed,
-    fix_after_data_table_items_swapped,
     WindowContext,
     EditorStore,
     DataTableReference,
@@ -50,7 +49,6 @@ pub enum EditorAction {
     PalSpriteFramesAdded { pal_sprite_id: DataAssetId, hole_start: u32, hole_size: u32, num_frames_after_hole: u32 },
     PalSpriteFramesRemoved { pal_sprite_id: DataAssetId, hole_start: u32, hole_size: u32, num_frames_after_hole: u32 },
     DataTableItemRemoved { table_ref: DataTableReference, index: usize },
-    DataTableItemsSwapped { table_ref: DataTableReference, index1: usize, index2: usize },
 }
 
 impl EditorAction {
@@ -314,10 +312,6 @@ impl EditorAction {
 
             EditorAction::DataTableItemRemoved { table_ref, index } => {
                 fix_after_data_table_item_removed(wc, store, editors, table_ref, index);
-            }
-
-            EditorAction::DataTableItemsSwapped { table_ref, index1, index2 } => {
-                fix_after_data_table_items_swapped(wc, store, editors, table_ref, index1, index2);
             }
         }
     }

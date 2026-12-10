@@ -123,16 +123,14 @@ pub fn draw_room_trigger_prompts(
                 interact_prompt_id,
                 deny_prompt_id,
                 set_effect_id,
-                req_collectable_id,
+                req_effect_id,
                 req_flag_id,
                 deny_flag_id,
                 ..
             } => {
-                let has_requirements = (req_collectable_id == u16::MAX ||
-                    game_state.is_collectable_set(req_collectable_id)) &&
-                    (req_flag_id == u16::MAX || game_state.is_flag_set(req_flag_id)) &&
-                    (deny_flag_id == u16::MAX || ! game_state.is_flag_set(deny_flag_id));
                 if ! game_state.is_effect_activated(set_effect_id) {
+                    let has_reqs = game_state.meets_flag_reqs(req_flag_id, deny_flag_id) &&
+                        game_state.meets_effect_req(req_effect_id);
                     let prompt_info = TriggerPromptInfo {
                         trigger_rect: CollisionRect {
                             x: trigger.x as i32,
@@ -140,7 +138,7 @@ pub fn draw_room_trigger_prompts(
                             w: width as i32,
                             h: height as i32,
                         },
-                        prompt_id: if has_requirements { interact_prompt_id } else { deny_prompt_id },
+                        prompt_id: if has_reqs { interact_prompt_id } else { deny_prompt_id },
                         screen_pos: draw_info.pos,
                         zoom: draw_info.zoom,
                     };
@@ -149,8 +147,7 @@ pub fn draw_room_trigger_prompts(
             }
 
             RoomTriggerType::GetCollectable { interact_prompt_id, get_collectable_id, req_flag_id, deny_flag_id, .. } => {
-                let has_flag_requirements = (req_flag_id == u16::MAX || game_state.is_flag_set(req_flag_id)) &&
-                    (deny_flag_id == u16::MAX || game_state.is_flag_set(deny_flag_id));
+                let has_flag_requirements = game_state.meets_flag_reqs(req_flag_id, deny_flag_id);
                 if has_flag_requirements &&
                     ! game_state.is_collectable_set(get_collectable_id) &&
                     let Some(item) = game_assets.store.tables.collectable.items.get(get_collectable_id as usize) &&

@@ -112,18 +112,18 @@ static TRIGGER_VALUE_TYPES: LazyLock<HashMap<String,ValueDefStruct>> = LazyLock:
             (String::from("interact_prompt_id"), ValueDef::U16),
             (String::from("deny_prompt_id"), ValueDef::U16),
             (String::from("set_effect_id"), ValueDef::U16),
+            (String::from("req_effect_id"), ValueDef::U16),
             (String::from("req_flag_id"), ValueDef::U16),
             (String::from("deny_flag_id"), ValueDef::U16),
-            (String::from("req_collectable_id"), ValueDef::U16),
         ])),
 
         (String::from("detector_button"), ValueDefStruct::new(vec![
             (String::from("width"), ValueDef::U16),
             (String::from("height"), ValueDef::U16),
             (String::from("set_effect_id"), ValueDef::U16),
+            (String::from("req_effect_id"), ValueDef::U16),
             (String::from("req_flag_id"), ValueDef::U16),
             (String::from("deny_flag_id"), ValueDef::U16),
-            (String::from("req_collectable_id"), ValueDef::U16),
         ])),
 
         (String::from("unblock_tiles"), ValueDefStruct::new(vec![
@@ -188,6 +188,7 @@ static TRIGGER_VALUE_TYPES: LazyLock<HashMap<String,ValueDefStruct>> = LazyLock:
         (String::from("get_upgrade"), ValueDefStruct::new(vec![
             (String::from("get_upgrade_id"), ValueDef::U16),
             (String::from("set_effect_id"), ValueDef::U16),
+            (String::from("req_effect_id"), ValueDef::U16),
             (String::from("req_flag_id"), ValueDef::U16),
             (String::from("deny_flag_id"), ValueDef::U16),
         ])),
@@ -196,6 +197,7 @@ static TRIGGER_VALUE_TYPES: LazyLock<HashMap<String,ValueDefStruct>> = LazyLock:
             (String::from("get_collectable_id"), ValueDef::U16),
             (String::from("interact_prompt_id"), ValueDef::U16),
             (String::from("set_effect_id"), ValueDef::U16),
+            (String::from("req_effect_id"), ValueDef::U16),
             (String::from("req_flag_id"), ValueDef::U16),
             (String::from("deny_flag_id"), ValueDef::U16),
         ])),
@@ -205,6 +207,7 @@ static TRIGGER_VALUE_TYPES: LazyLock<HashMap<String,ValueDefStruct>> = LazyLock:
             (String::from("respawn_delay"), ValueDef::U16),
             (String::from("value"), ValueDef::U16),
             (String::from("set_effect_id"), ValueDef::U16),
+            (String::from("req_effect_id"), ValueDef::U16),
             (String::from("req_flag_id"), ValueDef::U16),
             (String::from("deny_flag_id"), ValueDef::U16),
         ])),
@@ -213,6 +216,15 @@ static TRIGGER_VALUE_TYPES: LazyLock<HashMap<String,ValueDefStruct>> = LazyLock:
             (String::from("set_effect_id"), ValueDef::U16),
             (String::from("req_flag_id"), ValueDef::U16),
             (String::from("deny_flag_id"), ValueDef::U16),
+        ])),
+
+        (String::from("set_effect"), ValueDefStruct::new(vec![
+            (String::from("set_effect_id"), ValueDef::U16),
+            (String::from("on_effect_id"), ValueDef::U16),
+            (String::from("req_flag_id"), ValueDef::U16),
+            (String::from("deny_flag_id"), ValueDef::U16),
+            (String::from("req_upgrade_id"), ValueDef::U16),
+            (String::from("req_collectable_id"), ValueDef::U16),
         ])),
 
         (String::from("set_flag"), ValueDefStruct::new(vec![
@@ -395,9 +407,9 @@ fn conv_trigger_wall_button(data: &ValueStruct, _project_data: &ProjectData) -> 
         interact_prompt_id: data.get_u16("interact_prompt_id")?,
         deny_prompt_id: data.get_u16("deny_prompt_id")?,
         set_effect_id: data.get_u16("set_effect_id")?,
+        req_effect_id: data.get_u16("req_effect_id")?,
         req_flag_id: data.get_u16("req_flag_id")?,
         deny_flag_id: data.get_u16("deny_flag_id")?,
-        req_collectable_id: data.get_u16("req_collectable_id")?,
     })
 }
 
@@ -406,9 +418,9 @@ fn conv_trigger_detector_button(data: &ValueStruct, _project_data: &ProjectData)
         width: data.get_u16("width")?,
         height: data.get_u16("height")?,
         set_effect_id: data.get_u16("set_effect_id")?,
+        req_effect_id: data.get_u16("req_effect_id")?,
         req_flag_id: data.get_u16("req_flag_id")?,
         deny_flag_id: data.get_u16("deny_flag_id")?,
-        req_collectable_id: data.get_u16("req_collectable_id")?,
     })
 }
 
@@ -446,18 +458,15 @@ fn conv_trigger_remove_enemy(data: &ValueStruct, _project_data: &ProjectData) ->
 
 fn conv_trigger_play_animation(data: &ValueStruct, project_data: &ProjectData) -> Result<RoomTriggerType> {
     let anim_ref = data.get_asset_ref("animation")?;
-    let anim_num = data.get_u16("anim_num")?;
     let direction = data.get_u8("direction")?;
     let layer = data.get_u8("layer")?;
-    let on_effect_id = data.get_u16("on_effect_id")?;
-    let set_effect_id = data.get_u16("set_effect_id")?;
     Ok(RoomTriggerType::PlayAnimation {
         anim_id: anim_ref.get_asset_id(project_data)?,
-        anim_num,
+        anim_num: data.get_u16("anim_num")?,
         direction: RoomEntityDirection::from(direction),
         layer: RoomTriggerAnimationLayer::from(layer),
-        on_effect_id,
-        set_effect_id,
+        on_effect_id: data.get_u16("on_effect_id")?,
+        set_effect_id: data.get_u16("set_effect_id")?,
     })
 }
 
@@ -471,32 +480,23 @@ fn conv_trigger_stop_animation(data: &ValueStruct, _project_data: &ProjectData) 
 }
 
 fn conv_trigger_play_cutscene(data: &ValueStruct, _project_data: &ProjectData) -> Result<RoomTriggerType> {
-    let cutscene_index = data.get_u16("cutscene_index")?;
-    let on_effect_id = data.get_u16("on_effect_id")?;
-    let req_flag_id = data.get_u16("req_flag_id")?;
-    let deny_flag_id = data.get_u16("deny_flag_id")?;
     Ok(RoomTriggerType::PlayCutscene {
-        cutscene_index,
-        on_effect_id,
-        req_flag_id,
-        deny_flag_id,
+        cutscene_index: data.get_u16("cutscene_index")?,
+        on_effect_id: data.get_u16("on_effect_id")?,
+        req_flag_id: data.get_u16("req_flag_id")?,
+        deny_flag_id: data.get_u16("deny_flag_id")?,
     })
 }
 
 fn conv_trigger_play_sfx(data: &ValueStruct, project_data: &ProjectData) -> Result<RoomTriggerType> {
     let sfx_ref = data.get_asset_ref("sfx")?;
-    let sound_id = data.get_u16("sound_id")?;
-    let pitch_shift = data.get_u16("pitch_shift")?;
-    let volume = data.get_u16("volume")?;
-    let play_loop = data.get_u8("play_loop")?;
-    let on_effect_id = data.get_u16("on_effect_id")?;
     Ok(RoomTriggerType::PlaySfx {
         sfx_id: sfx_ref.get_asset_id(project_data)?,
-        sound_id,
-        pitch_shift,
-        volume,
-        play_loop,
-        on_effect_id,
+        sound_id: data.get_u16("sound_id")?,
+        pitch_shift: data.get_u16("pitch_shift")?,
+        volume: data.get_u16("volume")?,
+        play_loop: data.get_u8("play_loop")?,
+        on_effect_id: data.get_u16("on_effect_id")?,
     })
 }
 
@@ -511,6 +511,7 @@ fn conv_trigger_get_upgrade(data: &ValueStruct, _project_data: &ProjectData) -> 
     Ok(RoomTriggerType::GetUpgrade {
         get_upgrade_id: data.get_u16("get_upgrade_id")?,
         set_effect_id: data.get_u16("set_effect_id")?,
+        req_effect_id: data.get_u16("req_effect_id")?,
         req_flag_id: data.get_u16("req_flag_id")?,
         deny_flag_id: data.get_u16("deny_flag_id")?,
     })
@@ -521,6 +522,7 @@ fn conv_trigger_get_collectable(data: &ValueStruct, _project_data: &ProjectData)
         get_collectable_id: data.get_u16("get_collectable_id")?,
         interact_prompt_id: data.get_u16("interact_prompt_id")?,
         set_effect_id: data.get_u16("set_effect_id")?,
+        req_effect_id: data.get_u16("req_effect_id")?,
         req_flag_id: data.get_u16("req_flag_id")?,
         deny_flag_id: data.get_u16("deny_flag_id")?,
     })
@@ -532,6 +534,7 @@ fn conv_trigger_get_pickup(data: &ValueStruct, _project_data: &ProjectData) -> R
         respawn_delay: data.get_u16("respawn_delay")?,
         value: data.get_u16("value")?,
         set_effect_id: data.get_u16("set_effect_id")?,
+        req_effect_id: data.get_u16("req_effect_id")?,
         req_flag_id: data.get_u16("req_flag_id")?,
         deny_flag_id: data.get_u16("deny_flag_id")?,
     })
@@ -542,6 +545,17 @@ fn conv_trigger_on_load_room(data: &ValueStruct, _project_data: &ProjectData) ->
         set_effect_id: data.get_u16("set_effect_id")?,
         req_flag_id: data.get_u16("req_flag_id")?,
         deny_flag_id: data.get_u16("deny_flag_id")?,
+    })
+}
+
+fn conv_trigger_set_effect(data: &ValueStruct, _project_data: &ProjectData) -> Result<RoomTriggerType> {
+    Ok(RoomTriggerType::SetEffect {
+        set_effect_id: data.get_u16("set_effect_id")?,
+        on_effect_id: data.get_u16("on_effect_id")?,
+        req_flag_id: data.get_u16("req_flag_id")?,
+        deny_flag_id: data.get_u16("deny_flag_id")?,
+        req_upgrade_id: data.get_u16("req_upgrade_id")?,
+        req_collectable_id: data.get_u16("req_collectable_id")?,
     })
 }
 
@@ -604,6 +618,8 @@ fn conv_trigger(trigger: &ValueStruct, name: String, project_data: &ProjectData)
         conv_trigger_get_pickup(type_data, project_data)?
     } else if RoomTriggerTypeIdent::OnLoadRoom.matches_enum_ident(&trigger_type.name, prefix) {
         conv_trigger_on_load_room(type_data, project_data)?
+    } else if RoomTriggerTypeIdent::SetEffect.matches_enum_ident(&trigger_type.name, prefix) {
+        conv_trigger_set_effect(type_data, project_data)?
     } else if RoomTriggerTypeIdent::SetFlag.matches_enum_ident(&trigger_type.name, prefix) {
         conv_trigger_set_flag(type_data, project_data)?
     } else if RoomTriggerTypeIdent::SaveGame.matches_enum_ident(&trigger_type.name, prefix) {
@@ -644,60 +660,46 @@ fn conv_action_wait_player_animation_end(_data: &ValueStruct, _project_data: &Pr
 }
 
 fn conv_action_set_darkness(data: &ValueStruct, _project_data: &ProjectData) -> Result<RoomCutsceneActionType> {
-    let enemy_num = data.get_u16("enemy_num")?;
-    let radius = data.get_u16("radius")?;
-    let fall_off = data.get_u8("fall_off")?;
-    let off_x = data.get_i8("off_x")?;
-    let off_y = data.get_i8("off_y")?;
     Ok(RoomCutsceneActionType::SetDarkness {
-        enemy_num,
-        radius,
-        fall_off,
-        off_x,
-        off_y,
+        enemy_num: data.get_u16("enemy_num")?,
+        radius: data.get_u16("radius")?,
+        fall_off: data.get_u8("fall_off")?,
+        off_x: data.get_i8("off_x")?,
+        off_y: data.get_i8("off_y")?,
     })
 }
 
 fn conv_action_move_darkness(data: &ValueStruct, _project_data: &ProjectData) -> Result<RoomCutsceneActionType> {
-    let off_x = data.get_i8("off_x")?;
-    let off_y = data.get_i8("off_y")?;
-    let speed = data.get_u16("speed")?;
     Ok(RoomCutsceneActionType::MoveDarkness {
-        off_x,
-        off_y,
-        speed,
+        off_x: data.get_i8("off_x")?,
+        off_y: data.get_i8("off_y")?,
+        speed: data.get_u16("speed")?,
     })
 }
 
 fn conv_action_resize_darkness(data: &ValueStruct, _project_data: &ProjectData) -> Result<RoomCutsceneActionType> {
-    let radius = data.get_u16("radius")?;
-    let speed = data.get_u16("speed")?;
     Ok(RoomCutsceneActionType::ResizeDarkness {
-        radius,
-        speed,
+        radius: data.get_u16("radius")?,
+        speed: data.get_u16("speed")?,
     })
 }
 
 fn conv_action_set_player_state(data: &ValueStruct, _project_data: &ProjectData) -> Result<RoomCutsceneActionType> {
-    let state = data.get_u8("state")?;
-    let stop_movement = data.get_u8("stop_movement")? != 0;
     Ok(RoomCutsceneActionType::SetPlayerState {
-        state,
-        stop_movement,
+        state: data.get_u8("state")?,
+        stop_movement: data.get_u8("stop_movement")? != 0,
     })
 }
 
 fn conv_action_activate_effect(data: &ValueStruct, _project_data: &ProjectData) -> Result<RoomCutsceneActionType> {
-    let set_effect_id = data.get_u16("set_effect_id")?;
     Ok(RoomCutsceneActionType::ActivateEffect {
-        set_effect_id,
+        set_effect_id: data.get_u16("set_effect_id")?,
     })
 }
 
 fn conv_action_set_hud_enabled(data: &ValueStruct, _project_data: &ProjectData) -> Result<RoomCutsceneActionType> {
-    let enabled = data.get_u8("enabled")?;
     Ok(RoomCutsceneActionType::SetHudEnabled {
-        enabled,
+        enabled: data.get_u8("enabled")?,
     })
 }
 

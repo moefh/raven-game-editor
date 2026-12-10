@@ -40,18 +40,34 @@ impl IdentStore {
         clean
     }
 
-    pub fn upper_cleanup(name: &str) -> String {
-        let mut clean = Self::cleanup(name);
-        clean.make_ascii_uppercase();
-        clean
-    }
-
     pub fn cleanup(name: &str) -> String {
         let mut clean = String::with_capacity(name.len());
 
         for ch in name.chars() {
             if matches!(ch, 'A'..='Z' | 'a'..='z' | '0'..='9' | '_') {
                 clean.push(ch);
+            } else {
+                clean.push('_');
+            }
+        }
+        clean
+    }
+
+    pub fn upper_cleanup(name: &str) -> String {
+        let mut clean = Self::cleanup_with_slashes(name);
+        clean.make_ascii_uppercase();
+        clean
+    }
+
+    pub fn cleanup_with_slashes(name: &str) -> String {
+        let mut clean = String::with_capacity(name.len());
+
+        for ch in name.chars() {
+            if matches!(ch, 'A'..='Z' | 'a'..='z' | '0'..='9' | '_') {
+                clean.push(ch);
+            } else if ch == '/' {
+                clean.push('_');
+                clean.push('_');
             } else {
                 clean.push('_');
             }

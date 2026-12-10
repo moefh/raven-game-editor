@@ -5,6 +5,16 @@ pub trait TreeViewItemTrait {
     fn partial_cmp(&self, other: &Self) -> Option<std::cmp::Ordering>;
 }
 
+impl TreeViewItemTrait for String {
+    fn name(&self) -> &str {
+        self
+    }
+
+    fn partial_cmp(&self, other: &Self) -> Option<std::cmp::Ordering> {
+        PartialOrd::partial_cmp(self, other)
+    }
+}
+
 struct ExpandItemInfo {
     expand_folders: HashSet<TreeViewFolderId>,
     expand_to_show_item: Option<usize>,

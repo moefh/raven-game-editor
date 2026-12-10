@@ -346,17 +346,15 @@ impl Player {
                     width,
                     height,
                     set_effect_id,
+                    req_effect_id,
                     req_flag_id,
                     deny_flag_id,
-                    req_collectable_id,
                     ..
                 } => {
                     if ! game_state.is_effect_activated(set_effect_id) {
-                        let has_col_requirements = req_collectable_id == u16::MAX ||
-                            game_state.is_collectable_set(req_collectable_id);
-                        let has_flag_requirements = (req_flag_id == u16::MAX || game_state.is_flag_set(req_flag_id)) &&
-                            (deny_flag_id == u16::MAX || ! game_state.is_flag_set(deny_flag_id));
-                        if has_col_requirements && has_flag_requirements && pad.pressed(INTERACT_BUTTON) {
+                        let has_reqs = game_state.meets_flag_reqs(req_flag_id, deny_flag_id) &&
+                            game_state.meets_effect_req(req_effect_id);
+                        if has_reqs && pad.pressed(INTERACT_BUTTON) {
                             let player_rect = CollisionRect::new(
                                 self.x,
                                 self.y,
@@ -375,20 +373,19 @@ impl Player {
                         }
                     }
                 }
+
                 RoomTriggerType::DetectorButton {
                     width,
                     height,
                     set_effect_id,
+                    req_effect_id,
                     req_flag_id,
                     deny_flag_id,
-                    req_collectable_id,
                 } => {
                     if ! game_state.is_effect_activated(set_effect_id) {
-                        let has_col_requirements = req_collectable_id == u16::MAX ||
-                            game_state.is_collectable_set(req_collectable_id);
-                        let has_flag_requirements = (req_flag_id == u16::MAX || game_state.is_flag_set(req_flag_id)) &&
-                            (deny_flag_id == u16::MAX || ! game_state.is_flag_set(deny_flag_id));
-                        if has_col_requirements && has_flag_requirements {
+                        let has_reqs = game_state.meets_flag_reqs(req_flag_id, deny_flag_id) &&
+                            game_state.meets_effect_req(req_effect_id);
+                        if has_reqs {
                             let player_rect = CollisionRect::new(
                                 self.x,
                                 self.y,
@@ -407,15 +404,17 @@ impl Player {
                         }
                     }
                 }
+
                 RoomTriggerType::GetUpgrade {
                     get_upgrade_id,
                     set_effect_id,
+                    req_effect_id,
                     req_flag_id,
                     deny_flag_id,
                 } => {
-                    let has_flag_requirements = (req_flag_id == u16::MAX || game_state.is_flag_set(req_flag_id)) &&
-                        (deny_flag_id == u16::MAX || ! game_state.is_flag_set(deny_flag_id));
-                    if has_flag_requirements && ! game_state.is_upgrade_set(get_upgrade_id) {
+                    let has_reqs = game_state.meets_flag_reqs(req_flag_id, deny_flag_id) &&
+                        game_state.meets_effect_req(req_effect_id);
+                    if has_reqs && ! game_state.is_upgrade_set(get_upgrade_id) {
                         let player_rect = CollisionRect::new(
                             self.x,
                             self.y,
@@ -436,16 +435,18 @@ impl Player {
                         }
                     }
                 }
+
                 RoomTriggerType::GetCollectable {
                     get_collectable_id,
                     set_effect_id,
+                    req_effect_id,
                     req_flag_id,
                     deny_flag_id,
                     ..
                 } if pad.pressed(INTERACT_BUTTON) => {
-                    let has_flag_requirements = (req_flag_id == u16::MAX || game_state.is_flag_set(req_flag_id)) &&
-                        (deny_flag_id == u16::MAX || ! game_state.is_flag_set(deny_flag_id));
-                    if has_flag_requirements {
+                    let has_reqs = game_state.meets_flag_reqs(req_flag_id, deny_flag_id) &&
+                        game_state.meets_effect_req(req_effect_id);
+                    if has_reqs {
                         let player_rect = CollisionRect::new(
                             self.x,
                             self.y,
@@ -466,17 +467,19 @@ impl Player {
                         }
                     }
                 }
+
                 RoomTriggerType::GetPickup {
                     respawn_delay,
                     get_pickup_id,
                     value,
                     set_effect_id,
+                    req_effect_id,
                     req_flag_id,
                     deny_flag_id,
                 } => {
-                    let has_flag_requirements = (req_flag_id == u16::MAX || game_state.is_flag_set(req_flag_id)) &&
-                        (deny_flag_id == u16::MAX || ! game_state.is_flag_set(deny_flag_id));
-                    if has_flag_requirements {
+                    let has_reqs = game_state.meets_flag_reqs(req_flag_id, deny_flag_id) &&
+                        game_state.meets_effect_req(req_effect_id);
+                    if has_reqs {
                         let player_rect = CollisionRect::new(
                             self.x,
                             self.y,

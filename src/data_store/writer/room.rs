@@ -122,9 +122,9 @@ fn write_room_triggers(writer: &ProjectDataWriter, room: &Room, name_id: &str) -
                 interact_prompt_id,
                 deny_prompt_id,
                 set_effect_id,
+                req_effect_id,
                 req_flag_id,
                 deny_flag_id,
-                req_collectable_id,
             } => {
                 writer.write(format!(
                     "    .wall_button = {{ {}, {}, {}, {}, {}, {}, {}, {} }}\n",
@@ -133,27 +133,27 @@ fn write_room_triggers(writer: &ProjectDataWriter, room: &Room, name_id: &str) -
                     interact_prompt_id,
                     deny_prompt_id,
                     set_effect_id,
+                    req_effect_id,
                     req_flag_id,
                     deny_flag_id,
-                    req_collectable_id
                 ));
             }
             RoomTriggerType::DetectorButton {
                 width,
                 height,
                 set_effect_id,
+                req_effect_id,
                 req_flag_id,
                 deny_flag_id,
-                req_collectable_id,
             } => {
                 writer.write(format!(
                     "    .detector_button = {{ {}, {}, {}, {}, {}, {} }}\n",
                     width,
                     height,
                     set_effect_id,
+                    req_effect_id,
                     req_flag_id,
                     deny_flag_id,
-                    req_collectable_id
                 ));
             }
             RoomTriggerType::UnblockTiles {
@@ -279,13 +279,15 @@ fn write_room_triggers(writer: &ProjectDataWriter, room: &Room, name_id: &str) -
             RoomTriggerType::GetUpgrade {
                 get_upgrade_id,
                 set_effect_id,
+                req_effect_id,
                 req_flag_id,
                 deny_flag_id,
             } => {
                 writer.write(format!(
-                    "    .get_upgrade = {{ {}, {}, {}, {} }}\n",
+                    "    .get_upgrade = {{ {}, {}, {}, {}, {} }}\n",
                     get_upgrade_id,
                     set_effect_id,
+                    req_effect_id,
                     req_flag_id,
                     deny_flag_id,
                 ));
@@ -294,14 +296,16 @@ fn write_room_triggers(writer: &ProjectDataWriter, room: &Room, name_id: &str) -
                 get_collectable_id,
                 interact_prompt_id,
                 set_effect_id,
+                req_effect_id,
                 req_flag_id,
                 deny_flag_id,
             } => {
                 writer.write(format!(
-                    "    .get_collectable = {{ {}, {}, {}, {}, {} }}\n",
+                    "    .get_collectable = {{ {}, {}, {}, {}, {}, {} }}\n",
                     get_collectable_id,
                     interact_prompt_id,
                     set_effect_id,
+                    req_effect_id,
                     req_flag_id,
                     deny_flag_id,
                 ));
@@ -311,15 +315,17 @@ fn write_room_triggers(writer: &ProjectDataWriter, room: &Room, name_id: &str) -
                 respawn_delay,
                 value,
                 set_effect_id,
+                req_effect_id,
                 req_flag_id,
                 deny_flag_id,
             } => {
                 writer.write(format!(
-                    "    .get_pickup = {{ {}, {}, {}, {}, {}, {} }}\n",
+                    "    .get_pickup = {{ {}, {}, {}, {}, {}, {}, {} }}\n",
                     get_pickup_id,
                     respawn_delay,
                     value,
                     set_effect_id,
+                    req_effect_id,
                     req_flag_id,
                     deny_flag_id,
                 ));
@@ -334,6 +340,24 @@ fn write_room_triggers(writer: &ProjectDataWriter, room: &Room, name_id: &str) -
                     set_effect_id,
                     req_flag_id,
                     deny_flag_id,
+                ));
+            }
+            RoomTriggerType::SetEffect {
+                set_effect_id,
+                on_effect_id,
+                req_flag_id,
+                deny_flag_id,
+                req_upgrade_id,
+                req_collectable_id,
+            } => {
+                writer.write(format!(
+                    "    .set_effect = {{ {}, {}, {}, {}, {}, {} }}\n",
+                    set_effect_id,
+                    on_effect_id,
+                    req_flag_id,
+                    deny_flag_id,
+                    req_upgrade_id,
+                    req_collectable_id,
                 ));
             }
             RoomTriggerType::SetFlag {

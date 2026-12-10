@@ -76,6 +76,7 @@ pub enum RoomTriggerTypeSel {
     DetectorButton,
     SaveGame,
     SetFlag,
+    SetEffect,
     UnblockTiles,
     DisableAnimation,
     ChangeTiles,
@@ -99,6 +100,7 @@ impl RoomTriggerTypeSel {
         [
             RoomTriggerTypeSel::Unknown,
             RoomTriggerTypeSel::Door,
+            RoomTriggerTypeSel::SetEffect,
             RoomTriggerTypeSel::SetFlag,
             RoomTriggerTypeSel::PlayerSpawn,
             RoomTriggerTypeSel::EnemySpawn,
@@ -142,6 +144,7 @@ impl RoomTriggerTypeSel {
             RoomTriggerType::GetCollectable {..} => { RoomTriggerTypeSel::GetCollectable }
             RoomTriggerType::GetPickup {..} => { RoomTriggerTypeSel::GetPickup }
             RoomTriggerType::OnLoadRoom {..} => { RoomTriggerTypeSel::OnLoadRoom }
+            RoomTriggerType::SetEffect {..} => { RoomTriggerTypeSel::SetEffect }
             RoomTriggerType::SetFlag {..} => { RoomTriggerTypeSel::SetFlag }
             RoomTriggerType::SaveGame {..} => { RoomTriggerTypeSel::SaveGame }
         }
@@ -203,9 +206,9 @@ impl RoomTriggerTypeSel {
                     interact_prompt_id: u16::MAX,
                     deny_prompt_id: u16::MAX,
                     set_effect_id: u16::MAX,
+                    req_effect_id: u16::MAX,
                     req_flag_id: u16::MAX,
                     deny_flag_id: u16::MAX,
-                    req_collectable_id: u16::MAX,
                 };
                 true
             }
@@ -214,9 +217,9 @@ impl RoomTriggerTypeSel {
                     width: 16,
                     height: 16,
                     set_effect_id: u16::MAX,
+                    req_effect_id: u16::MAX,
                     req_flag_id: u16::MAX,
                     deny_flag_id: u16::MAX,
-                    req_collectable_id: u16::MAX,
                 };
                 true
             }
@@ -309,6 +312,7 @@ impl RoomTriggerTypeSel {
                 *trigger_type = RoomTriggerType::GetUpgrade {
                     get_upgrade_id: u16::MAX,
                     set_effect_id: u16::MAX,
+                    req_effect_id: u16::MAX,
                     req_flag_id: u16::MAX,
                     deny_flag_id: u16::MAX,
                 };
@@ -319,6 +323,7 @@ impl RoomTriggerTypeSel {
                     get_collectable_id: u16::MAX,
                     interact_prompt_id: u16::MAX,
                     set_effect_id: u16::MAX,
+                    req_effect_id: u16::MAX,
                     req_flag_id: u16::MAX,
                     deny_flag_id: u16::MAX,
                 };
@@ -330,6 +335,7 @@ impl RoomTriggerTypeSel {
                     respawn_delay: 0,
                     value: 0,
                     set_effect_id: u16::MAX,
+                    req_effect_id: u16::MAX,
                     req_flag_id: u16::MAX,
                     deny_flag_id: u16::MAX,
                 };
@@ -340,6 +346,17 @@ impl RoomTriggerTypeSel {
                     set_effect_id: u16::MAX,
                     req_flag_id: u16::MAX,
                     deny_flag_id: u16::MAX,
+                };
+                true
+            }
+            RoomTriggerTypeSel::SetEffect if ! matches!(trigger_type, RoomTriggerType::SetEffect {..}) => {
+                *trigger_type = RoomTriggerType::SetEffect {
+                    set_effect_id: u16::MAX,
+                    on_effect_id: u16::MAX,
+                    req_flag_id: u16::MAX,
+                    deny_flag_id: u16::MAX,
+                    req_upgrade_id: u16::MAX,
+                    req_collectable_id: u16::MAX,
                 };
                 true
             }
@@ -364,6 +381,7 @@ impl RoomTriggerTypeSel {
         match self {
             RoomTriggerTypeSel::Unknown => { "any" }
             RoomTriggerTypeSel::Door => { "door" }
+            RoomTriggerTypeSel::SetEffect => { "set effect" }
             RoomTriggerTypeSel::SetFlag => { "set flag" }
             RoomTriggerTypeSel::PlayerSpawn => { "player spawn" }
             RoomTriggerTypeSel::EnemySpawn => { "enemy spawn" }

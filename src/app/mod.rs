@@ -666,7 +666,7 @@ impl RavenEditorApp {
                         }
                     }
                     ui.separator();
-                    if ui.add(menu_item(IMAGES.table, " Items and Effects")).clicked() {
+                    if ui.add(menu_item(IMAGES.table, " Lists and Tables")).clicked() {
                         self.windows.open_data_tables(ui.ctx());
                     }
                     ui.separator();

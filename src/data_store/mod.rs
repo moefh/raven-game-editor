@@ -516,6 +516,7 @@ impl AssetCollection {
                     RoomTriggerType::StopAnimation {..} |
                     RoomTriggerType::StopSfx {..} |
                     RoomTriggerType::OnLoadRoom {..} |
+                    RoomTriggerType::SetEffect {..} |
                     RoomTriggerType::SetFlag {..} |
                     RoomTriggerType::SaveGame {..} => { false }
 

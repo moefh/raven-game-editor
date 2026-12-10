@@ -150,9 +150,6 @@ pub enum GameAction {
         effect_id: u16,
         aborting: bool,
     },
-    SetFlag {
-        flag_id: u16,
-    },
     PlayCutscene {
         cutscene_index: u16,
     },
@@ -291,11 +288,11 @@ impl GameTest {
 
     fn process_room_triggers(&mut self, game_assets: &mut GameAssets) -> Option<RoomChangeInfo> {
         for (door_index, door) in game_assets.room.triggers.iter().enumerate() {
-            if let RoomTriggerType::Door { req_flag_id, .. } = door.trigger_type {
+            if let RoomTriggerType::Door { req_flag_id, deny_flag_id, .. } = door.trigger_type {
                 let player_anim = game_assets.char_anim;
-                let has_flag_requirements = req_flag_id == u16::MAX || self.state.is_flag_set(req_flag_id);
+                let reqs_ok = self.state.meets_flag_reqs(req_flag_id, deny_flag_id);
                 let rect = CollisionRect::new(door.x as i32, door.y as i32, Tileset::TILE_SIZE as i32, 4*Tileset::TILE_SIZE as i32);
-                if has_flag_requirements && self.player.collides_with_door(player_anim, &rect) {
+                if reqs_ok && self.player.collides_with_door(player_anim, &rect) {
                     return Some(RoomChangeInfo { src_door_index: door_index });
                 }
             }
@@ -318,9 +315,6 @@ impl GameTest {
             }
             GameAction::ActivateEffectForCutscene { effect_id, aborting } => {
                 self.state.activate_effect(*effect_id, game_assets, &mut self.enemies, *aborting);
-            }
-            GameAction::SetFlag { flag_id } => {
-                self.state.set_flag(*flag_id, game_assets);
             }
             GameAction::PlayCutscene { cutscene_index } => {
                 self.cutscene.load(*cutscene_index as usize);
@@ -458,10 +452,9 @@ impl GameTest {
                 req_flag_id,
                 deny_flag_id,
             } = trigger.trigger_type {
-                let has_flag_requirements = on_effect_id == u16::MAX &&
-                    (req_flag_id == u16::MAX || self.state.is_flag_set(req_flag_id)) &&
-                    (deny_flag_id == u16::MAX || ! self.state.is_flag_set(deny_flag_id));
-                if has_flag_requirements &&
+                let reqs_ok = on_effect_id == u16::MAX &&
+                    self.state.meets_flag_reqs(req_flag_id, deny_flag_id);
+                if reqs_ok &&
                     let Some(enemy) = Enemy::new(enemy_num, (trigger.x, trigger.y), enemy_id, direction, game_assets) {
                         self.enemies.push(enemy);
                     }
@@ -473,15 +466,11 @@ impl GameTest {
     // === DISPLAY
     // ================================================
 
-    fn follow_player(&mut self, assets: &GameAssets) {
-        let clip = &assets.char_anim.clip_rect;
-        self.state.room_x = self.player.x + clip.w/2 - Self::WIDTH / 2;
-        self.state.room_y = self.player.y + clip.h - 32 - (Self::HEIGHT - Self::HUD_HEIGHT) / 2;
-    }
-
-    fn follow_cutscene(&mut self, assets: &GameAssets) {
+    fn follow_action(&mut self, assets: &GameAssets) {
         if ! self.darkness.enabled || self.darkness.enemy_num == u16::MAX {
-            self.follow_player(assets);
+            let clip = &assets.char_anim.clip_rect;
+            self.state.room_x = self.player.x + clip.w/2 - Self::WIDTH / 2;
+            self.state.room_y = self.player.y + clip.h - 24 - (Self::HEIGHT - Self::HUD_HEIGHT) / 2;
         } else {
             let (x, y) = self.darkness.get_target_pos(assets, &self.player, &self.enemies);
             self.state.room_x = x - Self::WIDTH / 2;
@@ -512,10 +501,16 @@ impl GameTest {
     ) {
         for trigger in &game_assets.room.triggers {
             match trigger.trigger_type {
-                RoomTriggerType::GetUpgrade { get_upgrade_id, req_flag_id, deny_flag_id, .. } => {
-                    let has_flag_requirements = (req_flag_id == u16::MAX || self.state.is_flag_set(req_flag_id)) &&
-                        (deny_flag_id == u16::MAX || ! self.state.is_flag_set(deny_flag_id));
-                    if has_flag_requirements &&
+                RoomTriggerType::GetUpgrade {
+                    get_upgrade_id,
+                    req_effect_id,
+                    req_flag_id,
+                    deny_flag_id,
+                    ..
+                } => {
+                    let reqs_ok = self.state.meets_flag_reqs(req_flag_id, deny_flag_id) &&
+                        self.state.meets_effect_req(req_effect_id);
+                    if reqs_ok &&
                         ! self.state.is_upgrade_set(get_upgrade_id) &&
                         let Some(item) = game_assets.store.tables.upgrade.items.get(get_upgrade_id as usize) &&
                         let Some(sprite) = game_assets.store.assets.sprites.get(&item.sprite_id) {
@@ -523,10 +518,16 @@ impl GameTest {
                         }
                 }
 
-                RoomTriggerType::GetCollectable { get_collectable_id, req_flag_id, deny_flag_id, .. } => {
-                    let has_flag_requirements = (req_flag_id == u16::MAX || self.state.is_flag_set(req_flag_id)) &&
-                        (deny_flag_id == u16::MAX || ! self.state.is_flag_set(deny_flag_id));
-                    if has_flag_requirements &&
+                RoomTriggerType::GetCollectable {
+                    get_collectable_id,
+                    req_effect_id,
+                    req_flag_id,
+                    deny_flag_id,
+                    ..
+                } => {
+                    let reqs_ok = self.state.meets_flag_reqs(req_flag_id, deny_flag_id) &&
+                        self.state.meets_effect_req(req_effect_id);
+                    if reqs_ok &&
                         ! self.state.is_collectable_set(get_collectable_id) &&
                         let Some(item) = game_assets.store.tables.collectable.items.get(get_collectable_id as usize) &&
                         let Some(sprite) = game_assets.store.assets.sprites.get(&item.sprite_id) {
@@ -534,10 +535,16 @@ impl GameTest {
                         }
                 }
 
-                RoomTriggerType::GetPickup { get_pickup_id, req_flag_id, deny_flag_id, .. } => {
-                    let has_flag_requirements = (req_flag_id == u16::MAX || self.state.is_flag_set(req_flag_id)) &&
-                        (deny_flag_id == u16::MAX || ! self.state.is_flag_set(deny_flag_id));
-                    if has_flag_requirements &&
+                RoomTriggerType::GetPickup {
+                    get_pickup_id,
+                    req_effect_id,
+                    req_flag_id,
+                    deny_flag_id,
+                    ..
+                } => {
+                    let reqs_ok = self.state.meets_flag_reqs(req_flag_id, deny_flag_id) &&
+                        self.state.meets_effect_req(req_effect_id);
+                    if reqs_ok &&
                         self.state.acquired_pickups.get(&trigger.trigger_id).unwrap_or(&u16::MAX) == &0 &&
                         let Some(item) = game_assets.store.tables.pickup.items.get(get_pickup_id as usize) &&
                         let Some(sprite) = game_assets.store.assets.sprites.get(&item.sprite_id) {
@@ -655,11 +662,7 @@ impl GameTest {
         let screen_rect = Rect::from_min_size(full_draw_info.pos, screen_size);
         ui.shrink_clip_rect(screen_rect);
 
-        if ! self.cutscene.is_enabled() {
-            self.follow_player(game_assets);
-        } else {
-            self.follow_cutscene(game_assets);
-        }
+        self.follow_action(game_assets);
         self.clip_scroll(room_size);
 
         // room
@@ -766,7 +769,6 @@ impl GameTest {
                     let dx = self.player.x - door.x as i32;
                     let dy = self.player.y - door.y as i32;
                     self.place_player_at_door_exit(dest_trigger, dx, dy, game_assets.char_anim);
-                    self.follow_player(&game_assets);
                     return;  // room changed; don't show this frame
                 }
         }

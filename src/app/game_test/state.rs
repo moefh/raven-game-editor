@@ -168,10 +168,6 @@ impl GameState {
         self.actions.clear();
     }
 
-    pub fn is_flag_set(&self, flag_id: u16) -> bool {
-        self.acquired_flag_ids.contains(&flag_id)
-    }
-
     pub fn is_upgrade_set(&self, upgrade_id: u16) -> bool {
         self.acquired_upgrade_ids.contains(&upgrade_id)
     }
@@ -182,6 +178,23 @@ impl GameState {
 
     pub fn is_effect_activated(&self, effect_id: u16) -> bool {
         self.activated_effect_ids.contains(&effect_id)
+    }
+
+    pub fn meets_flag_reqs(&self, req_flag_id: u16, deny_flag_id: u16) -> bool {
+        (req_flag_id == u16::MAX || self.acquired_flag_ids.contains(&req_flag_id)) &&
+        (deny_flag_id == u16::MAX || ! self.acquired_flag_ids.contains(&deny_flag_id))
+    }
+
+    pub fn meets_effect_req(&self, req_effect_id: u16) -> bool {
+        req_effect_id == u16::MAX || self.activated_effect_ids.contains(&req_effect_id)
+    }
+
+    pub fn meets_upgrade_req(&self, req_upgrade_id: u16) -> bool {
+        req_upgrade_id == u16::MAX || self.acquired_upgrade_ids.contains(&req_upgrade_id)
+    }
+
+    pub fn meets_collectable_req(&self, req_collectable_id: u16) -> bool {
+        req_collectable_id == u16::MAX || self.acquired_collectable_ids.contains(&req_collectable_id)
     }
 
     pub fn spawn_pickups(&mut self, game_assets: &GameAssets) {
@@ -209,9 +222,7 @@ impl GameState {
     }
 
     pub fn set_flag(&mut self, flag_id: u16, _game_assets: &GameAssets) {
-        if flag_id != u16::MAX {
-            self.acquired_flag_ids.insert(flag_id);
-        }
+        self.acquired_flag_ids.insert(flag_id);
     }
 
     pub fn activate_load_room_triggers(
@@ -220,9 +231,12 @@ impl GameState {
         enemies: &mut Vec<Enemy>,
     ) {
         for trigger in &game_assets.room.triggers {
-            if let RoomTriggerType::OnLoadRoom { set_effect_id, req_flag_id, deny_flag_id } = trigger.trigger_type {
-                let has_flag_requirements = (req_flag_id == u16::MAX || self.is_flag_set(req_flag_id)) &&
-                    (deny_flag_id == u16::MAX || ! self.is_flag_set(deny_flag_id));
+            if let RoomTriggerType::OnLoadRoom {
+                set_effect_id,
+                req_flag_id,
+                deny_flag_id,
+            } = trigger.trigger_type {
+                let has_flag_requirements = self.meets_flag_reqs(req_flag_id, deny_flag_id);
                 if has_flag_requirements && set_effect_id != u16::MAX {
                     self.activate_effect(set_effect_id, game_assets, enemies, false);
                 }
@@ -247,7 +261,11 @@ impl GameState {
 
         for trigger in &game_assets.room.triggers {
             match trigger.trigger_type {
-                RoomTriggerType::UnblockTiles { width, height, on_effect_id } if on_effect_id == effect_id => {
+                RoomTriggerType::UnblockTiles {
+                    width,
+                    height,
+                    on_effect_id,
+                } if on_effect_id == effect_id => {
                     let x_start = (trigger.x as i32 / TILE_SIZE).clamp(0, room_width);
                     let x_end = ((trigger.x as i32 + width as i32 - 1) / TILE_SIZE).clamp(0, room_width);
                     let y_start = (trigger.y as i32 / TILE_SIZE).clamp(0, room_height);
@@ -260,12 +278,17 @@ impl GameState {
                     }
                 }
 
-                RoomTriggerType::ChangeTiles { map_index, tile_change_index, map_layer, on_effect_id } if on_effect_id==effect_id => {
-                    let x_start = trigger.x as i32 / TILE_SIZE;
-                    let y_start = trigger.y as i32 / TILE_SIZE;
+                RoomTriggerType::ChangeTiles {
+                    map_index,
+                    tile_change_index,
+                    map_layer,
+                    on_effect_id,
+                } if on_effect_id == effect_id => {
                     if let Some(change) = game_assets.room.maps.get(map_index as usize)
                         .and_then(|room_map| game_assets.store.assets.maps.get(&room_map.map_id))
                         .and_then(|map_data| map_data.tile_changes.get(tile_change_index as usize)) {
+                            let x_start = trigger.x as i32 / TILE_SIZE;
+                            let y_start = trigger.y as i32 / TILE_SIZE;
                             for cy in 0..change.height {
                                 for cx in 0..change.width {
                                     if let Some(tile) = change.tiles[(cy * change.width + cx) as usize] {
@@ -285,7 +308,11 @@ impl GameState {
                         }
                 }
 
-                RoomTriggerType::DisableAnimation { width, height, on_effect_id } if on_effect_id == effect_id => {
+                RoomTriggerType::DisableAnimation {
+                    width,
+                    height,
+                    on_effect_id,
+                } if on_effect_id == effect_id => {
                     let x_start = (trigger.x as i32 / TILE_SIZE).clamp(0, room_width);
                     let x_end = ((trigger.x as i32 + width as i32 - 1) / TILE_SIZE).clamp(0, room_width);
                     let y_start = (trigger.y as i32 / TILE_SIZE).clamp(0, room_height);
@@ -306,23 +333,28 @@ impl GameState {
                     req_flag_id,
                     deny_flag_id,
                 } if on_effect_id == effect_id => {
-                    let has_flag_requirements = (req_flag_id == u16::MAX || self.is_flag_set(req_flag_id)) &&
-                        (deny_flag_id == u16::MAX || ! self.is_flag_set(deny_flag_id));
-                    if has_flag_requirements &&
-                        let Some(enemy) = Enemy::new(enemy_num, (trigger.x, trigger.y), enemy_id, direction, game_assets) {
+                    if self.meets_flag_reqs(req_flag_id, deny_flag_id) {
+                        let pos = (trigger.x, trigger.y);
+                        if let Some(enemy) = Enemy::new(enemy_num, pos, enemy_id, direction, game_assets) {
                             enemies.push(enemy);
                         }
+                    }
                 }
 
-                RoomTriggerType::RemoveEnemy { enemy_num, on_effect_id } if on_effect_id == effect_id => {
+                RoomTriggerType::RemoveEnemy {
+                    enemy_num,
+                    on_effect_id,
+                } if on_effect_id == effect_id => {
                     enemies.retain(|e| e.enemy_num != enemy_num);
                 }
 
-                RoomTriggerType::PlayCutscene { cutscene_index, on_effect_id, req_flag_id, deny_flag_id } => if on_effect_id == effect_id {
-                    let has_flag_requirements = ! aborting_cutscene &&
-                        (req_flag_id == u16::MAX || self.is_flag_set(req_flag_id)) &&
-                        (deny_flag_id == u16::MAX || ! self.is_flag_set(deny_flag_id));
-                    if has_flag_requirements {
+                RoomTriggerType::PlayCutscene {
+                    cutscene_index,
+                    on_effect_id,
+                    req_flag_id,
+                    deny_flag_id,
+                } if on_effect_id == effect_id => {
+                    if ! aborting_cutscene && self.meets_flag_reqs(req_flag_id, deny_flag_id) {
                         self.actions.push(GameAction::PlayCutscene { cutscene_index });
                     }
                 }
@@ -348,13 +380,22 @@ impl GameState {
                     }
                 }
 
-                RoomTriggerType::StopAnimation { anim_num, on_effect_id } if on_effect_id == effect_id => {
+                RoomTriggerType::StopAnimation {
+                    anim_num,
+                    on_effect_id,
+                } if on_effect_id == effect_id => {
                     self.actions.push(GameAction::StopAnimation {
                         anim_num,
                     });
                 }
 
-                RoomTriggerType::PlaySfx { sfx_id, volume, pitch_shift, on_effect_id, .. } if on_effect_id == effect_id => {
+                RoomTriggerType::PlaySfx {
+                    sfx_id,
+                    volume,
+                    pitch_shift,
+                    on_effect_id,
+                    ..
+                } if on_effect_id == effect_id => {
                     if ! aborting_cutscene {
                         self.actions.push(GameAction::PlaySfx {
                             sfx_id,
@@ -364,12 +405,34 @@ impl GameState {
                     }
                 }
 
-                RoomTriggerType::StopSfx { on_effect_id, .. } if on_effect_id == effect_id => {
+                RoomTriggerType::StopSfx {
+                    on_effect_id,
+                    ..
+                } if on_effect_id == effect_id => {
                     self.actions.push(GameAction::StopSfx);
                 }
 
-                RoomTriggerType::SetFlag { set_flag_id, on_effect_id } if on_effect_id == effect_id => {
-                    self.actions.push(GameAction::SetFlag { flag_id: set_flag_id });
+                RoomTriggerType::SetFlag {
+                    set_flag_id,
+                    on_effect_id,
+                } if on_effect_id == effect_id && set_flag_id != u16::MAX => {
+                    self.set_flag(set_flag_id, game_assets);
+                }
+
+                RoomTriggerType::SetEffect {
+                    set_effect_id,
+                    on_effect_id,
+                    req_flag_id,
+                    deny_flag_id,
+                    req_upgrade_id,
+                    req_collectable_id,
+                } if on_effect_id == effect_id && set_effect_id != u16::MAX => {
+                    let flags_ok = self.meets_flag_reqs(req_flag_id, deny_flag_id) &&
+                        self.meets_upgrade_req(req_upgrade_id) &&
+                        self.meets_collectable_req(req_collectable_id);
+                    if flags_ok {
+                        self.activate_effect(set_effect_id, game_assets, enemies, aborting_cutscene);
+                    }
                 }
 
                 _ => {}

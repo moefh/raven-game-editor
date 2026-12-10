@@ -1,38 +1,45 @@
-mod item_properties;
-mod effect_properties;
-mod string_properties;
 mod confirmation;
 
-use item_properties::ItemPropertiesDialog;
-use effect_properties::EffectPropertiesDialog;
-use string_properties::StringPropertiesDialog;
 use confirmation::ConfirmationDialog;
+
+use std::collections::{
+    HashMap,
+};
+
+use crate::misc::IMAGES;
+use crate::data_store::{
+    self,
+    DataStore,
+    DataAssetId,
+    DataStoreTableItem,
+    DataStoreStringTableItem,
+};
 
 use super::{
     AppWindowBase,
     AppWindowAction,
 };
 use super::super::{
+    menu_item,
     WindowContext,
     EditorAction,
     DialogResult,
 };
-
-use crate::misc::IMAGES;
-use crate::data_store::{
-    DataStore,
-    DataStoreTableItem,
-    DataStoreStringTableItem,
+use super::super::widgets::{
+    TreeViewWidget,
+    TreeViewItem,
+    TreeViewFolder,
+    TreeViewFolderId,
 };
-
-use super::super::editors::DataTableReference;
+use super::super::editors::{
+    DataTableReference,
+};
 
 enum TableItemAction {
     None,
-    Edit(usize),
+    Select(usize),
+    Add(Option<TreeViewFolderId>),
     Remove(usize),
-    MoveUp(usize),
-    MoveDown(usize),
 }
 
 enum ConfirmationAction {
@@ -56,6 +63,7 @@ impl DataTablesWindow {
     }
 
     pub fn clear(&mut self) {
+        self.editor.clear();
     }
 
     pub fn open(&mut self, ctx: &egui::Context) {
@@ -68,9 +76,9 @@ impl DataTablesWindow {
     pub fn show(&mut self, wc: &mut WindowContext, store: &mut DataStore) -> AppWindowAction {
         self.dialogs.show(wc, store);
 
-        let default_rect = self.base.default_rect(wc, 600.0, 300.0);
-        self.base.show_window(wc, default_rect, [400.0, 200.0], |ui, wc, base| {
-            let action = base.show_title_bar(ui, Some(IMAGES.table), "Items and Effects");
+        let default_rect = self.base.default_rect(wc, 700.0, 400.0);
+        self.base.show_window(wc, default_rect, [500.0, 300.0], |ui, wc, base| {
+            let action = base.show_title_bar(ui, Some(IMAGES.table), "Lists and Tables");
             self.editor.show(ui, wc, store, &mut self.dialogs);
             action
         })
@@ -78,9 +86,6 @@ impl DataTablesWindow {
 }
 
 struct Dialogs {
-    item_properties: ItemPropertiesDialog,
-    effect_properties: EffectPropertiesDialog,
-    string_properties: StringPropertiesDialog,
     confirmation: ConfirmationDialog,
     confirmation_result: DialogResult,
 }
@@ -88,19 +93,12 @@ struct Dialogs {
 impl Dialogs {
     fn new() -> Self {
         Dialogs {
-            item_properties: ItemPropertiesDialog::new(),
-            effect_properties: EffectPropertiesDialog::new(),
-            string_properties: StringPropertiesDialog::new(),
             confirmation: ConfirmationDialog::new(),
             confirmation_result: DialogResult::None,
         }
     }
 
-    fn show(&mut self, wc: &mut WindowContext, store: &mut DataStore) {
-        self.item_properties.show(wc, store);
-        self.effect_properties.show(wc, store);
-        self.string_properties.show(wc, store);
-
+    fn show(&mut self, wc: &mut WindowContext, _store: &mut DataStore) {
         if self.confirmation.open {
             self.confirmation_result = self.confirmation.show(wc);
         }
@@ -108,49 +106,132 @@ impl Dialogs {
 }
 
 struct Editor {
-    table_ref: DataTableReference,
+    sel_table: DataTableReference,
+    sel_item: Option<usize>,
     confirmation_action: ConfirmationAction,
+    trees: HashMap<DataTableReference, TreeViewWidget>,
+    sorted_sprite_ids: Vec<DataAssetId>,
 }
 
 impl Editor {
+    pub const TABLES_PANEL_WIDTH: f32 = 180.0;
+    pub const PROPERTIES_PANEL_WIDTH: f32 = 250.0;
+
     fn new() -> Self {
         Editor {
-            table_ref: DataTableReference::Upgrades,
+            sel_table: DataTableReference::Upgrades,
+            sel_item: None,
             confirmation_action: ConfirmationAction::None,
+            sorted_sprite_ids: Vec::new(),
+            trees: HashMap::from([
+                (DataTableReference::Effects, TreeViewWidget::new(
+                    "data_table_effects_tree",
+                    "Effects",
+                )),
+                (DataTableReference::Flags, TreeViewWidget::new(
+                    "data_table_flags_tree",
+                    "Flags",
+                )),
+                (DataTableReference::Upgrades, TreeViewWidget::new(
+                    "data_table_upgrades_tree",
+                    "Upgrades",
+                )),
+                (DataTableReference::Collectables, TreeViewWidget::new(
+                    "data_table_collectables_tree",
+                    "Collectables",
+                )),
+                (DataTableReference::Pickups, TreeViewWidget::new(
+                    "data_table_pickups_tree",
+                    "Pickups",
+                )),
+                (DataTableReference::InteractPrompts, TreeViewWidget::new(
+                    "data_table_interact_prompts_tree",
+                    "Prompts",
+                )),
+            ]),
         }
     }
 
-    // === ITEMS
+    fn clear(&mut self) {
+        self.sorted_sprite_ids.clear();
+    }
 
-    fn show_items(
-        &mut self,
+    fn show_tree(
         ui: &mut egui::Ui,
-        store: &mut DataStore,
+        tree: &mut TreeViewWidget,
+        sel_item: Option<usize>,
     ) -> TableItemAction {
-        let mut action = TableItemAction::None;
-        if let Some(table) = self.table_ref.get_store_item_table(store) && ! table.items.is_empty() {
-            for (index, item) in table.items.iter().enumerate()  {
-                let can_move_up = index > 0;
-                let can_move_down = index < table.items.len()-1;
-                ui.horizontal(|ui| {
-                    if ui.add(egui::Button::image(IMAGES.trash)).on_hover_text(self.table_ref.remove_item_label()).clicked() {
-                        action = TableItemAction::Remove(index);
-                    }
-                    if ui.add(egui::Button::image(IMAGES.pen)).on_hover_text(self.table_ref.edit_item_label()).clicked() {
-                        action = TableItemAction::Edit(index);
-                    }
-                    if ui.add_enabled(can_move_up, egui::Button::image(IMAGES.arrow_up)).on_hover_text("Move Up").clicked() {
-                        action = TableItemAction::MoveUp(index);
-                    }
-                    if ui.add_enabled(can_move_down, egui::Button::image(IMAGES.arrow_down)).on_hover_text("Move Down").clicked() {
-                        action = TableItemAction::MoveDown(index);
-                    }
-                    ui.add(egui::Label::new(&item.name).truncate());
-                });
+        let is_folder_open = |folder: &TreeViewFolder| { folder.level == 0 };
+        let mut folder_action = TableItemAction::None;
+        let mut show_folder = |ui: &mut egui::Ui, folder: &TreeViewFolder| -> egui::Response {
+            let resp = ui.add(
+                egui::Label::new(&folder.display_name)
+                    .selectable(false)
+                    .sense(egui::Sense::click())
+            );
+            egui::Popup::context_menu(&resp).show(|ui| {
+                if ui.add(menu_item(IMAGES.info, "Add Item")).clicked() {
+                    folder_action = TableItemAction::Add(Some(folder.node_id));
+                }
+            });
+            resp
+        };
+
+        let mut item_action = TableItemAction::None;
+        let mut show_item = |ui: &mut egui::Ui, _folder: &TreeViewFolder, item: &TreeViewItem, _scroll_to_expanded: bool| {
+            let button = egui::Button::new(&item.display_name)
+                .selected(sel_item.is_some_and(|sel_item| sel_item == item.item_id));
+            let resp = ui.add(button);
+            if resp.clicked() {
+                item_action = TableItemAction::Select(item.item_id);
             }
-            ui.add_space(4.0);
+            egui::Popup::context_menu(&resp).show(|ui| {
+                if ui.add(menu_item(IMAGES.trash, " Remove Item")).clicked() {
+                    item_action = TableItemAction::Remove(item.item_id);
+                }
+            });
+        };
+
+        tree.show(ui, &is_folder_open, &mut show_folder, &mut show_item);
+        if ! matches!(item_action, TableItemAction::None) {
+            item_action
+        } else {
+            folder_action
         }
-        action
+    }
+
+    fn add_item(
+        &mut self,
+        folder_id: Option<TreeViewFolderId>,
+        store: &mut DataStore,
+    ) -> Option<()> {
+        let tree = self.trees.get_mut(&self.sel_table)?;
+        let name = if let Some(folder_name) = folder_id.and_then(|folder_id| tree.get_node_name(folder_id)) {
+            format!("{}/new_item", folder_name)
+        } else {
+            String::from("new_item")
+        };
+        if self.sel_table.is_item_table() {
+            let sprite_id = store.asset_ids.sprites.get_first()?;
+            let table = self.sel_table.get_store_item_table_mut(&mut store.tables)?;
+            self.sel_item = Some(table.items.len());
+            table.items.push(DataStoreTableItem {
+                name,
+                sprite_id,
+            });
+        } else if self.sel_table.is_effect_table() {
+            let table = self.sel_table.get_store_effect_table_mut(&mut store.tables)?;
+            self.sel_item = Some(table.names.len());
+            table.names.push(name);
+        } else if self.sel_table.is_string_table() {
+            let table = self.sel_table.get_store_string_table_mut(&mut store.tables)?;
+            self.sel_item = Some(table.items.len());
+            table.items.push(DataStoreStringTableItem {
+                name,
+                value: String::new(),
+            });
+        }
+        None
     }
 
     fn show_item_table(
@@ -159,107 +240,35 @@ impl Editor {
         wc: &mut WindowContext,
         store: &mut DataStore,
         dialogs: &mut Dialogs
-    ) {
-        egui::Panel::top("editor_item_table_top").show(ui, |ui| {
-            ui.add_space(4.0);
-            ui.label(self.table_ref.title());
-            ui.add_space(1.0);
-        });
-        egui::Panel::bottom("editor_item_table_bottom").show(ui, |ui| {
-            ui.add_space(2.0);
-            ui.horizontal(|ui| {
-                let new_sprite_id = store.asset_ids.sprites.iter().next().copied();
-                if ui.add(egui::Button::new(self.table_ref.add_item_label())).clicked() &&
-                    let Some(table) = self.table_ref.get_store_item_table_mut(store) {
-                        if let Some(new_sprite_id) = new_sprite_id {
-                            table.items.push(DataStoreTableItem {
-                                name: String::from(self.table_ref.new_item_name()),
-                                sprite_id: new_sprite_id,
-                            });
-                        } else {
-                            wc.open_message_box("No Sprite Available", "You must create a sprite first!");
-                        }
-                    }
-            });
-        });
-        egui::CentralPanel::default().show(ui, |ui| {
-            egui::ScrollArea::both().auto_shrink(false).show(ui, |ui| {
-                match self.show_items(ui, store) {
-                    TableItemAction::Edit(index) => {
-                        dialogs.item_properties.set_open(wc, self.table_ref, index, store);
-                    }
-                    TableItemAction::Remove(index) => {
-                        if let Some(item_name) = self.table_ref.get_item_name(index, store) {
-                            self.confirmation_action = ConfirmationAction::RemoveTableItem {
-                                table_ref: self.table_ref,
-                                index,
-                            };
-                            dialogs.confirmation.set_open(
-                                wc,
-                                "Remove Item",
-                                format!("Remove this item?\n\n{}", item_name),
-                                "Yes",
-                                "No",
-                            );
-                        }
-                    }
-                    TableItemAction::MoveUp(index) => {
-                        if index > 0 && let Some(table) = self.table_ref.get_store_item_table_mut(store) {
-                            table.items.swap(index-1, index);
-                            wc.add_editor_action(EditorAction::DataTableItemsSwapped {
-                                table_ref: self.table_ref,
-                                index1: index-1,
-                                index2: index,
-                            });
-                        }
-                    }
-                    TableItemAction::MoveDown(index) => {
-                        if let Some(table) = self.table_ref.get_store_item_table_mut(store) && index+1 < table.items.len() {
-                            table.items.swap(index, index+1);
-                            wc.add_editor_action(EditorAction::DataTableItemsSwapped {
-                                table_ref: self.table_ref,
-                                index1: index,
-                                index2: index+1,
-                            });
-                        }
-                    }
-                    TableItemAction::None => {}
-                }
-            });
-        });
-    }
-
-    // === EFFECTS
-
-    fn show_effects(
-        &mut self,
-        ui: &mut egui::Ui,
-        store: &mut DataStore,
-    ) -> TableItemAction {
-        let mut action = TableItemAction::None;
-        if let Some(table) = self.table_ref.get_store_effect_table(store) && ! table.names.is_empty() {
-            for (index, effect_name) in table.names.iter().enumerate()  {
-                let can_move_up = index > 0;
-                let can_move_down = index < table.names.len()-1;
-                ui.horizontal(|ui| {
-                    if ui.add(egui::Button::image(IMAGES.trash)).on_hover_text(self.table_ref.remove_item_label()).clicked() {
-                        action = TableItemAction::Remove(index);
-                    }
-                    if ui.add(egui::Button::image(IMAGES.pen)).on_hover_text(self.table_ref.edit_item_label()).clicked() {
-                        action = TableItemAction::Edit(index);
-                    }
-                    if ui.add_enabled(can_move_up, egui::Button::image(IMAGES.arrow_up)).on_hover_text("Move Up").clicked() {
-                        action = TableItemAction::MoveUp(index);
-                    }
-                    if ui.add_enabled(can_move_down, egui::Button::image(IMAGES.arrow_down)).on_hover_text("Move Down").clicked() {
-                        action = TableItemAction::MoveDown(index);
-                    }
-                    ui.add(egui::Label::new(effect_name).truncate());
-                });
+    ) -> Option<()> {
+        let tree = self.trees.get_mut(&self.sel_table)?;
+        let table = self.sel_table.get_store_item_table(&store.tables)?;
+        tree.update_items(&table.items);
+        match Self::show_tree(ui, tree, self.sel_item) {
+            TableItemAction::Select(index) => {
+                self.sel_item = Some(index);
             }
-            ui.add_space(4.0);
+            TableItemAction::Add(folder_id) => {
+                self.add_item(folder_id, store);
+            }
+            TableItemAction::Remove(index) => {
+                if let Some(item_name) = self.sel_table.get_item_name(index, &store.tables) {
+                    self.confirmation_action = ConfirmationAction::RemoveTableItem {
+                        table_ref: self.sel_table,
+                        index,
+                    };
+                    dialogs.confirmation.set_open(
+                        wc,
+                        "Remove Item",
+                        format!("Remove this item?\n\n{}", item_name),
+                        "Yes",
+                        "No",
+                    );
+                }
+            }
+            TableItemAction::None => {}
         }
-        action
+        None
     }
 
     fn show_effect_table(
@@ -268,99 +277,35 @@ impl Editor {
         wc: &mut WindowContext,
         store: &mut DataStore,
         dialogs: &mut Dialogs
-    ) {
-        egui::Panel::top("editor_effect_table_top").show(ui, |ui| {
-            ui.add_space(4.0);
-            ui.label(self.table_ref.title());
-            ui.add_space(1.0);
-        });
-        egui::Panel::bottom("editor_tables.effect_bottom").show(ui, |ui| {
-            ui.add_space(2.0);
-            ui.horizontal(|ui| {
-                if ui.add(egui::Button::new(self.table_ref.add_item_label())).clicked() &&
-                    let Some(table) = self.table_ref.get_store_effect_table_mut(store) {
-                        table.names.push(String::from(self.table_ref.new_item_name()));
-                    }
-            });
-        });
-        egui::CentralPanel::default().show(ui, |ui| {
-            egui::ScrollArea::both().auto_shrink(false).show(ui, |ui| {
-                match self.show_effects(ui, store) {
-                    TableItemAction::Edit(index) => {
-                        dialogs.effect_properties.set_open(wc, self.table_ref, index, store);
-                    }
-                    TableItemAction::Remove(index) => {
-                        if let Some(item_name) = self.table_ref.get_item_name(index, store) {
-                            self.confirmation_action = ConfirmationAction::RemoveTableItem {
-                                table_ref: self.table_ref,
-                                index,
-                            };
-                            dialogs.confirmation.set_open(
-                                wc,
-                                "Remove Item",
-                                format!("Remove this item?\n\n{}", item_name),
-                                "Yes",
-                                "No",
-                            );
-                        }
-                    }
-                    TableItemAction::MoveUp(index) => {
-                        if index > 0 && let Some(table) = self.table_ref.get_store_effect_table_mut(store) {
-                            table.names.swap(index-1, index);
-                            wc.add_editor_action(EditorAction::DataTableItemsSwapped {
-                                table_ref: self.table_ref,
-                                index1: index-1,
-                                index2: index,
-                            });
-                        }
-                    }
-                    TableItemAction::MoveDown(index) => {
-                        if let Some(table) = self.table_ref.get_store_effect_table_mut(store) && index+1 < table.names.len() {
-                            table.names.swap(index, index+1);
-                            wc.add_editor_action(EditorAction::DataTableItemsSwapped {
-                                table_ref: self.table_ref,
-                                index1: index,
-                                index2: index+1,
-                            });
-                        }
-                    }
-                    TableItemAction::None => {}
-                }
-            });
-        });
-    }
-
-    // === STRINGS
-
-    fn show_strings(
-        &mut self,
-        ui: &mut egui::Ui,
-        store: &mut DataStore,
-    ) -> TableItemAction {
-        let mut action = TableItemAction::None;
-        if let Some(table) = self.table_ref.get_store_string_table(store) && ! table.items.is_empty() {
-            for (index, item) in table.items.iter().enumerate()  {
-                let can_move_up = index > 0;
-                let can_move_down = index < table.items.len()-1;
-                ui.horizontal(|ui| {
-                    if ui.add(egui::Button::image(IMAGES.trash)).on_hover_text(self.table_ref.remove_item_label()).clicked() {
-                        action = TableItemAction::Remove(index);
-                    }
-                    if ui.add(egui::Button::image(IMAGES.pen)).on_hover_text(self.table_ref.edit_item_label()).clicked() {
-                        action = TableItemAction::Edit(index);
-                    }
-                    if ui.add_enabled(can_move_up, egui::Button::image(IMAGES.arrow_up)).on_hover_text("Move Up").clicked() {
-                        action = TableItemAction::MoveUp(index);
-                    }
-                    if ui.add_enabled(can_move_down, egui::Button::image(IMAGES.arrow_down)).on_hover_text("Move Down").clicked() {
-                        action = TableItemAction::MoveDown(index);
-                    }
-                    ui.add(egui::Label::new(&item.name).truncate());
-                });
+    ) -> Option<()> {
+        let tree = self.trees.get_mut(&self.sel_table)?;
+        let table = self.sel_table.get_store_effect_table(&store.tables)?;
+        tree.update_items(&table.names);
+        match Self::show_tree(ui, tree, self.sel_item) {
+            TableItemAction::Select(index) => {
+                self.sel_item = Some(index);
             }
-            ui.add_space(4.0);
+            TableItemAction::Add(folder_id) => {
+                self.add_item(folder_id, store);
+            }
+            TableItemAction::Remove(index) => {
+                if let Some(item_name) = self.sel_table.get_item_name(index, &store.tables) {
+                    self.confirmation_action = ConfirmationAction::RemoveTableItem {
+                        table_ref: self.sel_table,
+                        index,
+                    };
+                    dialogs.confirmation.set_open(
+                        wc,
+                        "Remove Item",
+                        format!("Remove this item?\n\n{}", item_name),
+                        "Yes",
+                        "No",
+                    );
+                }
+            }
+            TableItemAction::None => {}
         }
-        action
+        None
     }
 
     fn show_string_table(
@@ -369,75 +314,125 @@ impl Editor {
         wc: &mut WindowContext,
         store: &mut DataStore,
         dialogs: &mut Dialogs
-    ) {
-        egui::Panel::top("editor_string_table_top").show(ui, |ui| {
-            ui.add_space(4.0);
-            ui.label(self.table_ref.title());
-            ui.add_space(1.0);
-        });
-        egui::Panel::bottom("editor_tables.string_bottom").show(ui, |ui| {
-            ui.add_space(2.0);
-            ui.horizontal(|ui| {
-                if ui.add(egui::Button::new(self.table_ref.add_item_label())).clicked() &&
-                    let Some(table) = self.table_ref.get_store_string_table_mut(store) {
-                        table.items.push(DataStoreStringTableItem {
-                            name: String::from(self.table_ref.new_item_name()),
-                            value: String::new(),
-                        });
-                    }
-            });
-        });
-        egui::CentralPanel::default().show(ui, |ui| {
-            egui::ScrollArea::both().auto_shrink(false).show(ui, |ui| {
-                match self.show_strings(ui, store) {
-                    TableItemAction::Edit(index) => {
-                        dialogs.string_properties.set_open(wc, self.table_ref, index, store);
-                    }
-                    TableItemAction::Remove(index) => {
-                        if let Some(string) = self.table_ref.get_item_name(index, store) {
-                            self.confirmation_action = ConfirmationAction::RemoveTableItem {
-                                table_ref: self.table_ref,
-                                index,
-                            };
-                            dialogs.confirmation.set_open(
-                                wc,
-                                "Remove Item",
-                                format!("Remove this item?\n\n{}", string),
-                                "Yes",
-                                "No",
-                            );
-                        }
-                    }
-                    TableItemAction::MoveUp(index) => {
-                        if index > 0 && let Some(table) = self.table_ref.get_store_string_table_mut(store) {
-                            table.items.swap(index-1, index);
-                            wc.add_editor_action(EditorAction::DataTableItemsSwapped {
-                                table_ref: self.table_ref,
-                                index1: index-1,
-                                index2: index,
-                            });
-                        }
-                    }
-                    TableItemAction::MoveDown(index) => {
-                        if let Some(table) = self.table_ref.get_store_string_table_mut(store) && index+1 < table.items.len() {
-                            table.items.swap(index, index+1);
-                            wc.add_editor_action(EditorAction::DataTableItemsSwapped {
-                                table_ref: self.table_ref,
-                                index1: index,
-                                index2: index+1,
-                            });
-                        }
-                    }
-                    TableItemAction::None => {}
+    ) -> Option<()> {
+        let tree = self.trees.get_mut(&self.sel_table)?;
+        let table = self.sel_table.get_store_string_table(&store.tables)?;
+        tree.update_items(&table.items);
+        match Self::show_tree(ui, tree, self.sel_item) {
+            TableItemAction::Select(index) => {
+                self.sel_item = Some(index);
+            }
+            TableItemAction::Add(folder_id) => {
+                self.add_item(folder_id, store);
+            }
+            TableItemAction::Remove(index) => {
+                if let Some(string) = self.sel_table.get_item_name(index, &store.tables) {
+                    self.confirmation_action = ConfirmationAction::RemoveTableItem {
+                        table_ref: self.sel_table,
+                        index,
+                    };
+                    dialogs.confirmation.set_open(
+                        wc,
+                        "Remove Item",
+                        format!("Remove this item?\n\n{}", string),
+                        "Yes",
+                        "No",
+                    );
                 }
-            });
-        });
+            }
+            TableItemAction::None => {}
+        }
+        None
+    }
+
+    fn show_item_table_item(
+        &mut self,
+        ui: &mut egui::Ui,
+        _wc: &mut WindowContext,
+        store: &mut DataStore,
+    ) -> Option<()> {
+        let sel_item = self.sel_item?;
+        self.sort_asset_ids(store);
+
+        if let Some(item) = self.sel_table.get_store_item_mut(&mut store.tables, sel_item) {
+            egui::Grid::new("data_table_item_properties_grid")
+                .num_columns(2)
+                .spacing([8.0, 2.0])
+                .show(ui, |ui| {
+                    ui.label("Name:");
+                    ui.text_edit_singleline(&mut item.name);
+                    ui.end_row();
+
+                    ui.label("Sprite:");
+                    let sprite_name = if let Some(sprite) = store.assets.sprites.get(&item.sprite_id) {
+                        &sprite.asset.name
+                    } else {
+                        "??"
+                    };
+                    egui::ComboBox::from_id_salt("data_table_item_sprite_combo")
+                        .selected_text(sprite_name)
+                        .show_ui(ui, |ui| {
+                            for sprite_id in &self.sorted_sprite_ids {
+                                if let Some(sprite) = store.assets.sprites.get(sprite_id) {
+                                    ui.selectable_value(&mut item.sprite_id, sprite.asset.id, &sprite.asset.name);
+                                }
+                            }
+                        });
+                    ui.end_row();
+                });
+        }
+        None
+    }
+
+    fn show_effect_table_item(
+        &mut self,
+        ui: &mut egui::Ui,
+        _wc: &mut WindowContext,
+        store: &mut DataStore,
+    ) -> Option<()> {
+        let sel_item = self.sel_item?;
+        if let Some(name) = self.sel_table.get_store_effect_mut(&mut store.tables, sel_item) {
+            egui::Grid::new("data_table_effect_properties_grid")
+                .num_columns(2)
+                .spacing([8.0, 2.0])
+                .show(ui, |ui| {
+                    ui.label("Name:");
+                    ui.text_edit_singleline(name);
+                    ui.end_row();
+                });
+        }
+        None
+    }
+
+    fn show_string_table_item(
+        &mut self,
+        ui: &mut egui::Ui,
+        _wc: &mut WindowContext,
+        store: &mut DataStore,
+    ) -> Option<()> {
+        let sel_item = self.sel_item?;
+        if let Some(item) = self.sel_table.get_store_string_mut(&mut store.tables, sel_item) {
+            egui::Grid::new("data_table_string_properties_grid")
+                .num_columns(2)
+                .spacing([8.0, 2.0])
+                .show(ui, |ui| {
+                    ui.label("Name:");
+                    ui.text_edit_singleline(&mut item.name);
+                    ui.end_row();
+                });
+        }
+        None
+    }
+
+    fn sort_asset_ids(&mut self, store: &DataStore) {
+        store.asset_ids.sprites.copy_to(&mut self.sorted_sprite_ids);
+        data_store::utils::sort_asset_ids_by_name(&mut self.sorted_sprite_ids, &store.assets.sprites);
     }
 
     pub fn show(&mut self, ui: &mut egui::Ui, wc: &mut WindowContext, store: &mut DataStore, dialogs: &mut Dialogs) {
         if dialogs.confirmation_result == DialogResult::Yes &&
             let ConfirmationAction::RemoveTableItem { table_ref, index } = self.confirmation_action {
-                self.table_ref.remove_item(index, store);
+                self.sel_table.remove_item(index, &mut store.tables);
                 wc.add_editor_action(EditorAction::DataTableItemRemoved {
                     table_ref,
                     index,
@@ -469,34 +464,62 @@ impl Editor {
                 ));
             });
         });
-        egui::Panel::left("project_table_refs").resizable(false).exact_size(180.0).show(ui, |ui| {
-            ui.add_space(4.0);
-            egui::ScrollArea::both().auto_shrink([false, false]).show(ui, |ui| {
-                for table_ref in [
-                    DataTableReference::Upgrades,
-                    DataTableReference::Collectables,
-                    DataTableReference::Pickups,
-                    DataTableReference::Effects,
-                    DataTableReference::Flags,
-                    DataTableReference::InteractPrompts,
-                ] {
-                    let button = egui::Button::new(table_ref.title())
-                        .frame_when_inactive(self.table_ref == table_ref)
-                        .gap(8.0);
-                    if ui.add(button).clicked() {
-                        self.table_ref = table_ref;
+
+        egui::Panel::left("project_table_refs")
+            .resizable(false)
+            .exact_size(Self::TABLES_PANEL_WIDTH)
+            .show(ui, |ui| {
+                ui.add_space(12.0);
+                ui.allocate_ui(egui::Vec2::new(Self::TABLES_PANEL_WIDTH, ui.available_height()), |ui| {
+                    egui::ScrollArea::both().auto_shrink([false, false]).show(ui, |ui| {
+                        for table_ref in [
+                            DataTableReference::Upgrades,
+                            DataTableReference::Collectables,
+                            DataTableReference::Pickups,
+                            DataTableReference::Flags,
+                            DataTableReference::Effects,
+                            DataTableReference::InteractPrompts,
+                        ] {
+                            let button = egui::Button::new(table_ref.title())
+                                .selected(self.sel_table == table_ref)
+                                .frame_when_inactive(self.sel_table == table_ref)
+                                .gap(8.0);
+                            if ui.add(button).clicked() {
+                                self.sel_table = table_ref;
+                                self.sel_item = None;
+                            }
+                        }
+                        ui.add_space(2.0);
+                    });
+                });
+        });
+
+        egui::Panel::right("project_table_item")
+            .resizable(false)
+            .exact_size(Self::PROPERTIES_PANEL_WIDTH)
+            .show(ui, |ui| {
+                ui.add_space(12.0);
+                egui::ScrollArea::both().auto_shrink([false, false]).show(ui, |ui| {
+                    if self.sel_table.is_item_table() {
+                        self.show_item_table_item(ui, wc, store);
+                    } else if self.sel_table.is_effect_table() {
+                        self.show_effect_table_item(ui, wc, store);
+                    } else if self.sel_table.is_string_table() {
+                        self.show_string_table_item(ui, wc, store);
                     }
-                }
-                ui.add_space(2.0);
+                });
             });
 
+        egui::CentralPanel::default().show(ui, |ui| {
+            egui::ScrollArea::both().auto_shrink([false, false]).show(ui, |ui| {
+                if self.sel_table.is_item_table() {
+                    self.show_item_table(ui, wc, store, dialogs);
+                } else if self.sel_table.is_effect_table() {
+                    self.show_effect_table(ui, wc, store, dialogs);
+                } else if self.sel_table.is_string_table() {
+                    self.show_string_table(ui, wc, store, dialogs);
+                }
+            });
         });
-        if self.table_ref.is_item_table() {
-            self.show_item_table(ui, wc, store, dialogs);
-        } else if self.table_ref.is_effect_table() {
-            self.show_effect_table(ui, wc, store, dialogs);
-        } else if self.table_ref.is_string_table() {
-            self.show_string_table(ui, wc, store, dialogs);
-        }
     }
 }

@@ -243,6 +243,7 @@ impl TriggerRect {
             RoomTriggerType::PlaySfx {..} |
             RoomTriggerType::StopAnimation {..} |
             RoomTriggerType::StopSfx {..} |
+            RoomTriggerType::SetEffect {..} |
             RoomTriggerType::SetFlag {..} |
             RoomTriggerType::SaveGame {..} => {
                 None
@@ -292,6 +293,7 @@ impl TriggerRect {
             RoomTriggerType::PlaySfx {..} |
             RoomTriggerType::StopSfx {..} |
             RoomTriggerType::ChangeTiles {..} |
+            RoomTriggerType::SetEffect {..} |
             RoomTriggerType::SetFlag {..} |
             RoomTriggerType::SaveGame {..} |
             RoomTriggerType::Unknown {..} => {
