@@ -339,9 +339,8 @@ impl GameTest {
                     wc.sound_player.play_s16(
                         &sfx.samples,
                         44100.0 * *pitch_shift as f32 / (1<<12) as f32,
-                        *volume as f32 / 256.0
+                        *volume as f32 / 256.0,
                     );
-
                 }
             }
             GameAction::StopSfx => {
@@ -396,7 +395,8 @@ impl GameTest {
             let collided = bullet.tick_engine(game_assets, &mut self.enemies, &mut self.state);
             if collided {
                 if let Some(bullet_anim) = bullet.anim.get_anim(game_assets.store) &&
-                    let Some(effect_anim) = bullet.effect_anim_id.and_then(|anim_id| game_assets.store.assets.animations.get(&anim_id)) {
+                    let Some(effect_anim_id) = bullet.effect_anim_id &&
+                    let Some(effect_anim) = game_assets.store.assets.animations.get(&effect_anim_id) {
                         let direction = Direction::from_dx(bullet.dx);
                         let x = (bullet.x>>8) + bullet_anim.clip_rect.w/2 - effect_anim.clip_rect.w/2;
                         let y = (bullet.y>>8) + bullet_anim.clip_rect.h/2 - effect_anim.clip_rect.h/2;
@@ -409,9 +409,14 @@ impl GameTest {
                             effect_anim.asset.id
                         ));
                     }
-                if let Some(sfx) = bullet.hit_sfx_id.and_then(|sfx_id| game_assets.store.assets.sfxs.get(&sfx_id)) {
-                    wc.sound_player.play_s16(&sfx.samples, 44100.0, 1.0);
-                }
+                if let Some(weapon) = game_assets.player_char.weapons.get(bullet.weapon_index) &&
+                    let Some(sfx) = weapon.bullet.hit_sfx_id.and_then(|sfx_id| game_assets.store.assets.sfxs.get(&sfx_id)) {
+                        wc.sound_player.play_s16(
+                            &sfx.samples,
+                            44100.0 * weapon.bullet.hit_sfx_pitch_shift as f32 / (1<<12) as f32,
+                            weapon.bullet.hit_sfx_volume as f32 / 256.0,
+                        );
+                    }
             }
             ! collided  // retain if not collided
         });

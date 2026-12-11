@@ -476,11 +476,16 @@ struct $<PREFIX>_PLAYER_CHAR_SUIT {
 };
 
 struct $<PREFIX>_PLAYER_CHAR_WEAPON {
-    uint16_t shoot_anim_index;       // $<prefix>_sprite_animations[]
-    uint16_t shoot_sfx_index;        // $<prefix>_sfxs[]
-    uint16_t bullet_anim_index;      // $<prefix>_sprite_animations[]
-    uint16_t bullet_hit_anim_index;  // $<prefix>_sprite_animations[]
-    uint16_t bullet_hit_sfx_index;   // $<prefix>_sfxs[]
+    uint16_t shoot_anim_index;            // $<prefix>_sprite_animations[]
+    uint16_t shoot_sfx_index;             // $<prefix>_sfxs[]
+    uint16_t shoot_sfx_volume;            // 8.8 fixpoint
+    uint16_t shoot_sfx_pitch_shift;       // 8.8 fixpoint
+
+    uint16_t bullet_anim_index;           // $<prefix>_sprite_animations[]
+    uint16_t bullet_hit_anim_index;       // $<prefix>_sprite_animations[]
+    uint16_t bullet_hit_sfx_index;        // $<prefix>_sfxs[]
+    uint16_t bullet_hit_sfx_volume;       // 8.8 fixpoint
+    uint16_t bullet_hit_sfx_pitch_shift;  // 8.8 fixpoint
 
     uint16_t req_collectable_id;
     uint16_t ammo_pickup_id;

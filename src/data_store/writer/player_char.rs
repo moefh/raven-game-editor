@@ -51,6 +51,8 @@ fn write_player_char_weapons(writer: &ProjectDataWriter, player_char: &PlayerCha
         writer.write(format!("    {},  // shoot animation\n", shoot_anim_ident));
         let shoot_sfx_ident = writer.ident.get_asset_ident_or_none(DataAssetType::Sfx, weapon.shoot.sfx_id)?;
         writer.write(format!("    {},  // shoot sfx\n", shoot_sfx_ident));
+        writer.write(format!("    {},\n", weapon.shoot.sfx_volume));
+        writer.write(format!("    {},\n", weapon.shoot.sfx_pitch_shift));
 
         let bullet_anim_ident = writer.ident.get_asset_ident(DataAssetType::SpriteAnimation, weapon.bullet.anim_id)?;
         writer.write(format!("    {},  // bullet animation\n", bullet_anim_ident));
@@ -58,6 +60,8 @@ fn write_player_char_weapons(writer: &ProjectDataWriter, player_char: &PlayerCha
         writer.write(format!("    {},  // bullet hit animation\n", hit_anim_ident));
         let hit_sfx_ident = writer.ident.get_asset_ident_or_none(DataAssetType::Sfx, weapon.bullet.hit_sfx_id)?;
         writer.write(format!("    {},  // bullet hit sfx\n", hit_sfx_ident));
+        writer.write(format!("    {},\n", weapon.bullet.hit_sfx_volume));
+        writer.write(format!("    {},\n", weapon.bullet.hit_sfx_pitch_shift));
 
         writer.write(format!("    {},\n", weapon.req_collectable_id));
         writer.write(format!("    {},\n", weapon.bullet.ammo_pickup_id));

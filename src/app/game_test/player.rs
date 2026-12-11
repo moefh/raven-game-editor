@@ -532,7 +532,6 @@ impl Player {
 
         let sprite_anim_id = weapon.bullet.anim_id;
         let effect_anim_id = weapon.bullet.hit_anim_id;
-        let hit_sfx_id = weapon.bullet.hit_sfx_id;
         let x = weapon.bullet.x as i32 + if crouch { weapon.shoot.crouch_x as i32 } else { 0 };
         let y = weapon.bullet.y as i32 + if crouch { weapon.shoot.crouch_y as i32 } else { 0 };
         let dx = weapon.bullet.dx as i32;
@@ -547,7 +546,7 @@ impl Player {
             damage,
             anim: Animation::with_anim_id(sprite_anim_id),
             effect_anim_id,
-            hit_sfx_id,
+            weapon_index,
         })
     }
 

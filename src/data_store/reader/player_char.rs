@@ -51,9 +51,13 @@ pub fn get_global_struct_defs() -> Vec<(String, ValueDefStruct)> {
         (String::from("PLAYER_CHAR_WEAPON"), ValueDefStruct::new(vec![
             (String::from("shoot_anim"), ValueDef::AssetRef),
             (String::from("shoot_sfx"), ValueDef::AssetRef),
+            (String::from("shoot_sfx_volume"), ValueDef::U16),
+            (String::from("shoot_sfx_pitch_shift"), ValueDef::U16),
             (String::from("bullet_anim"), ValueDef::AssetRef),
             (String::from("bullet_hit_anim"), ValueDef::AssetRef),
             (String::from("bullet_hit_sfx"), ValueDef::AssetRef),
+            (String::from("bullet_hit_sfx_volume"), ValueDef::U16),
+            (String::from("bullet_hit_sfx_pitch_shift"), ValueDef::U16),
             (String::from("req_collectable_id"), ValueDef::U16),
             (String::from("bullet_ammo_pickup_id"), ValueDef::U16),
             (String::from("crouch_x"), ValueDef::I8),
@@ -129,6 +133,10 @@ fn conv_weapon(weapon: &ValueStruct, name: String, project_data: &ProjectData) -
     let bullet_hit_anim_ref = weapon.get_asset_ref("bullet_hit_anim")?;
     let bullet_hit_sfx_ref = weapon.get_asset_ref("bullet_hit_sfx")?;
 
+    let shoot_sfx_volume = weapon.get_u16("shoot_sfx_volume")?;
+    let shoot_sfx_pitch_shift = weapon.get_u16("shoot_sfx_pitch_shift")?;
+    let bullet_hit_sfx_volume = weapon.get_u16("bullet_hit_sfx_volume")?;
+    let bullet_hit_sfx_pitch_shift = weapon.get_u16("bullet_hit_sfx_pitch_shift")?;
     let req_collectable_id = weapon.get_u16("req_collectable_id")?;
     let ammo_pickup_id = weapon.get_u16("bullet_ammo_pickup_id")?;
     let shoot_anim_len = weapon.get_u8("shoot_anim_len")?;
@@ -148,6 +156,8 @@ fn conv_weapon(weapon: &ValueStruct, name: String, project_data: &ProjectData) -
         shoot: PlayerCharWeaponShoot {
             anim_id: shoot_anim_ref.get_asset_id(project_data)?,
             sfx_id: shoot_sfx_ref.get_asset_id_or_none(project_data)?,
+            sfx_volume: shoot_sfx_volume,
+            sfx_pitch_shift: shoot_sfx_pitch_shift,
             anim_len: shoot_anim_len,
             crouch_x,
             crouch_y,
@@ -156,6 +166,8 @@ fn conv_weapon(weapon: &ValueStruct, name: String, project_data: &ProjectData) -
             anim_id: bullet_anim_ref.get_asset_id(project_data)?,
             hit_anim_id: bullet_hit_anim_ref.get_asset_id_or_none(project_data)?,
             hit_sfx_id: bullet_hit_sfx_ref.get_asset_id_or_none(project_data)?,
+            hit_sfx_volume: bullet_hit_sfx_volume,
+            hit_sfx_pitch_shift: bullet_hit_sfx_pitch_shift,
             ammo_pickup_id,
             initial_delay: bullet_initial_delay,
             interval: bullet_interval,

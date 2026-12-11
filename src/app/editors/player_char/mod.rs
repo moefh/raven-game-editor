@@ -925,6 +925,26 @@ impl Editor {
                             );
                             ui.end_row();
 
+                            if weapon.shoot.sfx_id.is_some() {
+                                ui.label("       Volume:");
+                                Self::show_fixpoint_hex_editor(
+                                    ui,
+                                    &mut weapon.shoot.sfx_volume,
+                                    1, 2, 0..=u16::MAX,
+                                    ""
+                                );
+                                ui.end_row();
+
+                                ui.label("       Pitch shift:");
+                                Self::show_fixpoint_hex_editor(
+                                    ui,
+                                    &mut weapon.shoot.sfx_pitch_shift,
+                                    1, 3, 0..=u16::MAX,
+                                    ""
+                                );
+                                ui.end_row();
+                            }
+
                             ui.label("   Duration:");
                             ui.horizontal(|ui| {
                                 Self::show_number_editor(ui, &mut weapon.shoot.anim_len, 0..=u8::MAX);
@@ -981,6 +1001,26 @@ impl Editor {
                                 &mut weapon.bullet.hit_sfx_id
                             );
                             ui.end_row();
+
+                            if weapon.bullet.hit_sfx_id.is_some() {
+                                ui.label("       Volume:");
+                                Self::show_fixpoint_hex_editor(
+                                    ui,
+                                    &mut weapon.bullet.hit_sfx_volume,
+                                    1, 2, 0..=u16::MAX,
+                                    ""
+                                );
+                                ui.end_row();
+
+                                ui.label("       Pitch shift:");
+                                Self::show_fixpoint_hex_editor(
+                                    ui,
+                                    &mut weapon.bullet.hit_sfx_pitch_shift,
+                                    1, 3, 0..=u16::MAX,
+                                    ""
+                                );
+                                ui.end_row();
+                            }
 
                             ui.label("   Ammo pickup:");
                             Self::show_table_item_id_editor(

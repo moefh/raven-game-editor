@@ -24,7 +24,7 @@ pub struct Bullet {
     pub damage: u16,
     pub anim: Animation,
     pub effect_anim_id: Option<DataAssetId>,
-    pub hit_sfx_id: Option<DataAssetId>,
+    pub weapon_index: usize,
 }
 
 impl Bullet {

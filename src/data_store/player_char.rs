@@ -1,6 +1,7 @@
 use super::{
     DataAssetId,
     FontDataAssetId,
+    Sfx,
 };
 
 // === SUIT ===============================================================
@@ -23,10 +24,10 @@ impl PlayerCharSuit {
         PlayerCharSuit {
             name: name.into(),
             anim_id,
-            req_upgrade_id: 0xffff,
-            moveset1_index: 0xff,
-            moveset2_index: 0xff,
-            moveset3_index: 0xff,
+            req_upgrade_id: u16::MAX,
+            moveset1_index: u8::MAX,
+            moveset2_index: u8::MAX,
+            moveset3_index: u8::MAX,
             weapon_indices: Vec::new(),
         }
     }
@@ -38,6 +39,8 @@ impl PlayerCharSuit {
 pub struct PlayerCharWeaponShoot {
     pub anim_id: DataAssetId,
     pub sfx_id: Option<DataAssetId>,
+    pub sfx_volume: u16,        // 8.8 fixpoint
+    pub sfx_pitch_shift: u16,   // 8.8 fixpoint
     pub anim_len: u8,  // in frames
     pub crouch_x: i8,
     pub crouch_y: i8,
@@ -48,6 +51,8 @@ impl PlayerCharWeaponShoot {
         PlayerCharWeaponShoot {
             anim_id,
             sfx_id: None,
+            sfx_volume: Sfx::DEFAULT_VOLUME,
+            sfx_pitch_shift: Sfx::DEFAULT_PITCH_SHIFT,
             anim_len: 60,
             crouch_x: 0,
             crouch_y: 0,
@@ -60,13 +65,15 @@ pub struct PlayerCharWeaponBullet {
     pub anim_id: DataAssetId,
     pub hit_anim_id: Option<DataAssetId>,
     pub hit_sfx_id: Option<DataAssetId>,
-    pub ammo_pickup_id: u16,   // pickup table item or 0xffff
-    pub initial_delay: u8,     // in frames
-    pub interval: u8,          // in frames
-    pub x: i8,                 // in pixels, relative to character collision rect
-    pub y: i8,                 // in pixels, relative to character collision rect
-    pub dx: i16,               // 8.8 fixpoint
-    pub dy: i16,               // 8.8 fixpoint
+    pub hit_sfx_volume: u16,        // 8.8 fixpoint
+    pub hit_sfx_pitch_shift: u16,   // 8.8 fixpoint
+    pub ammo_pickup_id: u16,        // pickup table item or 0xffff
+    pub initial_delay: u8,          // in frames
+    pub interval: u8,               // in frames
+    pub x: i8,                      // in pixels, relative to character collision rect
+    pub y: i8,                      // in pixels, relative to character collision rect
+    pub dx: i16,                    // 8.8 fixpoint
+    pub dy: i16,                    // 8.8 fixpoint
     pub damage: u16,
 }
 
@@ -76,7 +83,9 @@ impl PlayerCharWeaponBullet {
             anim_id,
             hit_anim_id: None,
             hit_sfx_id: None,
-            ammo_pickup_id: 0xffff,
+            hit_sfx_volume: Sfx::DEFAULT_VOLUME,
+            hit_sfx_pitch_shift: Sfx::DEFAULT_PITCH_SHIFT,
+            ammo_pickup_id: u16::MAX,
             initial_delay: 0,
             interval: 0,
             x: 0,
@@ -100,7 +109,7 @@ impl PlayerCharWeapon {
     pub fn new(name: impl Into<String>, shoot_anim_id: DataAssetId, bullet_anim_id: DataAssetId) -> Self {
         PlayerCharWeapon {
             name: name.into(),
-            req_collectable_id: 0xffff,
+            req_collectable_id: u16::MAX,
             shoot: PlayerCharWeaponShoot::new(shoot_anim_id),
             bullet: PlayerCharWeaponBullet::new(bullet_anim_id),
         }
@@ -216,6 +225,8 @@ impl super::HashedData for PlayerChar {
 
             hasher.add_asset_id(weapon.shoot.anim_id);
             if let Some(sfx_id) = weapon.shoot.sfx_id { hasher.add_asset_id(sfx_id); } else { hasher.add_u32(0); }
+            hasher.add_u16(weapon.shoot.sfx_volume);
+            hasher.add_u16(weapon.shoot.sfx_pitch_shift);
             hasher.add_u8(weapon.shoot.anim_len);
             hasher.add_i8(weapon.shoot.crouch_x);
             hasher.add_i8(weapon.shoot.crouch_y);
@@ -223,6 +234,8 @@ impl super::HashedData for PlayerChar {
             hasher.add_asset_id(weapon.bullet.anim_id);
             if let Some(anim_id) = weapon.bullet.hit_anim_id { hasher.add_asset_id(anim_id); } else { hasher.add_u32(0); }
             if let Some(sfx_id) = weapon.bullet.hit_sfx_id { hasher.add_asset_id(sfx_id); } else { hasher.add_u32(0); }
+            hasher.add_u16(weapon.bullet.hit_sfx_volume);
+            hasher.add_u16(weapon.bullet.hit_sfx_pitch_shift);
             hasher.add_u8(weapon.bullet.initial_delay);
             hasher.add_u16(weapon.bullet.ammo_pickup_id);
             hasher.add_i8(weapon.bullet.x);
@@ -277,13 +290,15 @@ impl super::GenericAsset for PlayerChar {
         let suits = (2usize * 2 + 4 + 8) * self.suits.len();
 
         // weapon:
-        //   (bullet_anim_index, bullet_sfx_index, shoot_anim_index, shoot_sfx_index) * u16(2) +
+        //   (bullet_anim_index, bullet_sfx_index, bullet_sfx_volume, bullet_sfx_pitch_shift) * u16(2) +
+        //   (shoot_anim_index, shoot_sfx_index, shoot_sfx_volume, shoot_sfx_pitch_shift) * u16(2) +
         //   req_collectable_id(2) + bullet_ammo_pickup_id(2) +
         //   crouch_x(1) + crouch_y(1) + bullet_x(1) + bullet_y(1) +
         //   bullet_dx(2) + bullet_dy(2) +
         //   bullet_damage(2) + bullet_initial_delay(1) + bullet_interval(1) +
         //   shoot_anim_len(1) + pad(3)
         let weapons = { (
+            2usize * 4 +
             2usize * 4 +
                 2 + 2 +
                 1 + 1 + 1 + 1 +

@@ -8,6 +8,9 @@ pub struct Sfx {
 }
 
 impl Sfx {
+    pub const DEFAULT_VOLUME: u16 = 1<<8;
+    pub const DEFAULT_PITCH_SHIFT: u16 = 1<<12;
+
     pub fn new(id: super::DataAssetId, name: String) -> Self {
         let len = 5000;
         Sfx {
