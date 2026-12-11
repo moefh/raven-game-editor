@@ -110,22 +110,22 @@ impl GameTestStateDisplay {
 
                     ui.label("Interact/Skip cutscene");
                     ui.label("C");
-                    ui.label("triangle");
+                    ui.label("Triangle");
                     ui.end_row();
 
                     ui.label("Shoot");
                     ui.label("Z");
-                    ui.label("circle");
+                    ui.label("Circle");
                     ui.end_row();
 
                     ui.label("Switch suit");
                     ui.label("Shift+C");
-                    ui.label("L1+triangle");
+                    ui.label("L1+Triangle");
                     ui.end_row();
 
                     ui.label("Switch weapon");
                     ui.label("Shift+Z");
-                    ui.label("L1+circle");
+                    ui.label("L1+Circle");
                     ui.end_row();
 
                     ui.separator();

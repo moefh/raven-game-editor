@@ -74,8 +74,8 @@ impl RoomDisplay {
     pub const EFFECTS: u32         = 1 << 3;
     pub const PARALLAX: u32        = 1 << 4;
     pub const GRID: u32            = 1 << 5;
-    pub const ENEMY_TRIGGERS: u32  = 1 << 6;
-    pub const OTHER_TRIGGERS: u32  = 1 << 7;
+    pub const TRIGGER_IMAGES: u32  = 1 << 6;
+    pub const TRIGGER_BOXES: u32   = 1 << 7;
     pub const SCREEN: u32          = 1 << 8;
     pub const ANIMATE_TILES: u32   = 1 << 9;
 
@@ -343,8 +343,8 @@ impl RoomEditorWidget {
     const DEFAULT_ROOM_DISPLAY: u32 = RoomDisplay::FOREGROUND |
         RoomDisplay::BACKGROUND |
         RoomDisplay::BACK_BACKGROUND |
-        RoomDisplay::ENEMY_TRIGGERS |
-        RoomDisplay::OTHER_TRIGGERS;
+        RoomDisplay::TRIGGER_IMAGES |
+        RoomDisplay::TRIGGER_BOXES;
 
     pub fn new() -> Self {
         RoomEditorWidget {
@@ -366,16 +366,8 @@ impl RoomEditorWidget {
         }
     }
 
-    fn is_item_displayed(&self, item: RoomItemRef, room: &Room) -> bool {
-        if let RoomItemRef::Trigger(index) = item && let Some(trigger) = room.triggers.get(index) {
-            if matches!(trigger.trigger_type, RoomTriggerType::EnemySpawn { .. }) {
-                self.display.has_bits(RoomDisplay::ENEMY_TRIGGERS)
-            } else {
-                self.display.has_bits(RoomDisplay::OTHER_TRIGGERS)
-            }
-        } else {
-            false
-        }
+    fn is_item_displayed(&self, item: RoomItemRef) -> bool {
+        item.is_trigger() && self.display.has_bits(RoomDisplay::TRIGGER_BOXES|RoomDisplay::TRIGGER_IMAGES)
     }
 
     pub fn get_selected_item(&self) -> RoomItemRef {
@@ -446,8 +438,13 @@ impl RoomEditorWidget {
             RoomItemRef::None => { None }
 
             RoomItemRef::Screen => {
-                self.screen_pos.x = pos.x.round().clamp(0.0, u16::MAX as f32) as u16;
-                self.screen_pos.y = pos.y.round().clamp(0.0, u16::MAX as f32) as u16;
+                let room_size = Self::get_room_size(RoomSize::from_room(room, assets.maps));
+                self.screen_pos.x = if room_size.x < SCREEN_SIZE.x { 0 } else {
+                    pos.x.clamp(0.0, room_size.x - SCREEN_SIZE.x).round() as u16
+                };
+                self.screen_pos.y = if room_size.y < SCREEN_SIZE.y { 0 } else {
+                    pos.y.clamp(0.0, room_size.y - SCREEN_SIZE.y).round() as u16
+                };
                 Some(true)
             }
 
@@ -633,7 +630,7 @@ impl RoomEditorWidget {
                 return;
             }
 
-        // click/drag selected trigger
+        // drag selected trigger
         if self.selected_item.is_trigger() {
             let rect = self.get_item_rect(self.selected_item, room, assets).unwrap_or(Rect::NOTHING);
             if rect.contains(mouse_pos) && resp.dragged_by(egui::PointerButton::Primary) {
@@ -644,7 +641,7 @@ impl RoomEditorWidget {
             }
         }
 
-        // click/drag selected screen
+        // drag selected screen
         if self.display.has_bits(RoomDisplay::SCREEN) && self.selected_item.is_screen() {
             let rect = self.screen_pos.get_rect();
             if rect.contains(mouse_pos) && resp.dragged_by(egui::PointerButton::Primary) {
@@ -655,17 +652,17 @@ impl RoomEditorWidget {
             }
         }
 
-        // click/drag trigger under the cursor
+        // select clicked trigger
         for &index in &self.sorted_trigger_indices {
             let item = RoomItemRef::Trigger(index);
             let rect = self.get_item_rect(item, room, assets).unwrap_or(Rect::NOTHING);
-            if self.is_item_displayed(item, room) && rect.contains(mouse_pos) && resp.dragged_by(egui::PointerButton::Primary) {
+            if self.is_item_displayed(item) && rect.contains(mouse_pos) && resp.dragged_by(egui::PointerButton::Primary) {
                 self.set_selected_item(item, false);
                 return;
             }
         }
 
-        // click/drag screen
+        // select clicked screen
         if self.display.has_bits(RoomDisplay::SCREEN) {
             let rect = self.screen_pos.get_rect();
             if rect.contains(mouse_pos) && resp.dragged_by(egui::PointerButton::Primary) {
@@ -674,7 +671,7 @@ impl RoomEditorWidget {
             }
         }
 
-        // click/drag selected map
+        // drag selected map
         if self.selected_item.is_map() {
             let rect = self.get_item_rect(self.selected_item, room, assets).unwrap_or(Rect::NOTHING);
             if rect.contains(mouse_pos) && resp.dragged_by(egui::PointerButton::Primary) {
@@ -685,7 +682,7 @@ impl RoomEditorWidget {
             }
         }
 
-        // click/drag map under the cursor
+        // select clicked map
         if ! self.lock_maps {
             for index in 0..room.maps.len() {
                 let item = RoomItemRef::Map(index);
@@ -780,7 +777,7 @@ impl RoomEditorWidget {
         trigger: &RoomTrigger,
         assets: &RoomEditorAssetLists
     ) -> bool {
-        if ! self.display.has_bits(RoomDisplay::ENEMY_TRIGGERS) {
+        if ! self.display.has_bits(RoomDisplay::TRIGGER_IMAGES) {
             return true;
         }
 
@@ -877,11 +874,7 @@ impl RoomEditorWidget {
         room: &Room,
         assets: &RoomEditorAssetLists
     ) {
-        let display_bits = match trigger.trigger_type {
-            RoomTriggerType::EnemySpawn { .. } => { RoomDisplay::ENEMY_TRIGGERS }
-            _ => { RoomDisplay::OTHER_TRIGGERS }
-        };
-        if ! self.display.has_bits(display_bits) {
+        if ! self.display.has_bits(RoomDisplay::TRIGGER_BOXES) {
             return;
         }
 

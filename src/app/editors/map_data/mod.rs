@@ -471,7 +471,7 @@ impl Editor {
                     egui::Button::image(IMAGES.layer_fx)
                         .selected(self.map_editor.display.has_bits(MapDisplay::EFFECTS))
                         .frame_when_inactive(self.map_editor.display.has_bits(MapDisplay::EFFECTS))
-                ).on_hover_text("Show Effects layer (4)").clicked() {
+                ).on_hover_text("Show Collision layer (4)").clicked() {
                     self.map_editor.display.toggle(MapDisplay::EFFECTS);
                 }
 
@@ -627,7 +627,7 @@ impl Editor {
                     egui::Button::image(IMAGES.layer_fx)
                         .selected(self.map_editor.edit_layer == MapLayer::Effects)
                         .frame_when_inactive(self.map_editor.edit_layer == MapLayer::Effects)
-                ).on_hover_text("Edit Effects layer (R)").clicked() {
+                ).on_hover_text("Edit Collision layer (R)").clicked() {
                     self.map_editor.set_edit_layer(MapLayer::Effects);
                     self.map_editor.display.set(MapDisplay::EFFECTS);
                 }

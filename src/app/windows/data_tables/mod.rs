@@ -35,6 +35,17 @@ use super::super::editors::{
     DataTableReference,
 };
 
+fn get_table_image(table_ref: DataTableReference) -> egui::ImageSource<'static> {
+    match table_ref {
+        DataTableReference::Upgrades => { IMAGES.player_char }
+        DataTableReference::Collectables => { IMAGES.player_char }
+        DataTableReference::Pickups => { IMAGES.room_item }
+        DataTableReference::Flags => { IMAGES.player_char }
+        DataTableReference::Effects => { IMAGES.room_effect }
+        DataTableReference::InteractPrompts => { IMAGES.info }
+    }
+}
+
 enum TableItemAction {
     None,
     Select(usize),
@@ -419,6 +430,10 @@ impl Editor {
                     ui.label("Name:");
                     ui.text_edit_singleline(&mut item.name);
                     ui.end_row();
+
+                    ui.label("Value:");
+                    ui.text_edit_singleline(&mut item.value);
+                    ui.end_row();
                 });
         }
         None
@@ -480,7 +495,10 @@ impl Editor {
                             DataTableReference::Effects,
                             DataTableReference::InteractPrompts,
                         ] {
-                            let button = egui::Button::new(table_ref.title())
+                            let button = egui::Button::image_and_text(
+                                get_table_image(table_ref),
+                                table_ref.title(),
+                            )
                                 .selected(self.sel_table == table_ref)
                                 .frame_when_inactive(self.sel_table == table_ref)
                                 .gap(8.0);

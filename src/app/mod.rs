@@ -825,10 +825,10 @@ impl RavenEditorApp {
                                 };
                                 let header = ui.add(button.frame_when_inactive(false));
                                 egui::Popup::context_menu(&header).show(|ui| {
-                                    if folder.level != 0 && ui.add(menu_item_no_image(" Rename Folder")).clicked() {
+                                    if folder.level != 0 && ui.add(menu_item(IMAGES.pen, " Rename Folder")).clicked() {
                                         folder_action = AssetTreeAction::RenameFolder(folder.node_id);
                                     }
-                                    if ui.add(menu_item_no_image(" Calculate Size")).clicked() {
+                                    if ui.add(menu_item(IMAGES.info, " Calculate Size")).clicked() {
                                         folder_action = AssetTreeAction::CalculateFolderSize(folder.node_id);
                                     }
                                     ui.separator();
@@ -849,7 +849,7 @@ impl RavenEditorApp {
                                     item_action = AssetTreeAction::OpenEditor(asset_item.id);
                                 }
                                 egui::Popup::context_menu(&button).show(|ui| {
-                                    if ui.add(menu_item_no_image(asset_def.rename_menu_item)).clicked() {
+                                    if ui.add(menu_item(IMAGES.pen, asset_def.rename_menu_item)).clicked() {
                                         item_action = AssetTreeAction::RenameAsset(asset_item.id);
                                     }
                                     if ui.add(menu_item(IMAGES.copy, asset_def.duplicate_menu_item)).clicked() {

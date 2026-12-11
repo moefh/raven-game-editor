@@ -108,12 +108,13 @@ fn get_trigger_image(trigger: &RoomTrigger) -> egui::ImageSource<'static> {
         RoomTriggerType::WallButton {..} => { IMAGES.switch }
         RoomTriggerType::DetectorButton {..} => { IMAGES.switch }
         RoomTriggerType::SetFlag {..} => { IMAGES.room_effect }
-        RoomTriggerType::UnblockTiles {..} => { IMAGES.room_effect }
-        RoomTriggerType::DisableAnimation {..} => { IMAGES.room_effect }
-        RoomTriggerType::ChangeTiles {..} => { IMAGES.room_effect }
-        RoomTriggerType::SaveGame {..} => { IMAGES.room_effect }
-        RoomTriggerType::PlayAnimation {..} => { IMAGES.animation }
-        RoomTriggerType::StopAnimation {..} => { IMAGES.animation }
+        RoomTriggerType::SetEffect {..} => { IMAGES.room_effect }
+        RoomTriggerType::UnblockTiles {..} => { IMAGES.layer_fx }
+        RoomTriggerType::DisableAnimation {..} => { IMAGES.tile_anim }
+        RoomTriggerType::ChangeTiles {..} => { IMAGES.tileset }
+        RoomTriggerType::SaveGame {..} => { IMAGES.save }
+        RoomTriggerType::PlayAnimation {..} => { IMAGES.room_anim }
+        RoomTriggerType::StopAnimation {..} => { IMAGES.room_anim }
         RoomTriggerType::PlayCutscene {..} => { IMAGES.cutscene }
         RoomTriggerType::PlaySfx {..} => { IMAGES.sfx }
         RoomTriggerType::StopSfx {..} => { IMAGES.sfx }
@@ -1693,22 +1694,22 @@ impl Editor {
                             .on_hover_text("Show grid").clicked() {
                                 self.room_editor.display.toggle(RoomDisplay::GRID);
                             }
-                        if ui.add(egui::Button::image(IMAGES.log)
-                            .selected(self.room_editor.display.has_bits(RoomDisplay::OTHER_TRIGGERS))
-                            .frame_when_inactive(self.room_editor.display.has_bits(RoomDisplay::OTHER_TRIGGERS)))
-                            .on_hover_text("Show other triggers").clicked() {
-                                self.room_editor.display.toggle(RoomDisplay::OTHER_TRIGGERS);
+                        if ui.add(egui::Button::image(IMAGES.select)
+                            .selected(self.room_editor.display.has_bits(RoomDisplay::TRIGGER_BOXES))
+                            .frame_when_inactive(self.room_editor.display.has_bits(RoomDisplay::TRIGGER_BOXES)))
+                            .on_hover_text("Show triggers boxes").clicked() {
+                                self.room_editor.display.toggle(RoomDisplay::TRIGGER_BOXES);
                             }
-                        if ui.add(egui::Button::image(IMAGES.animation)
-                            .selected(self.room_editor.display.has_bits(RoomDisplay::ENEMY_TRIGGERS))
-                            .frame_when_inactive(self.room_editor.display.has_bits(RoomDisplay::ENEMY_TRIGGERS)))
-                            .on_hover_text("Show enemy triggers").clicked() {
-                                self.room_editor.display.toggle(RoomDisplay::ENEMY_TRIGGERS);
+                        if ui.add(egui::Button::image(IMAGES.sprite)
+                            .selected(self.room_editor.display.has_bits(RoomDisplay::TRIGGER_IMAGES))
+                            .frame_when_inactive(self.room_editor.display.has_bits(RoomDisplay::TRIGGER_IMAGES)))
+                            .on_hover_text("Show trigger images").clicked() {
+                                self.room_editor.display.toggle(RoomDisplay::TRIGGER_IMAGES);
                             }
                         if ui.add(egui::Button::image(IMAGES.layer_fx)
                             .selected(self.room_editor.display.has_bits(RoomDisplay::EFFECTS))
                             .frame_when_inactive(self.room_editor.display.has_bits(RoomDisplay::EFFECTS)))
-                            .on_hover_text("Show effects").clicked() {
+                            .on_hover_text("Show collision").clicked() {
                                 self.room_editor.display.toggle(RoomDisplay::EFFECTS);
                             }
                         if ui.add(egui::Button::image(IMAGES.layer_para)

@@ -125,6 +125,7 @@ image_table! {
     // triggers
     room_item: "../../assets/RoomItemIcon.png",
     room_effect: "../../assets/RoomEffectIcon.png",
+    room_anim: "../../assets/RoomAnimationIcon.png",
 
     // window title
     close: "../../assets/Close.png",

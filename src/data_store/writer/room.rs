@@ -374,7 +374,7 @@ fn write_room_triggers(writer: &ProjectDataWriter, room: &Room, name_id: &str) -
                 on_effect_id,
             } => {
                 writer.write(format!(
-                    "    .on_effect_id = {{ {} }}\n",
+                    "    .save_game = {{ {} }}\n",
                     on_effect_id,
                 ));
             }

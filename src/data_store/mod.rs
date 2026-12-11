@@ -705,8 +705,8 @@ pub struct DataStore {
 }
 
 impl DataStore {
-    pub const VERSION: u32 = 14;
-    pub const VERSION_DATE: &str = "2026-11-07";
+    pub const VERSION: u32 = 15;
+    pub const VERSION_DATE: &str = "2026-12-11";
 
     pub fn new() -> Self {
         DataStore {
