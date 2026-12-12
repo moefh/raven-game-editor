@@ -188,6 +188,7 @@ pub struct GameTest {
     map_animation_step: u32,
     last_game_runner_step: u32,
     required_assets_message: Option<String>,
+    loaded_this_frame: bool,
 }
 
 impl GameTest {
@@ -213,6 +214,7 @@ impl GameTest {
             map_animation_step: 0,
             last_game_runner_step: 0,
             state: GameState::new(),
+            loaded_this_frame: false,
         }
     }
 
@@ -445,6 +447,7 @@ impl GameTest {
         self.state.room_y = 0;
         self.state.room.load_state_room(game_assets);
         self.state.activate_load_room_triggers(game_assets, &mut self.enemies);
+        self.loaded_this_frame = true;
     }
 
     fn spawn_enemies(&mut self, game_assets: &GameAssets) {
@@ -774,10 +777,15 @@ impl GameTest {
                     let dx = self.player.x - door.x as i32;
                     let dy = self.player.y - door.y as i32;
                     self.place_player_at_door_exit(dest_trigger, dx, dy, game_assets.char_anim);
-                    return;  // room changed; don't show this frame
                 }
         }
-        self.draw_screen(ui, wc, &game_assets);
+        if self.loaded_this_frame {
+            // don't draw on the same frame we loaded the room to avoid
+            // showing the screen before the cutscene (if any) can kick in
+            self.loaded_this_frame = false;
+        } else {
+            self.draw_screen(ui, wc, &game_assets);
+        }
         wc.request_game_run_repaint();
     }
 }
