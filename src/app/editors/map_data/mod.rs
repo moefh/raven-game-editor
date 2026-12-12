@@ -6,7 +6,7 @@ use core::fmt::NumBuffer;
 
 use crate::data_store::{
     DataAssetList,
-    AssetIdCollection,
+    DataAssetIdCollection,
     DataAssetId,
     GenericAsset,
     MapData,
@@ -154,7 +154,7 @@ impl MapDataEditor {
         &mut self,
         wc: &mut WindowContext,
         map_data: &mut MapData,
-        asset_ids: &AssetIdCollection,
+        asset_ids: &DataAssetIdCollection,
         assets: &MapDataEditorAssetLists,
     ) {
         self.dialogs.show(wc, &mut self.editor, map_data, asset_ids, assets.tilesets, assets.tile_anims);
@@ -198,7 +198,7 @@ impl Dialogs {
         wc: &mut WindowContext,
         editor: &mut Editor,
         map_data: &mut MapData,
-        asset_ids: &AssetIdCollection,
+        asset_ids: &DataAssetIdCollection,
         tilesets: &DataAssetList<Tileset>,
         tile_anims: &DataAssetList<TileAnimation>,
     ) {
@@ -718,7 +718,7 @@ impl Editor {
         wc: &mut WindowContext,
         dialogs: &mut Dialogs,
         map_data: &mut MapData,
-        _asset_ids: &AssetIdCollection,
+        _asset_ids: &DataAssetIdCollection,
         assets: &MapDataEditorAssetLists,
     ) {
         self.show_display_toolbar(ui, wc, dialogs, map_data);
@@ -1060,7 +1060,7 @@ impl Editor {
         wc: &mut WindowContext,
         dialogs: &mut Dialogs,
         map_data: &mut MapData,
-        _asset_ids: &AssetIdCollection,
+        _asset_ids: &DataAssetIdCollection,
         assets: &MapDataEditorAssetLists,
     ) {
         egui::Panel::left(format!("editor_panel_{}_tile_changes_tree", self.asset_id)).resizable(false).show(ui, |ui| {
@@ -1114,7 +1114,7 @@ impl Editor {
         wc: &mut WindowContext,
         dialogs: &mut Dialogs,
         map_data: &mut MapData,
-        asset_ids: &AssetIdCollection,
+        asset_ids: &DataAssetIdCollection,
         assets: &MapDataEditorAssetLists,
     ) {
         if let Some(index) = self.selected_tile_change && index >= map_data.tile_changes.len() {

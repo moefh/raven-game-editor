@@ -44,8 +44,8 @@ use super::{
     DataStoreEffectTable,
     DataStoreStringTable,
     DataStoreStringTableItem,
-    AssetCollection,
-    AssetIdCollection,
+    DataAssetCollection,
+    DataAssetIdCollection,
     FontDataAssetId,
 };
 use super::utils::{
@@ -1146,8 +1146,8 @@ impl<'a> ProjectDataReader<'a> {
 
     fn create_store(self, id_generator: DataAssetIdGenerator) -> Result<DataStore> {
         // create assets
-        let mut assets = AssetCollection::new();
-        let mut asset_ids = AssetIdCollection::new();
+        let mut assets = DataAssetCollection::new();
+        let mut asset_ids = DataAssetIdCollection::new();
         let image_converter = ImageConverter::new(self.data.vga_bits_per_pixel);
         for (asset_type, asset_structs) in self.data.assets.iter() {
             if let Some(asset_ids_of_type) = self.data.asset_ids.get(asset_type) {

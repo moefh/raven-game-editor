@@ -3,7 +3,7 @@ use crate::misc::{
 };
 use crate::data_store::{
     DataAssetList,
-    AssetIdCollection,
+    DataAssetIdCollection,
     Tileset,
     MapData,
     Room,
@@ -150,7 +150,7 @@ impl RoomTriggerTypeSel {
         }
     }
 
-    pub fn convert_trigger_type(&self, trigger_type: &mut RoomTriggerType, asset_ids: &AssetIdCollection) -> bool {
+    pub fn convert_trigger_type(&self, trigger_type: &mut RoomTriggerType, asset_ids: &DataAssetIdCollection) -> bool {
         match self {
             RoomTriggerTypeSel::Unknown if ! matches!(trigger_type, RoomTriggerType::Unknown {..}) => {
                 *trigger_type = RoomTriggerType::Unknown {
@@ -447,7 +447,11 @@ impl RoomCutsceneActionTypeSel {
         }
     }
 
-    pub fn convert_action_type(&self, action_type: &mut RoomCutsceneActionType, _asset_ids: &AssetIdCollection) -> bool {
+    pub fn convert_action_type(
+        &self,
+        action_type: &mut RoomCutsceneActionType,
+        _asset_ids: &DataAssetIdCollection
+    ) -> bool {
         match self {
             RoomCutsceneActionTypeSel::Unknown if ! matches!(
                 action_type,

@@ -15,7 +15,7 @@ use crate::data_store::{
     DataStoreStringTable,
     DataStoreTableItem,
     DataStoreStringTableItem,
-    AssetIdCollection,
+    DataAssetIdCollection,
     GenericAsset,
     DataAssetList,
     Enemy,
@@ -208,7 +208,13 @@ impl RoomEditor {
     pub fn prepare_for_saving(&mut self, _asset: &mut impl crate::data_store::GenericAsset) {
     }
 
-    fn show_footer(ui: &mut egui::Ui, wc: &WindowContext, room: &Room, maps: &DataAssetList<MapData>, base: &AssetEditorBase) {
+    fn show_footer(
+        ui: &mut egui::Ui,
+        wc: &WindowContext,
+        room: &Room,
+        maps: &DataAssetList<MapData>,
+        base: &AssetEditorBase,
+    ) {
         let margin = egui::Margin { left: 5, right: 5, top: 4, bottom: 0 };
         let bottom_frame = egui::Frame::NONE.inner_margin(margin).fill(base.footer_bg_color(wc, room.asset.id));
         egui::Panel::bottom(format!("editor_panel_{}_bottom", room.asset.id)).frame(bottom_frame).show(ui, |ui| {
@@ -228,7 +234,13 @@ impl RoomEditor {
         });
     }
 
-    pub fn show(&mut self, wc: &mut WindowContext, room: &mut Room, asset_ids: &AssetIdCollection, assets: &RoomEditorAssetLists) {
+    pub fn show(
+        &mut self,
+        wc: &mut WindowContext,
+        room: &mut Room,
+        asset_ids: &DataAssetIdCollection,
+        assets: &RoomEditorAssetLists,
+    ) {
         self.dialogs.show(wc, &mut self.editor, room, asset_ids, assets);
 
         self.base.show_window(wc, room, [650.0, 300.0], [700.0, 400.0], |ui, wc, room, base| {
@@ -283,7 +295,7 @@ impl Dialogs {
         wc: &mut WindowContext,
         editor: &mut Editor,
         room: &mut Room,
-        asset_ids: &AssetIdCollection,
+        asset_ids: &DataAssetIdCollection,
         assets: &RoomEditorAssetLists
     ) {
         if self.properties_dialog.open {
@@ -384,7 +396,7 @@ impl Editor {
         wc: &mut WindowContext,
         dialogs: &mut Dialogs,
         room: &mut Room,
-        _asset_ids: &AssetIdCollection,
+        _asset_ids: &DataAssetIdCollection,
         assets: &RoomEditorAssetLists
     ) {
         egui::Panel::top(format!("editor_panel_{}_top", self.asset_id)).show(ui, |ui| {
@@ -1046,7 +1058,7 @@ impl Editor {
         &self,
         ui: &mut egui::Ui,
         trigger: &mut RoomTrigger,
-        asset_ids: &AssetIdCollection,
+        asset_ids: &DataAssetIdCollection,
         assets: &RoomEditorAssetLists,
         room_maps: &[RoomMap],
         room_cutscenes: &[RoomCutscene],
@@ -1339,11 +1351,22 @@ impl Editor {
                 set_effect_id,
             } => {
                 ui.label("On Effect:");
-                self.show_effect_id_editor(ui, "play_animation_on_effect_id", on_effect_id, assets.tables);
+                self.show_effect_id_editor(
+                    ui,
+                    "play_animation_on_effect_id",
+                    on_effect_id,
+                    assets.tables,
+                );
                 ui.end_row();
 
                 ui.label("Animation:");
-                self.show_asset_id_editor(ui, "play_animation_asset_id", assets.animations, &self.sorted_animation_ids, anim_id);
+                self.show_asset_id_editor(
+                    ui,
+                    "play_animation_asset_id",
+                    assets.animations,
+                    &self.sorted_animation_ids,
+                    anim_id,
+                );
                 ui.end_row();
 
                 ui.label("Anim Num:");
@@ -1628,7 +1651,7 @@ impl Editor {
         ui: &mut egui::Ui,
         trg_index: usize,
         room: &mut Room,
-        asset_ids: &AssetIdCollection,
+        asset_ids: &DataAssetIdCollection,
         assets: &RoomEditorAssetLists
     ) -> Option<()> {
         let trigger = room.triggers.get_mut(trg_index)?;
@@ -1645,15 +1668,25 @@ impl Editor {
         None
     }
 
-    fn show_item_properties(&self, ui: &mut egui::Ui, room: &mut Room, asset_ids: &AssetIdCollection, assets: &RoomEditorAssetLists) {
+    fn show_item_properties(
+        &self,
+        ui: &mut egui::Ui,
+        room: &mut Room,
+        asset_ids: &DataAssetIdCollection,
+        assets: &RoomEditorAssetLists,
+    ) {
         match self.room_editor.get_selected_item() {
             RoomItemRef::None | RoomItemRef::Screen => {
                 egui::ScrollArea::both().auto_shrink([false, false]).show(ui, |ui| {
                     ui.label("No item selected");
                 });
             }
-            RoomItemRef::Map(map_index) => { self.show_map_properties(ui, map_index, room, assets.maps); },
-            RoomItemRef::Trigger(trg_index) => { self.show_trigger_properties(ui, trg_index, room, asset_ids, assets); },
+            RoomItemRef::Map(map_index) => {
+                self.show_map_properties(ui, map_index, room, assets.maps);
+            },
+            RoomItemRef::Trigger(trg_index) => {
+                self.show_trigger_properties(ui, trg_index, room, asset_ids, assets);
+            },
         }
     }
 
@@ -1782,7 +1815,7 @@ impl Editor {
         wc: &mut WindowContext,
         dialogs: &mut Dialogs,
         room: &mut Room,
-        asset_ids: &AssetIdCollection,
+        asset_ids: &DataAssetIdCollection,
         assets: &RoomEditorAssetLists
     ) {
         self.show_maps_toolbar(ui, wc, room);
@@ -1902,7 +1935,7 @@ impl Editor {
         wc: &mut WindowContext,
         _dialogs: &mut Dialogs,
         room: &mut Room,
-        _asset_ids: &AssetIdCollection,
+        _asset_ids: &DataAssetIdCollection,
         assets: &RoomEditorAssetLists
     ) {
         self.show_parallax_toolbar(ui);
@@ -1952,7 +1985,7 @@ impl Editor {
         ui: &mut egui::Ui,
         _wc: &mut WindowContext,
         action: &mut RoomCutsceneAction,
-        asset_ids: &AssetIdCollection,
+        asset_ids: &DataAssetIdCollection,
         assets: &RoomEditorAssetLists,
         _room_maps: &[RoomMap],
     ) {
@@ -2289,7 +2322,7 @@ impl Editor {
         wc: &mut WindowContext,
         dialogs: &mut Dialogs,
         room: &mut Room,
-        asset_ids: &AssetIdCollection,
+        asset_ids: &DataAssetIdCollection,
         assets: &RoomEditorAssetLists
     ) {
         egui::Panel::left(format!("editor_panel_{}_cutscenes_list", self.asset_id))
@@ -2380,7 +2413,7 @@ impl Editor {
         indices.sort_by_key(|&index| &items[index].name);
     }
 
-    fn sort_ids(&mut self, asset_ids: &AssetIdCollection, assets: &RoomEditorAssetLists) {
+    fn sort_ids(&mut self, asset_ids: &DataAssetIdCollection, assets: &RoomEditorAssetLists) {
         if self.sorted_animation_ids.len() != asset_ids.animations.len() ||
             self.sorted_enemy_ids.len() != asset_ids.enemies.len() ||
             self.sorted_room_ids.len() != asset_ids.rooms.len() ||
@@ -2433,7 +2466,7 @@ impl Editor {
         wc: &mut WindowContext,
         dialogs: &mut Dialogs,
         room: &mut Room,
-        asset_ids: &AssetIdCollection,
+        asset_ids: &DataAssetIdCollection,
         assets: &RoomEditorAssetLists
     ) {
         self.sort_ids(asset_ids, assets);

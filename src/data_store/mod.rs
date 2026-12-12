@@ -369,7 +369,7 @@ impl DataAssetIdList {
     }
 }
 
-pub struct AssetCollection {
+pub struct DataAssetCollection {
     pub tilesets: DataAssetList<Tileset>,
     pub maps: DataAssetList<MapData>,
     pub rooms: DataAssetList<Room>,
@@ -386,9 +386,9 @@ pub struct AssetCollection {
     pub enemies: DataAssetList<Enemy>,
 }
 
-impl AssetCollection {
+impl DataAssetCollection {
     fn new() -> Self {
-        AssetCollection {
+        DataAssetCollection {
             tilesets: DataAssetList::new(),
             maps: DataAssetList::new(),
             rooms: DataAssetList::new(),
@@ -580,7 +580,7 @@ impl AssetCollection {
     }
 }
 
-pub struct AssetIdCollection {
+pub struct DataAssetIdCollection {
     pub tilesets: DataAssetIdList,
     pub maps: DataAssetIdList,
     pub rooms: DataAssetIdList,
@@ -597,9 +597,9 @@ pub struct AssetIdCollection {
     pub enemies: DataAssetIdList,
 }
 
-impl AssetIdCollection {
+impl DataAssetIdCollection {
     fn new() -> Self {
-        AssetIdCollection {
+        DataAssetIdCollection {
             tilesets: DataAssetIdList::new(),
             maps: DataAssetIdList::new(),
             rooms: DataAssetIdList::new(),
@@ -699,8 +699,8 @@ pub struct DataStore {
     pub vga_sync_bits: u8,
     pub tiles_per_world_block: u32,
     pub project_prefix: String,
-    pub assets: AssetCollection,
-    pub asset_ids: AssetIdCollection,
+    pub assets: DataAssetCollection,
+    pub asset_ids: DataAssetIdCollection,
     pub tables: DataStoreTables,
 }
 
@@ -715,8 +715,8 @@ impl DataStore {
             vga_sync_bits: 0xc0,
             tiles_per_world_block: 22,
             project_prefix: String::from("PROJECT"),
-            assets: AssetCollection::new(),
-            asset_ids: AssetIdCollection::new(),
+            assets: DataAssetCollection::new(),
+            asset_ids: DataAssetIdCollection::new(),
             tables: DataStoreTables::new(),
         }
     }

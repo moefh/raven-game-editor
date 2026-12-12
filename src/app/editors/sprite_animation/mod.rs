@@ -8,7 +8,7 @@ use crate::data_store::{
     DataAssetId,
     GenericAsset,
     DataAssetList,
-    AssetIdCollection,
+    DataAssetIdCollection,
 };
 
 use super::{
@@ -93,7 +93,7 @@ impl SpriteAnimationEditor {
         &mut self,
         wc: &mut WindowContext,
         animation: &mut SpriteAnimation,
-        asset_ids: &AssetIdCollection,
+        asset_ids: &DataAssetIdCollection,
         sprites: &mut DataAssetList<Sprite>
     ) {
         self.dialogs.show(wc, animation, asset_ids, sprites, &mut self.editor);
@@ -126,9 +126,9 @@ impl Dialogs {
         &mut self,
         wc: &mut WindowContext,
         animation: &mut SpriteAnimation,
-        asset_ids: &AssetIdCollection,
+        asset_ids: &DataAssetIdCollection,
         sprites: &mut DataAssetList<Sprite>,
-        editor: &mut Editor
+        editor: &mut Editor,
     ) {
         if let Some(dlg) = &mut self.properties_dialog && dlg.open {
             dlg.show(wc, animation, &asset_ids.sprites, sprites);
@@ -211,7 +211,7 @@ impl Editor {
         ui: &mut egui::Ui,
         wc: &mut WindowContext,
         animation: &mut SpriteAnimation,
-        _asset_ids: &AssetIdCollection,
+        _asset_ids: &DataAssetIdCollection,
         sprites: &mut DataAssetList<Sprite>
     ) {
         let sprite = match sprites.get_mut(&animation.sprite_id) {
@@ -436,7 +436,7 @@ impl Editor {
         ui: &mut egui::Ui,
         wc: &mut WindowContext,
         animation: &mut SpriteAnimation,
-        _asset_ids: &AssetIdCollection,
+        _asset_ids: &DataAssetIdCollection,
         sprites: &mut DataAssetList<Sprite>
     ) {
         let sprite = match sprites.get_mut(&animation.sprite_id) {
@@ -573,7 +573,7 @@ impl Editor {
         wc: &mut WindowContext,
         dialogs: &mut Dialogs,
         animation: &mut SpriteAnimation,
-        asset_ids: &AssetIdCollection,
+        asset_ids: &DataAssetIdCollection,
         sprites: &mut DataAssetList<Sprite>
     ) {
         if sprites.get(&animation.sprite_id).is_none() {

@@ -6,7 +6,7 @@ use crate::data_store::{
     DataAssetId,
     DataAssetList,
     FontDataAssetId,
-    AssetIdCollection,
+    DataAssetIdCollection,
     GenericAsset,
     DataStoreTables,
     DataStoreItemTable,
@@ -41,7 +41,7 @@ pub struct PlayerCharEditorAssetLists<'a> {
     pub fonts: &'a DataAssetList<Font>,
     pub prop_fonts: &'a DataAssetList<PropFont>,
     pub sprites: &'a DataAssetList<Sprite>,
-    pub asset_ids: &'a AssetIdCollection,
+    pub asset_ids: &'a DataAssetIdCollection,
     pub tables: &'a DataStoreTables,
 }
 

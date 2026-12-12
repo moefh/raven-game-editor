@@ -5,7 +5,7 @@ use crate::data_store::{
     self,
     DataAssetId,
     DataAssetList,
-    AssetIdCollection,
+    DataAssetIdCollection,
     GenericAsset,
     Enemy,
     SpriteAnimation,
@@ -24,7 +24,7 @@ use properties::PropertiesDialog;
 
 pub struct EnemyEditorAssetLists<'a> {
     pub animations: &'a DataAssetList<SpriteAnimation>,
-    pub asset_ids: &'a AssetIdCollection,
+    pub asset_ids: &'a DataAssetIdCollection,
 }
 
 pub struct EnemyEditor {

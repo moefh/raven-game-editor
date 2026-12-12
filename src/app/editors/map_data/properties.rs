@@ -1,7 +1,7 @@
 use crate::data_store::{
     self,
     DataAssetId,
-    AssetIdCollection,
+    DataAssetIdCollection,
     DataAssetList,
     MapData,
     Tileset,
@@ -100,7 +100,12 @@ impl PropertiesDialog {
         true
     }
 
-    fn sort_ids(&mut self, asset_ids: &AssetIdCollection, tilesets: &DataAssetList<Tileset>, tile_anims: &DataAssetList<TileAnimation>) {
+    fn sort_ids(
+        &mut self,
+        asset_ids: &DataAssetIdCollection,
+        tilesets: &DataAssetList<Tileset>,
+        tile_anims: &DataAssetList<TileAnimation>,
+    ) {
         if self.sorted_tileset_ids.is_empty() {
             asset_ids.tilesets.copy_to(&mut self.sorted_tileset_ids);
             data_store::utils::sort_asset_ids_by_name(&mut self.sorted_tileset_ids, tilesets);
@@ -115,7 +120,7 @@ impl PropertiesDialog {
         &mut self,
         wc: &mut WindowContext,
         map_data: &mut MapData,
-        asset_ids: &AssetIdCollection,
+        asset_ids: &DataAssetIdCollection,
         tilesets: &DataAssetList<Tileset>,
         tile_anims: &DataAssetList<TileAnimation>
     ) {
@@ -150,8 +155,8 @@ impl PropertiesDialog {
                         ui.end_row();
 
                         ui.label("Tile Animation:");
-                        let cur_tanim_name = if let Some(cur_tanim) = self.tile_anim_id.and_then(|tanim_id| tile_anims.get(&tanim_id)) {
-                            &cur_tanim.asset.name
+                        let cur_tanim_name = if let Some(tanim) = self.tile_anim_id.and_then(|id| tile_anims.get(&id)) {
+                            &tanim.asset.name
                         } else {
                             "(no animation)"
                         };

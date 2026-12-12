@@ -1,7 +1,7 @@
 use crate::data_store::{
     self,
     DataAssetId,
-    AssetIdCollection,
+    DataAssetIdCollection,
     DataAssetList,
     Room,
     MapData,
@@ -93,14 +93,20 @@ impl PropertiesDialog {
         }
     }
 
-    fn sort_ids(&mut self, asset_ids: &AssetIdCollection, tilesets: &DataAssetList<Tileset>) {
+    fn sort_ids(&mut self, asset_ids: &DataAssetIdCollection, tilesets: &DataAssetList<Tileset>) {
         if self.sorted_tileset_ids.is_empty() {
             asset_ids.tilesets.copy_to(&mut self.sorted_tileset_ids);
             data_store::utils::sort_asset_ids_by_name(&mut self.sorted_tileset_ids, tilesets);
         }
     }
 
-    pub fn show(&mut self, wc: &mut WindowContext, room: &mut Room, asset_ids: &AssetIdCollection, tilesets: &DataAssetList<Tileset>) {
+    pub fn show(
+        &mut self,
+        wc: &mut WindowContext,
+        room: &mut Room,
+        asset_ids: &DataAssetIdCollection,
+        tilesets: &DataAssetList<Tileset>,
+    ) {
         if ! self.open { return; }
         self.sort_ids(asset_ids, tilesets);
 
@@ -128,8 +134,8 @@ impl PropertiesDialog {
                                 .num_columns(2)
                                 .show(ui, |ui| {
                                     ui.label("Tileset:");
-                                    let cur_tileset_name = if let Some(cur_tileset) = self.para_tileset_id.and_then(|id| tilesets.get(&id)) {
-                                        &cur_tileset.asset.name
+                                    let cur_tileset_name = if let Some(tileset) = self.para_tileset_id.and_then(|id| tilesets.get(&id)) {
+                                        &tileset.asset.name
                                     } else {
                                         "(none)"
                                     };
@@ -139,7 +145,11 @@ impl PropertiesDialog {
                                             ui.selectable_value(&mut self.para_tileset_id, None, "(none)");
                                             for tileset_id in &self.sorted_tileset_ids {
                                                 if let Some(tileset) = tilesets.get(tileset_id) {
-                                                    ui.selectable_value(&mut self.para_tileset_id, Some(tileset.asset.id), &tileset.asset.name);
+                                                    ui.selectable_value(
+                                                        &mut self.para_tileset_id,
+                                                        Some(tileset.asset.id),
+                                                        &tileset.asset.name,
+                                                    );
                                                 }
                                             }
                                         });
@@ -149,7 +159,10 @@ impl PropertiesDialog {
                                     if self.para_tileset_id.is_none() {
                                         ui.label("0");
                                     } else {
-                                        ui.add(egui::Slider::new(&mut self.para_width, MIN_PARA_WIDTH..=self.max_para_width).step_by(1.0));
+                                        ui.add(
+                                            egui::Slider::new(&mut self.para_width, MIN_PARA_WIDTH..=self.max_para_width)
+                                                .step_by(1.0)
+                                        );
                                     }
                                     ui.end_row();
 
@@ -157,7 +170,10 @@ impl PropertiesDialog {
                                     if self.para_tileset_id.is_none() {
                                         ui.label("0");
                                     } else {
-                                        ui.add(egui::Slider::new(&mut self.para_height, MIN_PARA_HEIGHT..=self.max_para_height).step_by(1.0));
+                                        ui.add(
+                                            egui::Slider::new(&mut self.para_height, MIN_PARA_HEIGHT..=self.max_para_height)
+                                                .step_by(1.0)
+                                        );
                                     }
                                     ui.end_row();
                                 });

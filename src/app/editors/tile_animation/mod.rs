@@ -6,7 +6,7 @@ use crate::data_store::{
     GenericAsset,
     DataAssetList,
     DataAssetIdList,
-    AssetIdCollection,
+    DataAssetIdCollection,
     TileAnimation,
     Tileset,
     SpriteAnimationFrame,
@@ -55,7 +55,13 @@ impl TileAnimationEditor {
     pub fn prepare_for_saving(&mut self, _tanim: &mut TileAnimation) {
     }
 
-    fn show_footer(ui: &mut egui::Ui, wc: &WindowContext, editor: &Editor, tanim: &TileAnimation, base: &AssetEditorBase) {
+    fn show_footer(
+        ui: &mut egui::Ui,
+        wc: &WindowContext,
+        editor: &Editor,
+        tanim: &TileAnimation,
+        base: &AssetEditorBase,
+    ) {
         let margin = egui::Margin { left: 5, right: 5, top: 4, bottom: 0 };
         let bottom_frame = egui::Frame::NONE.inner_margin(margin).fill(base.footer_bg_color(wc, tanim.asset.id));
         egui::Panel::bottom(format!("editor_panel_{}_bottom", tanim.asset.id)).frame(bottom_frame).show(ui, |ui| {
@@ -79,7 +85,7 @@ impl TileAnimationEditor {
         &mut self,
         wc: &mut WindowContext,
         tanim: &mut TileAnimation,
-        asset_ids: &AssetIdCollection,
+        asset_ids: &DataAssetIdCollection,
         tilesets: &mut DataAssetList<Tileset>,
     ) {
         self.dialogs.show(wc, &mut self.editor, tanim, &asset_ids.tilesets, tilesets);
