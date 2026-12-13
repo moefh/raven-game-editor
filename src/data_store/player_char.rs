@@ -162,12 +162,29 @@ impl PlayerCharMoveset {
 
 // ========================================================================
 
+pub struct PlayerCharAssetIds {
+    pub msg_font_id: DataAssetId,
+    pub msg_nintendo_gamepad_sprite_id: DataAssetId,
+    pub msg_keyboard_gamepad_sprite_id: DataAssetId,
+    pub msg_psx_gamepad_sprite_id: DataAssetId,
+    pub msg_xbox_gamepad_sprite_id: DataAssetId,
+    pub hud_suits_sprite_id: DataAssetId,
+    pub hud_weapons_sprite_id: DataAssetId,
+    pub hud_health_meter_sprite_id: DataAssetId,
+    pub hud_health_tanks_sprite_id: DataAssetId,
+}
+
 pub struct PlayerChar {
     pub asset: super::DataAsset,
-    pub font_id: FontDataAssetId,
-    pub suits_sprite_id: DataAssetId,
-    pub weapons_sprite_id: DataAssetId,
-    pub gamepad_sprite_id: DataAssetId,
+    pub msg_font_id: FontDataAssetId,
+    pub msg_nintendo_gamepad_sprite_id: DataAssetId,
+    pub msg_keyboard_gamepad_sprite_id: DataAssetId,
+    pub msg_psx_gamepad_sprite_id: DataAssetId,
+    pub msg_xbox_gamepad_sprite_id: DataAssetId,
+    pub hud_suits_sprite_id: DataAssetId,
+    pub hud_weapons_sprite_id: DataAssetId,
+    pub hud_health_meter_sprite_id: DataAssetId,
+    pub hud_health_tanks_sprite_id: DataAssetId,
     pub health_pickup_id: u16,   // pickup table item or 0xffff
     pub suits: Vec<PlayerCharSuit>,
     pub weapons: Vec<PlayerCharWeapon>,
@@ -178,17 +195,19 @@ impl PlayerChar {
     pub fn new(
         id: super::DataAssetId,
         name: String,
-        font_id: DataAssetId,
-        suits_sprite_id: DataAssetId,
-        weapons_sprite_id: DataAssetId,
-        gamepad_sprite_id: DataAssetId,
+        asset_ids: PlayerCharAssetIds,
     ) -> Self {
         PlayerChar {
             asset: super::DataAsset::new(super::DataAssetType::PlayerChar, id, name),
-            font_id: FontDataAssetId::Fixed(font_id),
-            suits_sprite_id,
-            weapons_sprite_id,
-            gamepad_sprite_id,
+            msg_font_id: FontDataAssetId::Fixed(asset_ids.msg_font_id),
+            msg_nintendo_gamepad_sprite_id: asset_ids.msg_nintendo_gamepad_sprite_id,
+            msg_keyboard_gamepad_sprite_id: asset_ids.msg_keyboard_gamepad_sprite_id,
+            msg_psx_gamepad_sprite_id: asset_ids.msg_psx_gamepad_sprite_id,
+            msg_xbox_gamepad_sprite_id: asset_ids.msg_xbox_gamepad_sprite_id,
+            hud_suits_sprite_id: asset_ids.hud_suits_sprite_id,
+            hud_weapons_sprite_id: asset_ids.hud_weapons_sprite_id,
+            hud_health_meter_sprite_id: asset_ids.hud_health_meter_sprite_id,
+            hud_health_tanks_sprite_id: asset_ids.hud_health_tanks_sprite_id,
             health_pickup_id: u16::MAX,
             suits: Vec::new(),
             weapons: Vec::new(),
@@ -200,10 +219,15 @@ impl PlayerChar {
 impl super::HashedData for PlayerChar {
     fn data_hash(&self, hasher: &mut super::DataHasher) {
         hasher.add_data_asset(&self.asset);
-        hasher.add_font_asset_id(self.font_id);
-        hasher.add_asset_id(self.suits_sprite_id);
-        hasher.add_asset_id(self.weapons_sprite_id);
-        hasher.add_asset_id(self.gamepad_sprite_id);
+        hasher.add_font_asset_id(self.msg_font_id);
+        hasher.add_asset_id(self.msg_nintendo_gamepad_sprite_id);
+        hasher.add_asset_id(self.msg_keyboard_gamepad_sprite_id);
+        hasher.add_asset_id(self.msg_psx_gamepad_sprite_id);
+        hasher.add_asset_id(self.msg_xbox_gamepad_sprite_id);
+        hasher.add_asset_id(self.hud_suits_sprite_id);
+        hasher.add_asset_id(self.hud_weapons_sprite_id);
+        hasher.add_asset_id(self.hud_health_meter_sprite_id);
+        hasher.add_asset_id(self.hud_health_tanks_sprite_id);
         hasher.add_u16(self.health_pickup_id);
 
         for suit in &self.suits {
@@ -263,10 +287,15 @@ impl super::DuplicableAsset<PlayerChar> for PlayerChar {
     fn duplicate(&self, dup_id: super::DataAssetId, dup_name: String) -> Self {
         PlayerChar {
             asset: self.asset.duplicate(dup_id, dup_name),
-            font_id: self.font_id,
-            suits_sprite_id: self.suits_sprite_id,
-            weapons_sprite_id: self.weapons_sprite_id,
-            gamepad_sprite_id: self.gamepad_sprite_id,
+            msg_font_id: self.msg_font_id,
+            msg_nintendo_gamepad_sprite_id: self.msg_nintendo_gamepad_sprite_id,
+            msg_keyboard_gamepad_sprite_id: self.msg_keyboard_gamepad_sprite_id,
+            msg_psx_gamepad_sprite_id: self.msg_psx_gamepad_sprite_id,
+            msg_xbox_gamepad_sprite_id: self.msg_xbox_gamepad_sprite_id,
+            hud_suits_sprite_id: self.hud_suits_sprite_id,
+            hud_weapons_sprite_id: self.hud_weapons_sprite_id,
+            hud_health_meter_sprite_id: self.hud_health_meter_sprite_id,
+            hud_health_tanks_sprite_id: self.hud_health_tanks_sprite_id,
             health_pickup_id: self.health_pickup_id,
             suits: self.suits.clone(),
             weapons: self.weapons.clone(),
@@ -280,10 +309,11 @@ impl super::GenericAsset for PlayerChar {
 
     fn data_size(&self) -> usize {
         // header: u16(2) * (font_type, font_index) +
-        //         u16(2) * (suits_sprite_index, weapons_sprite_index, gamepad_sprite_index, health_pickup_id) +
-        //         u16(2) * (num_suits + num_weapons + num_movesets + pad) +
+        //         u16(2) * (suits_sprite_index, weapons_sprite_index) +
+        //         u16(2) * (nintendo_sprite_index, keyboard_sprite_index, psx_sprite_index, sbox_sprite_index) +
+        //         u16(2) * (health_pickup_id, num_suits, num_weapons, num_movesets) +
         //         pointer(4) * (suits, weapons, movesets)
-        let header = 2usize * 2 + 2usize * 4 + 2usize * 4 + 4usize * 3;
+        let header = 2usize * 2 + 2usize * 2 + 2usize * 4 + 2usize * 4 + 4usize * 3;
 
         // suit: u16(2) * (animation_index + req_upgrade_id) +
         //       u8(1) * (moveset{1,2,3}_index + num_weapon_indices) + u8(1) * weapon_indices[0..7]

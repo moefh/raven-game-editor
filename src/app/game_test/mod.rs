@@ -93,6 +93,44 @@ pub const EMPTY_ANIMATION_LOOP: SpriteAnimationLoop = SpriteAnimationLoop {
     frame_speed: 64,
 };
 
+#[derive(Clone, Copy, PartialEq)]
+pub enum GameTestGamepadType {
+    Nintendo,
+    Keyboard,
+    Playstation,
+    XBox,
+}
+
+impl GameTestGamepadType {
+    pub fn items() -> impl Iterator<Item=Self> {
+        [
+            Self::Keyboard,
+            Self::Playstation,
+            Self::Nintendo,
+            Self::XBox,
+        ].into_iter()
+    }
+
+    pub fn text(self) -> &'static str {
+        match self {
+            Self::Nintendo => { "nintendo" }
+            Self::Keyboard => { "keyboard" }
+            Self::Playstation => { "playstation" }
+            Self::XBox => { "xbox" }
+        }
+    }
+
+    fn get_sprite<'a>(self, player_char: &PlayerChar, store: &'a DataStore) -> Option<&'a Sprite> {
+        let sprite_id = match self {
+            Self::Nintendo => { player_char.msg_nintendo_gamepad_sprite_id }
+            Self::Keyboard => { player_char.msg_keyboard_gamepad_sprite_id }
+            Self::Playstation => { player_char.msg_psx_gamepad_sprite_id }
+            Self::XBox => { player_char.msg_xbox_gamepad_sprite_id }
+        };
+        store.assets.sprites.get(&sprite_id)
+    }
+}
+
 pub struct DrawInfo {
     room_pos: (i32, i32),
     pos: Pos2,
@@ -112,13 +150,18 @@ pub struct GameAssets<'a> {
 }
 
 impl<'a> GameAssets<'a> {
-    pub fn load(room_id: DataAssetId, suit_index: usize, store: &'a DataStore) -> Option<Self> {
+    pub fn load(
+        room_id: DataAssetId,
+        suit_index: usize,
+        gamepad_type: GameTestGamepadType,
+        store: &'a DataStore,
+    ) -> Option<Self> {
         let room = store.assets.rooms.get(&room_id)?;
-        let player_char_id = store.asset_ids.player_chars.get_first()?;
+        let player_char_id = store.game_info.player_char_id?;
         let player_char = store.assets.player_chars.get(&player_char_id)?;
         let hud_font = get_font_by_name(store, "6x8/normal")?;
-        let prompt_font = GameAssetFont::from_font_asset_id(&player_char.font_id, store)?;
-        let gamepad_sprite = store.assets.sprites.get(&player_char.gamepad_sprite_id)?;
+        let prompt_font = GameAssetFont::from_font_asset_id(&player_char.msg_font_id, store)?;
+        let gamepad_sprite = gamepad_type.get_sprite(player_char, store)?;
         let suit = player_char.suits.get(suit_index)?;
         let char_anim = store.assets.animations.get(&suit.anim_id)?;
         let char_sprite = store.assets.sprites.get(&char_anim.sprite_id)?;
@@ -182,6 +225,7 @@ pub struct GameTest {
     pub enemies: Vec<Enemy>,
     pub bullets: Vec<Bullet>,
     pub frame_counter: u32,
+    pub gamepad_type: GameTestGamepadType,
     fx_display: Vec<EffectDisplay>,
     controller: Controller,
     hud: Hud,
@@ -209,6 +253,7 @@ impl GameTest {
             bullets: Vec::new(),
             fx_display: Vec::new(),
             controller: Controller::new(),
+            gamepad_type: GameTestGamepadType::Keyboard,
 
             room_id: None,
             map_animation_step: 0,
@@ -219,8 +264,9 @@ impl GameTest {
     }
 
     fn load_asset_ids(&mut self, room_id: DataAssetId, store: &DataStore) -> Result<(), String> {
-        let game_assets = GameAssets::load(room_id, self.player.suit_index, store)
+        let game_assets = GameAssets::load(room_id, self.player.suit_index, self.gamepad_type, store)
             .ok_or_else(|| String::from("error loading player character assets"))?;
+        self.hud.load_asset_ids(&game_assets);
         self.load_room(&game_assets);
         self.player.load(&game_assets);
         Ok(())
@@ -228,7 +274,6 @@ impl GameTest {
 
     pub fn set_room(&mut self, room_id: Option<DataAssetId>, store: &DataStore) {
         self.clear();
-        self.hud.setup(store);
         self.room_id = room_id;
         if let Some(room_id) = room_id {
             self.required_assets_message = self.load_asset_ids(room_id, store).err();
@@ -743,7 +788,7 @@ impl GameTest {
             Some(room_id) => { room_id }
         };
 
-        let mut game_assets = match GameAssets::load(room_id, self.player.suit_index, store) {
+        let mut game_assets = match GameAssets::load(room_id, self.player.suit_index, self.gamepad_type, store) {
             Some(assets) => { assets }
             None => {
                 let message = self.required_assets_message.as_deref().unwrap_or("Required assets not found");

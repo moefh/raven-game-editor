@@ -23,10 +23,15 @@ use super::super::{
 pub fn get_asset_def() -> ValueDefStruct
 {
     ValueDefStruct::new(vec![
-        (String::from("font"), super::font_ref_value_def()),
-        (String::from("suits_sprite"), ValueDef::AssetRef),
-        (String::from("weapons_sprite"), ValueDef::AssetRef),
-        (String::from("gamepad_sprite"), ValueDef::AssetRef),
+        (String::from("msg_font"), super::font_ref_value_def()),
+        (String::from("hud_suits_sprite"), ValueDef::AssetRef),
+        (String::from("hud_weapons_sprite"), ValueDef::AssetRef),
+        (String::from("hud_health_meter_sprite"), ValueDef::AssetRef),
+        (String::from("hud_health_tanks_sprite"), ValueDef::AssetRef),
+        (String::from("msg_nintendo_gamepad_sprite"), ValueDef::AssetRef),
+        (String::from("msg_keyboard_gamepad_sprite"), ValueDef::AssetRef),
+        (String::from("msg_psx_gamepad_sprite"), ValueDef::AssetRef),
+        (String::from("msg_xbox_gamepad_sprite"), ValueDef::AssetRef),
         (String::from("health_pickup_id"), ValueDef::U16),
         (String::from("num_suits"), ValueDef::U16),
         (String::from("num_weapons"), ValueDef::U16),
@@ -205,12 +210,17 @@ fn conv_moveset(moveset: &ValueStruct, name: String, _project_data: &ProjectData
 }
 
 pub fn create(asset_id: DataAssetId, asset_struct: &ValueStruct, project_data: &ProjectData) -> Result<PlayerChar> {
-    let font_ref = asset_struct.get_struct("font")?;
-    let font_id = get_font_ref_asset_id(font_ref, project_data)?;
+    let msg_font_ref = asset_struct.get_struct("msg_font")?;
+    let msg_font_id = get_font_ref_asset_id(msg_font_ref, project_data)?;
 
-    let suits_sprite_ref = asset_struct.get_asset_ref("suits_sprite")?;
-    let weapons_sprite_ref = asset_struct.get_asset_ref("weapons_sprite")?;
-    let gamepad_sprite_ref = asset_struct.get_asset_ref("gamepad_sprite")?;
+    let hud_suits_sprite_ref = asset_struct.get_asset_ref("hud_suits_sprite")?;
+    let hud_weapons_sprite_ref = asset_struct.get_asset_ref("hud_weapons_sprite")?;
+    let hud_health_meter_sprite_ref = asset_struct.get_asset_ref("hud_health_meter_sprite")?;
+    let hud_health_tanks_sprite_ref = asset_struct.get_asset_ref("hud_health_tanks_sprite")?;
+    let msg_nintendo_gamepad_sprite_ref = asset_struct.get_asset_ref("msg_nintendo_gamepad_sprite")?;
+    let msg_keyboard_gamepad_sprite_ref = asset_struct.get_asset_ref("msg_keyboard_gamepad_sprite")?;
+    let msg_psx_gamepad_sprite_ref = asset_struct.get_asset_ref("msg_psx_gamepad_sprite")?;
+    let msg_xbox_gamepad_sprite_ref = asset_struct.get_asset_ref("msg_xbox_gamepad_sprite")?;
     let health_pickup_id = asset_struct.get_u16("health_pickup_id")?;
 
     let num_suits = asset_struct.get_u16("num_suits")?;
@@ -269,10 +279,15 @@ pub fn create(asset_id: DataAssetId, asset_struct: &ValueStruct, project_data: &
 
     Ok(PlayerChar {
         asset: DataAsset::new(DataAssetType::PlayerChar, asset_id, DataAsset::identifier_to_name(name)),
-        font_id,
-        suits_sprite_id: suits_sprite_ref.get_asset_id(project_data)?,
-        weapons_sprite_id: weapons_sprite_ref.get_asset_id(project_data)?,
-        gamepad_sprite_id: gamepad_sprite_ref.get_asset_id(project_data)?,
+        msg_font_id,
+        hud_suits_sprite_id: hud_suits_sprite_ref.get_asset_id(project_data)?,
+        hud_weapons_sprite_id: hud_weapons_sprite_ref.get_asset_id(project_data)?,
+        hud_health_meter_sprite_id: hud_health_meter_sprite_ref.get_asset_id(project_data)?,
+        hud_health_tanks_sprite_id: hud_health_tanks_sprite_ref.get_asset_id(project_data)?,
+        msg_nintendo_gamepad_sprite_id: msg_nintendo_gamepad_sprite_ref.get_asset_id(project_data)?,
+        msg_keyboard_gamepad_sprite_id: msg_keyboard_gamepad_sprite_ref.get_asset_id(project_data)?,
+        msg_psx_gamepad_sprite_id: msg_psx_gamepad_sprite_ref.get_asset_id(project_data)?,
+        msg_xbox_gamepad_sprite_id: msg_xbox_gamepad_sprite_ref.get_asset_id(project_data)?,
         health_pickup_id,
         suits,
         weapons,

@@ -162,16 +162,40 @@ impl Token {
 
 }
 
-pub struct Tokenizer<'a> {
-    input: std::str::Chars<'a>,
+struct StringCharIterator {
+    input: String,
+    index: usize,
+}
+
+impl StringCharIterator {
+    pub fn new(input: String) -> Self {
+        StringCharIterator {
+            input,
+            index: 0,
+        }
+    }
+}
+
+impl Iterator for StringCharIterator {
+    type Item = char;
+
+    fn next(&mut self) -> Option<Self::Item> {
+        let ch = self.input[self.index..].chars().next()?;
+        self.index += ch.len_utf8();
+        Some(ch)
+    }
+}
+
+pub struct Tokenizer {
+    input: StringCharIterator,
     unget_data: Option<char>,
     line: u32,
 }
 
-impl<'a> Tokenizer<'a> {
-    pub fn new(data: &'a str) -> Tokenizer<'a> {
+impl Tokenizer {
+    pub fn new(data: String) -> Tokenizer {
         Tokenizer {
-            input: data.chars(),
+            input: StringCharIterator::new(data),
             unget_data: None,
             line: 1,
         }
@@ -241,6 +265,7 @@ impl<'a> Tokenizer<'a> {
 
             // pre-processor line
             if ch == '#' {
+                let line = self.line;
                 let mut value = String::new();
                 value.push(ch);
                 loop {
@@ -250,7 +275,7 @@ impl<'a> Tokenizer<'a> {
                         None => break,
                     };
                 }
-                return Ok(Token::pre_processor(value, self.line));
+                return Ok(Token::pre_processor(value, line));
             }
 
             // string or char

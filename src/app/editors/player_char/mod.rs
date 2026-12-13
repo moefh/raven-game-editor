@@ -9,7 +9,6 @@ use crate::data_store::{
     DataAssetIdCollection,
     GenericAsset,
     DataStoreTables,
-    DataStoreItemTable,
     PlayerChar,
     PlayerCharSuit,
     PlayerCharWeapon,
@@ -25,6 +24,7 @@ use super::{
     AssetEditorBase,
     WindowContext,
     DialogResult,
+    DataTableItemEditor,
 };
 use super::dialogs::ConfirmationDialog;
 use super::fixpoint::FixpointHexFormatter;
@@ -195,6 +195,7 @@ struct Editor {
     id_grid_moveset: String,
     selected_item: ItemRef,
     remove_item: ItemRef,
+    data_table_item_editor: DataTableItemEditor,
     sorted_animation_ids: Vec<DataAssetId>,
     sorted_sfx_ids: Vec<DataAssetId>,
     sorted_font_ids: Vec<DataAssetId>,
@@ -216,6 +217,7 @@ impl Editor {
             id_grid_moveset: format!("editor_panel_{}_moveset_grid", asset_id),
             selected_item: ItemRef::Character,
             remove_item: ItemRef::Character,
+            data_table_item_editor: DataTableItemEditor::new(),
             sorted_animation_ids: Vec::new(),
             sorted_sfx_ids: Vec::new(),
             sorted_font_ids: Vec::new(),
@@ -549,38 +551,6 @@ impl Editor {
         });
     }
 
-    fn show_table_item_id_editor(
-        ui: &mut egui::Ui,
-        combo_id: &str,
-        item_id: &mut u16,
-        item_table: &DataStoreItemTable,
-    ) {
-        let mut show_other = false;
-        let item_name = item_table.items.get(*item_id as usize).map(|item| item.name.as_str()).unwrap_or_else(|| {
-            if *item_id == u16::MAX {
-                "(none)"
-            } else {
-                show_other = true;
-                "other..."
-            }
-        });
-        egui::ComboBox::from_id_salt(combo_id)
-            .selected_text(item_name)
-            .show_ui(ui, |ui| {
-                ui.selectable_value(item_id, u16::MAX, "(none)");
-                for (index, item) in item_table.items.iter().enumerate() {
-                    ui.selectable_value(item_id, index as u16, &item.name);
-                }
-                ui.selectable_value(item_id, item_table.items.len() as u16, "other...");
-            });
-
-        if show_other || (*item_id != u16::MAX && *item_id as usize >= item_table.items.len()) {
-            ui.end_row();
-            ui.label("   other:");
-            ui.add(egui::DragValue::new(item_id).speed(1.0).range(0..=u16::MAX));
-        }
-    }
-
     fn show_asset_id_editor<A: GenericAsset>(
         ui: &mut egui::Ui,
         combo_id: &str,
@@ -670,28 +640,36 @@ impl Editor {
                     .spacing([8.0, 4.0])
                     .show(ui, |ui| {
                         ui.label("Font Type:");
-                        let mut font_type_sel = FontAssetTypeSel::from_font_asset_id(player_char.font_id);
+                        let mut font_type_sel = FontAssetTypeSel::from_font_asset_id(player_char.msg_font_id);
                         egui::ComboBox::from_id_salt("char_font_type")
                             .selected_text(font_type_sel.text())
                             .show_ui(ui, |ui| {
-                                ui.selectable_value(&mut font_type_sel, FontAssetTypeSel::Fixed, FontAssetTypeSel::Fixed.text());
-                                ui.selectable_value(&mut font_type_sel, FontAssetTypeSel::Prop, FontAssetTypeSel::Prop.text());
+                                ui.selectable_value(
+                                    &mut font_type_sel,
+                                    FontAssetTypeSel::Fixed,
+                                    FontAssetTypeSel::Fixed.text(),
+                                );
+                                ui.selectable_value(
+                                    &mut font_type_sel,
+                                    FontAssetTypeSel::Prop,
+                                    FontAssetTypeSel::Prop.text(),
+                                );
                             });
                         ui.end_row();
-                        if FontAssetTypeSel::from_font_asset_id(player_char.font_id) != font_type_sel {
+                        if FontAssetTypeSel::from_font_asset_id(player_char.msg_font_id) != font_type_sel {
                             match font_type_sel {
                                 FontAssetTypeSel::Fixed if let Some(font_id) = self.sorted_font_ids.first() => {
-                                    player_char.font_id = FontDataAssetId::Fixed(*font_id);
+                                    player_char.msg_font_id = FontDataAssetId::Fixed(*font_id);
                                 }
                                 FontAssetTypeSel::Prop if let Some(font_id) = self.sorted_prop_font_ids.first() => {
-                                    player_char.font_id = FontDataAssetId::Prop(*font_id);
+                                    player_char.msg_font_id = FontDataAssetId::Prop(*font_id);
                                 }
                                 _ => {}
                             }
                         }
 
                         ui.label("Font:");
-                        match &mut player_char.font_id {
+                        match &mut player_char.msg_font_id {
                             FontDataAssetId::Fixed(font_id) => {
                                 Self::show_asset_id_editor(
                                     ui,
@@ -701,54 +679,104 @@ impl Editor {
                                     font_id
                                 );
                             }
-                            FontDataAssetId::Prop(font_id) => {
+                            FontDataAssetId::Prop(prop_font_id) => {
                                 Self::show_asset_id_editor(
                                     ui,
                                     "char_prop_font_id",
                                     assets.prop_fonts,
                                     &self.sorted_prop_font_ids,
-                                    font_id
+                                    prop_font_id
                                 );
                             }
                         }
                         ui.end_row();
 
-                        ui.label("Suits Display:");
+                        ui.label("Suits HUD:");
                         Self::show_asset_id_editor(
                             ui,
                             "char_suits_sprite_id",
                             assets.sprites,
                             &self.sorted_sprite_ids,
-                            &mut player_char.suits_sprite_id
+                            &mut player_char.hud_suits_sprite_id
                         );
                         ui.end_row();
 
-                        ui.label("Weapons Display:");
+                        ui.label("Weapons HUD:");
                         Self::show_asset_id_editor(
                             ui,
                             "char_weapons_sprite_id",
                             assets.sprites,
                             &self.sorted_sprite_ids,
-                            &mut player_char.weapons_sprite_id
+                            &mut player_char.hud_weapons_sprite_id
                         );
                         ui.end_row();
 
-                        ui.label("Gamepad Buttons:");
+                        ui.label("Health meter HUD:");
                         Self::show_asset_id_editor(
                             ui,
-                            "char_gamepad_sprite_id",
+                            "char_health_meter_sprite_id",
                             assets.sprites,
                             &self.sorted_sprite_ids,
-                            &mut player_char.gamepad_sprite_id
+                            &mut player_char.hud_health_meter_sprite_id,
+                        );
+                        ui.end_row();
+
+                        ui.label("Health tanks HUD:");
+                        Self::show_asset_id_editor(
+                            ui,
+                            "char_health_tanks_sprite_id",
+                            assets.sprites,
+                            &self.sorted_sprite_ids,
+                            &mut player_char.hud_health_tanks_sprite_id,
+                        );
+                        ui.end_row();
+
+                        ui.label("Nintendo Gamepad Buttons:");
+                        Self::show_asset_id_editor(
+                            ui,
+                            "char_nintendo_gamepad_sprite_id",
+                            assets.sprites,
+                            &self.sorted_sprite_ids,
+                            &mut player_char.msg_nintendo_gamepad_sprite_id
+                        );
+                        ui.end_row();
+
+                        ui.label("Keyboard Gamepad Buttons:");
+                        Self::show_asset_id_editor(
+                            ui,
+                            "char_keyboard_gamepad_sprite_id",
+                            assets.sprites,
+                            &self.sorted_sprite_ids,
+                            &mut player_char.msg_keyboard_gamepad_sprite_id
+                        );
+                        ui.end_row();
+
+                        ui.label("PSX Gamepad Buttons:");
+                        Self::show_asset_id_editor(
+                            ui,
+                            "char_psx_gamepad_sprite_id",
+                            assets.sprites,
+                            &self.sorted_sprite_ids,
+                            &mut player_char.msg_psx_gamepad_sprite_id
+                        );
+                        ui.end_row();
+
+                        ui.label("XBOX Gamepad Buttons:");
+                        Self::show_asset_id_editor(
+                            ui,
+                            "char_xbox_gamepad_sprite_id",
+                            assets.sprites,
+                            &self.sorted_sprite_ids,
+                            &mut player_char.msg_xbox_gamepad_sprite_id
                         );
                         ui.end_row();
 
                         ui.label("Health pickup:");
-                        Self::show_table_item_id_editor(
+                        self.data_table_item_editor.show_pickup_id_editor(
                             ui,
                             "weapon_ammo_pickup",
                             &mut player_char.health_pickup_id,
-                            &assets.tables.pickup
+                            assets.tables,
                         );
                         ui.end_row();
                     });
@@ -793,11 +821,11 @@ impl Editor {
                             ui.end_row();
 
                             ui.label("Req Upgrade:");
-                            Self::show_table_item_id_editor(
+                            self.data_table_item_editor.show_upgrade_id_editor(
                                 ui,
                                 "suit_req_upgrade_id",
                                 &mut suit.req_upgrade_id,
-                                &assets.tables.upgrade
+                                assets.tables,
                             );
                             ui.end_row();
 
@@ -891,11 +919,11 @@ impl Editor {
                             ui.end_row();
 
                             ui.label("Req collectable:");
-                            Self::show_table_item_id_editor(
+                            self.data_table_item_editor.show_collectable_id_editor(
                                 ui,
                                 "weapon_req_collectable_id",
                                 &mut weapon.req_collectable_id,
-                                &assets.tables.collectable
+                                assets.tables,
                             );
                             ui.end_row();
 
@@ -1023,11 +1051,11 @@ impl Editor {
                             }
 
                             ui.label("   Ammo pickup:");
-                            Self::show_table_item_id_editor(
+                            self.data_table_item_editor.show_pickup_id_editor(
                                 ui,
                                 "weapon_ammo_pickup",
                                 &mut weapon.bullet.ammo_pickup_id,
-                                &assets.tables.pickup
+                                assets.tables,
                             );
                             ui.end_row();
 
@@ -1213,6 +1241,8 @@ impl Editor {
     }
 
     fn sort_ids(&mut self, assets: &PlayerCharEditorAssetLists) {
+        self.data_table_item_editor.sort_indices(assets.tables);
+
         if self.sorted_animation_ids.len() != assets.asset_ids.animations.len() ||
             self.sorted_sfx_ids.len() != assets.asset_ids.sfxs.len() ||
             self.sorted_font_ids.len() != assets.asset_ids.fonts.len() ||

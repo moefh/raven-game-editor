@@ -18,6 +18,7 @@ use crate::data_store::{
     Font,
     PropFont,
     PlayerChar,
+    PlayerCharAssetIds,
     Enemy,
 };
 use crate::data_store::metadata::{
@@ -212,10 +213,17 @@ pub fn add_asset(
                     let Some(sprite_id) = store.asset_ids.sprites.get_first() {
                         store.add_player_char(
                             new_asset_name(asset_type, name_prefix, store),
-                            font_id,
-                            sprite_id,
-                            sprite_id,
-                            sprite_id,
+                            PlayerCharAssetIds {
+                                msg_font_id: font_id,
+                                msg_nintendo_gamepad_sprite_id: sprite_id,
+                                msg_keyboard_gamepad_sprite_id: sprite_id,
+                                msg_psx_gamepad_sprite_id: sprite_id,
+                                msg_xbox_gamepad_sprite_id: sprite_id,
+                                hud_suits_sprite_id: sprite_id,
+                                hud_weapons_sprite_id: sprite_id,
+                                hud_health_meter_sprite_id: sprite_id,
+                                hud_health_tanks_sprite_id: sprite_id,
+                            },
                         ).map(|id| {
                             (id, editors.add_player_char(id))
                         })

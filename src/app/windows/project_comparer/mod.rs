@@ -180,7 +180,7 @@ impl ProjectComparerDisplay {
     fn read_project_file(&mut self, file: SysDialogOpenFile, wc: &mut WindowContext) {
         let filename = file.filename();
         wc.logger.log(format!("READING FILE TO COMPARE {}", filename));
-        match file.read_string().and_then(|content| data_store::deserialize_project(&content, wc.logger)) {
+        match file.read_string().and_then(|content| data_store::deserialize_project(content, wc.logger)) {
             Ok(proj_file) => {
                 wc.logger.log("DONE: project to compare read");
                 self.other_name = Some(filename.to_owned());

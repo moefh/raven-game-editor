@@ -247,6 +247,11 @@ pub fn fix_after_data_table_item_removed(
     data_table_ref: DataTableReference,
     index: usize
 ) {
+    fix_removed_effect(&mut store.game_info.save_game_effect_id, data_table_ref, index);
+    for mod_event_effect_id in store.game_info.mod_event_effect_ids.iter_mut() {
+        fix_removed_effect(mod_event_effect_id, data_table_ref, index);
+    }
+
     for room in store.assets.rooms.iter_mut() {
         for cutscene in room.cutscenes.iter_mut() {
             for action in cutscene.actions.iter_mut() {
@@ -478,5 +483,260 @@ pub fn fix_after_data_table_item_removed(
                 }
             }
         }
+    }
+}
+
+pub struct DataTableItemEditor {
+    sorted_upgrades_table_indices: Vec<usize>,
+    sorted_collectables_table_indices: Vec<usize>,
+    sorted_pickups_table_indices: Vec<usize>,
+    sorted_effects_table_indices: Vec<usize>,
+    sorted_flags_table_indices: Vec<usize>,
+    sorted_prompts_table_indices: Vec<usize>,
+}
+
+impl DataTableItemEditor {
+    pub fn new() -> Self {
+        DataTableItemEditor {
+            sorted_upgrades_table_indices: Vec::new(),
+            sorted_collectables_table_indices: Vec::new(),
+            sorted_pickups_table_indices: Vec::new(),
+            sorted_effects_table_indices: Vec::new(),
+            sorted_flags_table_indices: Vec::new(),
+            sorted_prompts_table_indices: Vec::new(),
+        }
+    }
+
+    fn sort_item_table(indices: &mut Vec<usize>, items: &[DataStoreTableItem]) {
+        indices.splice(.., 0..items.len());
+        indices.sort_by_key(|&index| &items[index].name);
+    }
+
+    fn sort_effect_table(indices: &mut Vec<usize>, names: &[String]) {
+        indices.splice(.., 0..names.len());
+        indices.sort_by_key(|&index| &names[index]);
+    }
+
+    fn sort_string_table(indices: &mut Vec<usize>, items: &[DataStoreStringTableItem]) {
+        indices.splice(.., 0..items.len());
+        indices.sort_by_key(|&index| &items[index].name);
+    }
+
+    pub fn sort_indices(&mut self, tables: &DataStoreTables) {
+        Self::sort_item_table(&mut self.sorted_upgrades_table_indices, &tables.upgrade.items);
+        Self::sort_item_table(&mut self.sorted_collectables_table_indices, &tables.collectable.items);
+        Self::sort_item_table(&mut self.sorted_pickups_table_indices, &tables.pickup.items);
+        Self::sort_effect_table(&mut self.sorted_effects_table_indices, &tables.effect.names);
+        Self::sort_effect_table(&mut self.sorted_flags_table_indices, &tables.flag.names);
+        Self::sort_string_table(&mut self.sorted_prompts_table_indices, &tables.interact_prompt.items);
+    }
+
+    fn get_sorted_table_indices(&self, table: DataTableReference) -> &[usize] {
+        match table {
+            DataTableReference::Upgrades => { &self.sorted_upgrades_table_indices }
+            DataTableReference::Collectables => { &self.sorted_collectables_table_indices }
+            DataTableReference::Pickups => { &self.sorted_pickups_table_indices }
+            DataTableReference::Effects => { &self.sorted_effects_table_indices }
+            DataTableReference::Flags => { &self.sorted_flags_table_indices }
+            DataTableReference::InteractPrompts => { &self.sorted_prompts_table_indices }
+        }
+    }
+
+    fn show_table_item_id_editor(
+        &self,
+        ui: &mut egui::Ui,
+        combo_id: &str,
+        item_id: &mut u16,
+        table_ref: DataTableReference,
+        item_table: &DataStoreItemTable,
+    ) {
+        let mut show_other = false;
+        let item_name = item_table.items.get(*item_id as usize).map(|item| item.name.as_str()).unwrap_or_else(|| {
+            if *item_id == u16::MAX {
+                "(none)"
+            } else {
+                show_other = true;
+                "other..."
+            }
+        });
+        egui::ComboBox::from_id_salt(combo_id)
+            .selected_text(item_name)
+            .show_ui(ui, |ui| {
+                ui.selectable_value(item_id, u16::MAX, "(none)");
+                for &index in self.get_sorted_table_indices(table_ref) {
+                    if let Some(item) = item_table.items.get(index) {
+                        ui.selectable_value(item_id, index as u16, &item.name);
+                    }
+                }
+                ui.selectable_value(item_id, item_table.items.len() as u16, "other...");
+            });
+
+        if show_other || (*item_id != u16::MAX && *item_id as usize >= item_table.items.len()) {
+            ui.end_row();
+            ui.label("   other:");
+            ui.add(egui::DragValue::new(item_id).speed(1.0).range(0..=u16::MAX));
+        }
+    }
+
+    fn show_table_effect_id_editor(
+        &self,
+        ui: &mut egui::Ui,
+        combo_id: &str,
+        effect_id: &mut u16,
+        table_ref: DataTableReference,
+        effect_table: &DataStoreEffectTable,
+    ) {
+        let mut show_other = false;
+        let cur_name = effect_table.names.get(*effect_id as usize).map(|name| name.as_str()).unwrap_or_else(|| {
+            if *effect_id == u16::MAX {
+                "(none)"
+            } else {
+                show_other = true;
+                "other..."
+            }
+        });
+        egui::ComboBox::from_id_salt(combo_id)
+            .selected_text(cur_name)
+            .show_ui(ui, |ui| {
+                ui.selectable_value(effect_id, u16::MAX, "(none)");
+                for &index in self.get_sorted_table_indices(table_ref) {
+                    if let Some(name) = effect_table.names.get(index) {
+                        ui.selectable_value(effect_id, index as u16, name);
+                    }
+                }
+                ui.selectable_value(effect_id, effect_table.names.len() as u16, "other...");
+            });
+
+        if show_other || (*effect_id != u16::MAX && *effect_id as usize >= effect_table.names.len()) {
+            ui.end_row();
+            ui.label("   other:");
+            ui.add(egui::DragValue::new(effect_id).speed(1.0).range(0..=u16::MAX));
+        }
+    }
+
+    fn show_string_table_id_editor(
+        &self,
+        ui: &mut egui::Ui,
+        combo_id: &str,
+        item_id: &mut u16,
+        table_ref: DataTableReference,
+        string_table: &DataStoreStringTable,
+    ) {
+        let mut show_other = false;
+        let item_name = string_table.items.get(*item_id as usize).map(|item| item.name.as_str()).unwrap_or_else(|| {
+            if *item_id == u16::MAX {
+                "(none)"
+            } else {
+                show_other = true;
+                "other..."
+            }
+        });
+        egui::ComboBox::from_id_salt(combo_id)
+            .selected_text(item_name)
+            .show_ui(ui, |ui| {
+                ui.selectable_value(item_id, u16::MAX, "(none)");
+                for &index in self.get_sorted_table_indices(table_ref) {
+                    if let Some(item) = string_table.items.get(index) {
+                        ui.selectable_value(item_id, index as u16, &item.name);
+                    }
+                }
+                ui.selectable_value(item_id, string_table.items.len() as u16, "other...");
+            });
+
+        if show_other || (*item_id != u16::MAX && *item_id as usize >= string_table.items.len()) {
+            ui.end_row();
+            ui.label("   other:");
+            ui.add(egui::DragValue::new(item_id).speed(1.0).range(0..=u16::MAX));
+        }
+    }
+
+    pub fn show_upgrade_id_editor(
+        &self,
+        ui: &mut egui::Ui,
+        combo_id: &str,
+        upgrade_id: &mut u16,
+        tables: &DataStoreTables,
+    ) {
+        self.show_table_item_id_editor(
+            ui,
+            combo_id,
+            upgrade_id,
+            DataTableReference::Upgrades,
+            &tables.upgrade,
+        );
+    }
+
+    pub fn show_collectable_id_editor(
+        &self,
+        ui: &mut egui::Ui,
+        combo_id: &str,
+        collectable_id: &mut u16,
+        tables: &DataStoreTables,
+    ) {
+        self.show_table_item_id_editor(
+            ui,
+            combo_id,
+            collectable_id,
+            DataTableReference::Collectables,
+            &tables.collectable,
+        );
+    }
+
+    pub fn show_pickup_id_editor(
+        &self,
+        ui: &mut egui::Ui,
+        combo_id: &str,
+        pickup_id: &mut u16,
+        tables: &DataStoreTables,
+    ) {
+        self.show_table_item_id_editor(
+            ui,
+            combo_id,
+            pickup_id,
+            DataTableReference::Pickups,
+            &tables.pickup,
+        );
+    }
+
+    pub fn show_effect_id_editor(
+        &self,
+        ui: &mut egui::Ui,
+        combo_id: &str,
+        effect_id: &mut u16,
+        tables: &DataStoreTables,
+    ) {
+        self.show_table_effect_id_editor(
+            ui,
+            combo_id,
+            effect_id,
+            DataTableReference::Effects,
+            &tables.effect,
+        );
+    }
+
+    pub fn show_flag_id_editor(
+        &self,
+        ui: &mut egui::Ui,
+        combo_id: &str,
+        flag_id: &mut u16,
+        tables: &DataStoreTables,
+    ) {
+        self.show_table_effect_id_editor(ui, combo_id, flag_id, DataTableReference::Flags, &tables.flag);
+    }
+
+    pub fn show_prompt_id_editor(
+        &self,
+        ui: &mut egui::Ui,
+        combo_id: &str,
+        prompt_id: &mut u16,
+        tables: &DataStoreTables,
+    ) {
+        self.show_string_table_id_editor(
+            ui,
+            combo_id,
+            prompt_id,
+            DataTableReference::InteractPrompts,
+            &tables.interact_prompt,
+        );
     }
 }

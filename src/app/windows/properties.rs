@@ -1,4 +1,11 @@
 use crate::misc::IMAGES;
+use crate::data_store::{
+    self,
+    DataStore,
+    DataAssetId,
+    DataAssetList,
+    GenericAsset,
+};
 
 use super::{
     AppWindowBase,
@@ -6,25 +13,26 @@ use super::{
 };
 use super::super::{
     WindowContext,
-    DataStore,
+};
+use super::super::editors::{
+    DataTableItemEditor,
 };
 
 pub struct PropertiesWindow {
     pub base: AppWindowBase,
+    editor: Editor,
 }
 
 impl PropertiesWindow {
-    const VGA_SYNC_BITS_OPTIONS: &[&str] = &[
-        "0x00 (00)",
-        "0x40 (01)",
-        "0x80 (10)",
-        "0xc0 (11)",
-    ];
-
     pub fn new(base: AppWindowBase) -> Self {
         PropertiesWindow {
             base,
+            editor: Editor::new(),
         }
+    }
+
+    pub fn clear(&mut self) {
+        self.editor.clear();
     }
 
     pub fn open(&mut self, ctx: &egui::Context) {
@@ -34,20 +42,127 @@ impl PropertiesWindow {
         }
     }
 
-    fn show_properties_grid(ui: &mut egui::Ui, wc: &mut WindowContext, store: &mut DataStore) {
-        egui::Grid::new("project_properties_grid")
+    pub fn show(&mut self, wc: &mut WindowContext, store: &mut DataStore) -> AppWindowAction {
+        let default_rect = self.base.default_rect(wc, 500.0, 300.0);
+        self.base.show_window(wc, default_rect, [400.0, 150.0], |ui, wc, base| {
+            let action = base.show_title_bar(ui, Some(IMAGES.properties), "Project Properties");
+            self.editor.show(ui, wc, store);
+            action
+        })
+    }
+}
+
+#[derive(Clone, Copy, PartialEq)]
+enum EditorTab {
+    Data,
+    Game,
+}
+
+impl EditorTab {
+    fn name(self) -> &'static str {
+        match self {
+            EditorTab::Data => { "Data" }
+            EditorTab::Game => { "Game" }
+        }
+    }
+}
+
+struct Editor {
+    mod_effect_combo_ids: [String; 16],
+    selected_tab: EditorTab,
+    data_table_item_editor: DataTableItemEditor,
+    sorted_player_char_ids: Vec<DataAssetId>,
+    sorted_world_ids: Vec<DataAssetId>,
+    sorted_room_ids: Vec<DataAssetId>,
+}
+
+impl Editor {
+    const VGA_SYNC_BITS_OPTIONS: &[&str] = &[
+        "0x00 (00)",
+        "0x40 (01)",
+        "0x80 (10)",
+        "0xc0 (11)",
+    ];
+
+    pub fn new() -> Self {
+        Editor {
+            mod_effect_combo_ids: std::array::from_fn(|i| format!("project_prop_mod_event_effect_id_{}", i)),
+            selected_tab: EditorTab::Data,
+            data_table_item_editor: DataTableItemEditor::new(),
+            sorted_player_char_ids: Vec::new(),
+            sorted_world_ids: Vec::new(),
+            sorted_room_ids: Vec::new(),
+        }
+    }
+
+    fn clear(&mut self) {
+        self.clear_sorted_ids();
+    }
+
+    fn clear_sorted_ids(&mut self) {
+        self.sorted_player_char_ids.clear();
+        self.sorted_world_ids.clear();
+        self.sorted_room_ids.clear();
+    }
+
+    fn sort_ids(&mut self, store: &DataStore) {
+        self.data_table_item_editor.sort_indices(&store.tables);
+
+        if self.sorted_player_char_ids.len() != store.asset_ids.player_chars.len() ||
+            self.sorted_world_ids.len() != store.asset_ids.worlds.len() ||
+            self.sorted_room_ids.len() != store.asset_ids.rooms.len() {
+                self.clear_sorted_ids();
+            }
+
+        if self.sorted_player_char_ids.is_empty() {
+            store.asset_ids.player_chars.copy_to(&mut self.sorted_player_char_ids);
+            data_store::utils::sort_asset_ids_by_name(&mut self.sorted_player_char_ids, &store.assets.player_chars);
+        }
+        if self.sorted_world_ids.is_empty() {
+            store.asset_ids.worlds.copy_to(&mut self.sorted_world_ids);
+            data_store::utils::sort_asset_ids_by_name(&mut self.sorted_world_ids, &store.assets.worlds);
+        }
+        if self.sorted_room_ids.is_empty() {
+            store.asset_ids.rooms.copy_to(&mut self.sorted_room_ids);
+            data_store::utils::sort_asset_ids_by_name(&mut self.sorted_room_ids, &store.assets.rooms);
+        }
+    }
+
+    fn show_optional_asset_id_editor<A: GenericAsset>(
+        ui: &mut egui::Ui,
+        combo_id: &str,
+        assets: &DataAssetList<A>,
+        sorted_ids: &[DataAssetId],
+        asset_id: &mut Option<DataAssetId>
+    ) {
+        let cur_name = match asset_id.and_then(|asset_id| assets.get(&asset_id)) {
+            Some(asset) => { &asset.asset().name }
+            None => { "<none>" }
+        };
+        egui::ComboBox::from_id_salt(combo_id)
+            .selected_text(cur_name)
+            .show_ui(ui, |ui| {
+                ui.selectable_value(asset_id, None, "<none>");
+                for id in sorted_ids {
+                    if let Some(asset) = assets.get(id) {
+                        ui.selectable_value(asset_id, Some(*id), &asset.asset().name);
+                    }
+                }
+            });
+    }
+
+    fn show_data_grid(&self, ui: &mut egui::Ui, wc: &mut WindowContext, store: &mut DataStore) {
+        egui::Grid::new("project_properties_data_grid")
             .num_columns(2)
-            .spacing([8.0, 8.0])
+            .spacing([8.0, 2.0])
             .show(ui, |ui| {
                 // prefix
-                ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                    ui.label("Prefix:");
-                });
+                ui.label("Prefix:");
                 ui.add_sized([150.0, ui.available_height()], egui::TextEdit::singleline(&mut store.project_prefix));
                 ui.end_row();
 
                 // colors (bits per pixel, sync bits)
-                ui.with_layout(egui::Layout::right_to_left(egui::Align::TOP), |ui| {
+                ui.with_layout(egui::Layout::left_to_right(egui::Align::Center), |ui| {
                     ui.label("Colors:");
                 });
                 ui.vertical(|ui| {
@@ -63,7 +178,11 @@ impl PropertiesWindow {
                                 .width(50.0)
                                 .show_ui(ui, |ui| {
                                     for i in 0..4 {
-                                        ui.selectable_value(&mut store.vga_sync_bits, i<<6, Self::VGA_SYNC_BITS_OPTIONS[i as usize]);
+                                        ui.selectable_value(
+                                            &mut store.vga_sync_bits,
+                                            i<<6,
+                                            Self::VGA_SYNC_BITS_OPTIONS[i as usize],
+                                        );
                                     }
                                 });
                         });
@@ -73,24 +192,124 @@ impl PropertiesWindow {
                     }
                 });
                 ui.end_row();
+            });
+    }
+
+    fn show_game_grid(&self, ui: &mut egui::Ui, _wc: &mut WindowContext, store: &mut DataStore) {
+        egui::Grid::new("project_properties_game_grid")
+            .num_columns(2)
+            .spacing([8.0, 2.0])
+            .show(ui, |ui| {
+                // =============================================
+                ui.label("Assets");
+                ui.separator();
+                ui.end_row();
+
+                ui.label("   Player Char:");
+                Self::show_optional_asset_id_editor(
+                    ui,
+                    "project_prop_player_char_id",
+                    &store.assets.player_chars,
+                    &self.sorted_player_char_ids,
+                    &mut store.game_info.player_char_id
+                );
+                ui.end_row();
+
+                ui.label("   Starting World:");
+                Self::show_optional_asset_id_editor(
+                    ui,
+                    "project_prop_start_world_id",
+                    &store.assets.worlds,
+                    &self.sorted_world_ids,
+                    &mut store.game_info.start_world_id
+                );
+                ui.end_row();
+
+                ui.label("   Starting Room:");
+                Self::show_optional_asset_id_editor(
+                    ui,
+                    "project_prop_start_room_id",
+                    &store.assets.rooms,
+                    &self.sorted_room_ids,
+                    &mut store.game_info.start_room_id
+                );
+                ui.end_row();
+
+                // =============================================
+                ui.end_row();
+                ui.label("Effects");
+                ui.separator();
+                ui.end_row();
+
+                // save game effect
+                ui.label("   Save Game effect:");
+                self.data_table_item_editor.show_effect_id_editor(
+                    ui,
+                    "project_prop_save_game_effect_id",
+                    &mut store.game_info.save_game_effect_id,
+                    &store.tables,
+                );
+                ui.end_row();
+
+                // MOD event effect
+                for num in 0..16 {
+                    ui.label(format!("   MOD event 0x0{:X} effect:", num));
+                    self.data_table_item_editor.show_effect_id_editor(
+                        ui,
+                        &self.mod_effect_combo_ids[num],
+                        &mut store.game_info.mod_event_effect_ids[num],
+                        &store.tables,
+                    );
+                    ui.end_row();
+                }
+
+                // =============================================
+                ui.end_row();
+                ui.label("Settings");
+                ui.separator();
+                ui.end_row();
 
                 // tiles per world block
-                ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                    ui.label("Tiles per world block:");
-                });
-                ui.add(egui::DragValue::new(&mut store.tiles_per_world_block).speed(1.0).range(8..=32));
+                ui.label("   World tiles/block:");
+                ui.add(egui::DragValue::new(&mut store.game_info.world_tiles_per_block).speed(1.0).range(8..=32));
                 ui.end_row();
             });
     }
 
-    pub fn show(&mut self, wc: &mut WindowContext, store: &mut DataStore) -> AppWindowAction {
-        let default_rect = self.base.default_rect(wc, 400.0, 150.0);
-        self.base.show_window(wc, default_rect, [], |ui, wc, base| {
-            let action = base.show_title_bar(ui, Some(IMAGES.properties), "Project Properties");
-            egui::CentralPanel::default().show(ui, |ui| {
-                Self::show_properties_grid(ui, wc, store);
+    fn show_toolbar(&mut self, ui: &mut egui::Ui) {
+        egui::Panel::top("project_prop_panel_toolbar").resizable(false).show(ui, |ui| {
+            ui.add_space(2.0);
+            ui.horizontal_wrapped(|ui| {
+                for tab in [
+                    EditorTab::Data,
+                    EditorTab::Game,
+                ] {
+                    if ui.selectable_label(self.selected_tab == tab, tab.name()).clicked() {
+                        self.selected_tab = tab;
+                    }
+                }
             });
-            action
-        })
+        });
+    }
+
+    pub fn show(&mut self, ui: &mut egui::Ui, wc: &mut WindowContext, store: &mut DataStore) {
+        self.sort_ids(store);
+
+        self.show_toolbar(ui);
+
+        egui::CentralPanel::default().show(ui, |ui| {
+            match self.selected_tab {
+                EditorTab::Data => {
+                    egui::ScrollArea::both().auto_shrink([false, false]).show(ui, |ui| {
+                        self.show_data_grid(ui, wc, store);
+                    });
+                }
+                EditorTab::Game => {
+                    egui::ScrollArea::both().auto_shrink([false, false]).show(ui, |ui| {
+                        self.show_game_grid(ui, wc, store);
+                    });
+                }
+            }
+        });
     }
 }

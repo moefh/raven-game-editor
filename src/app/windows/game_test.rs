@@ -9,11 +9,12 @@ use super::{
     AppWindowBase,
     AppWindowAction,
     WindowContext,
-    GameTest,
 };
 use super::super::{
-    EditorAction,
     get_setting_zoom,
+    EditorAction,
+    GameTest,
+    GameTestGamepadType,
 };
 
 pub struct GameTestWindow {
@@ -96,15 +97,13 @@ impl GameTestDisplay {
         }
     }
 
-    fn show(
+    fn show_toolbar(
         &mut self,
         ui: &mut egui::Ui,
         wc: &mut WindowContext,
-        window_id: egui::Id,
         store: &DataStore,
         game_test: &mut GameTest,
     ) {
-        self.sort_ids(store);
         egui::Panel::top("game_runner_toolbar").show(ui, |ui| {
             ui.add_space(2.0);
             ui.horizontal(|ui| {
@@ -125,9 +124,32 @@ impl GameTestDisplay {
                 ).on_hover_text("Open state").clicked() {
                     wc.editor_actions.push(EditorAction::OpenGameRunnerState{});
                 }
+
+                ui.separator();
+
+                ui.label("Buttons:");
+                egui::ComboBox::from_id_salt("game_runner_gamepad_type_combo")
+                    .selected_text(game_test.gamepad_type.text())
+                    .show_ui(ui, |ui| {
+                        for item in GameTestGamepadType::items() {
+                            ui.selectable_value(&mut game_test.gamepad_type, item, item.text());
+                        }
+                    });
             });
             ui.add_space(0.0);
         });
+    }
+
+    fn show(
+        &mut self,
+        ui: &mut egui::Ui,
+        wc: &mut WindowContext,
+        window_id: egui::Id,
+        store: &DataStore,
+        game_test: &mut GameTest,
+    ) {
+        self.sort_ids(store);
+        self.show_toolbar(ui, wc, store, game_test);
 
         egui::CentralPanel::default().show(ui, |ui| {
             game_test.show(ui, wc, window_id, store);

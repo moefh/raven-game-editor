@@ -97,6 +97,7 @@ pub use font::Font;
 pub use prop_font::PropFont;
 pub use player_char::{
     PlayerChar,
+    PlayerCharAssetIds,
     PlayerCharSuit,
     PlayerCharWeapon,
     PlayerCharWeaponShoot,
@@ -537,14 +538,17 @@ impl DataAssetCollection {
             }
         }
         for pchar in self.player_chars.iter() {
-            match pchar.font_id {
+            match pchar.msg_font_id {
                 FontDataAssetId::Fixed(font_id) if font_id == id => { return true; }
                 FontDataAssetId::Prop(font_id) if font_id == id => { return true; }
                 _ => {}
             }
-            if pchar.suits_sprite_id == id { return true; }
-            if pchar.weapons_sprite_id == id { return true; }
-            if pchar.gamepad_sprite_id == id { return true; }
+            if pchar.hud_suits_sprite_id == id { return true; }
+            if pchar.hud_weapons_sprite_id == id { return true; }
+            if pchar.msg_nintendo_gamepad_sprite_id == id { return true; }
+            if pchar.msg_keyboard_gamepad_sprite_id == id { return true; }
+            if pchar.msg_psx_gamepad_sprite_id == id { return true; }
+            if pchar.msg_xbox_gamepad_sprite_id == id { return true; }
             for suit in pchar.suits.iter() {
                 if suit.anim_id == id { return true; }
             }
@@ -693,12 +697,40 @@ impl DataStoreTables {
     }
 }
 
+pub struct DataStoreGameInfo {
+    pub save_game_effect_id: u16,
+    pub mod_event_effect_ids: [u16; 16],
+    pub player_char_id: Option<DataAssetId>,
+    pub start_world_id: Option<DataAssetId>,
+    pub start_room_id: Option<DataAssetId>,
+    pub world_tiles_per_block: u32,
+}
+
+impl DataStoreGameInfo {
+    pub fn new() -> Self {
+        DataStoreGameInfo {
+            save_game_effect_id: u16::MAX,
+            mod_event_effect_ids: [u16::MAX; 16],
+            player_char_id: None,
+            start_world_id: None,
+            start_room_id: None,
+            world_tiles_per_block: 22,
+        }
+    }
+
+    fn asset_has_dependents(&self, id: DataAssetId) -> bool {
+        self.player_char_id.is_some_and(|asset_id| asset_id == id) ||
+            self.start_world_id.is_some_and(|asset_id| asset_id == id) ||
+            self.start_room_id.is_some_and(|asset_id| asset_id == id)
+    }
+}
+
 pub struct DataStore {
     id_generator: DataAssetIdGenerator,
     pub vga_bits_per_pixel: u8,
     pub vga_sync_bits: u8,
-    pub tiles_per_world_block: u32,
     pub project_prefix: String,
+    pub game_info: DataStoreGameInfo,
     pub assets: DataAssetCollection,
     pub asset_ids: DataAssetIdCollection,
     pub tables: DataStoreTables,
@@ -713,7 +745,7 @@ impl DataStore {
             id_generator: DataAssetIdGenerator::new(),
             vga_bits_per_pixel: 8,
             vga_sync_bits: 0xc0,
-            tiles_per_world_block: 22,
+            game_info: DataStoreGameInfo::new(),
             project_prefix: String::from("PROJECT"),
             assets: DataAssetCollection::new(),
             asset_ids: DataAssetIdCollection::new(),
@@ -800,6 +832,9 @@ impl DataStore {
     }
 
     pub fn asset_has_dependents(&self, id: DataAssetId) -> bool {
+        if self.game_info.asset_has_dependents(id) {
+            return true;
+        }
         for table in [&self.tables.upgrade, &self.tables.collectable, &self.tables.pickup] {
             for item in &table.items {
                 if item.sprite_id == id {
@@ -994,21 +1029,11 @@ impl DataStore {
     pub fn add_player_char(
         &mut self,
         name: String,
-        font_id: DataAssetId,
-        suits_sprite_id: DataAssetId,
-        weapons_sprite_id: DataAssetId,
-        gamepad_sprite_id: DataAssetId,
+        asset_ids: PlayerCharAssetIds,
     ) -> Option<DataAssetId> {
         let id = self.gen_id();
         self.asset_ids.player_chars.push(id);
-        self.assets.player_chars.insert(id, PlayerChar::new(
-            id,
-            name,
-            font_id,
-            suits_sprite_id,
-            weapons_sprite_id,
-            gamepad_sprite_id,
-        ));
+        self.assets.player_chars.insert(id, PlayerChar::new(id, name, asset_ids));
         Some(id)
     }
 

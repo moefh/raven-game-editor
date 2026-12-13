@@ -137,7 +137,7 @@ pub fn write_player_chars(writer: &ProjectDataWriter, player_char_ids: &[DataAss
     for id in player_char_ids.iter() {
         if let Some(player_char) = writer.store.assets.player_chars.get(id) {
             let name_id = writer.ident.get_asset_name_id(DataAssetType::PlayerChar, *id)?;
-            let (font_type_upper, font_type_lower, font_ident) = match player_char.font_id {
+            let (font_type_upper, font_type_lower, font_ident) = match player_char.msg_font_id {
                 FontDataAssetId::Fixed(font_id) => {
                     ("FIXED", "fixed", writer.ident.get_asset_ident(DataAssetType::Font, font_id)?)
                 }
@@ -145,18 +145,52 @@ pub fn write_player_chars(writer: &ProjectDataWriter, player_char_ids: &[DataAss
                     ("PROP", "prop", writer.ident.get_asset_ident(DataAssetType::PropFont, font_id)?)
                 }
             };
-            let suits_sprite_ident = writer.ident.get_asset_ident(DataAssetType::Sprite, player_char.suits_sprite_id)?;
-            let weapons_sprite_ident = writer.ident.get_asset_ident(DataAssetType::Sprite, player_char.weapons_sprite_id)?;
-            let gamepad_sprite_ident = writer.ident.get_asset_ident(DataAssetType::Sprite, player_char.gamepad_sprite_id)?;
+            let hud_suits_sprite_ident = writer.ident.get_asset_ident(
+                DataAssetType::Sprite,
+                player_char.hud_suits_sprite_id,
+            )?;
+            let hud_weapons_sprite_ident = writer.ident.get_asset_ident(
+                DataAssetType::Sprite,
+                player_char.hud_weapons_sprite_id,
+            )?;
+            let hud_health_meter_sprite_ident = writer.ident.get_asset_ident(
+                DataAssetType::Sprite,
+                player_char.hud_health_meter_sprite_id,
+            )?;
+            let hud_health_tanks_sprite_ident = writer.ident.get_asset_ident(
+                DataAssetType::Sprite,
+                player_char.hud_health_tanks_sprite_id,
+            )?;
+            let msg_nintendo_gamepad_sprite_ident = writer.ident.get_asset_ident(
+                DataAssetType::Sprite,
+                player_char.msg_nintendo_gamepad_sprite_id,
+            )?;
+            let msg_keyboard_gamepad_sprite_ident = writer.ident.get_asset_ident(
+                DataAssetType::Sprite,
+                player_char.msg_keyboard_gamepad_sprite_id,
+            )?;
+            let msg_psx_gamepad_sprite_ident = writer.ident.get_asset_ident(
+                DataAssetType::Sprite,
+                player_char.msg_psx_gamepad_sprite_id,
+            )?;
+            let msg_xbox_gamepad_sprite_ident = writer.ident.get_asset_ident(
+                DataAssetType::Sprite,
+                player_char.msg_xbox_gamepad_sprite_id,
+            )?;
             writer.write("  {\n");
             writer.write(format!(
                 "    {{ {}_FONT_TYPE_{}, .{}_index = {} }},\n",
                 writer.ident.prefix_upper, font_type_upper,
                 font_type_lower, font_ident
             ));
-            writer.write(format!("    {},\n", suits_sprite_ident));
-            writer.write(format!("    {},\n", weapons_sprite_ident));
-            writer.write(format!("    {},\n", gamepad_sprite_ident));
+            writer.write(format!("    {},\n", hud_suits_sprite_ident));
+            writer.write(format!("    {},\n", hud_weapons_sprite_ident));
+            writer.write(format!("    {},\n", hud_health_meter_sprite_ident));
+            writer.write(format!("    {},\n", hud_health_tanks_sprite_ident));
+            writer.write(format!("    {},\n", msg_nintendo_gamepad_sprite_ident));
+            writer.write(format!("    {},\n", msg_keyboard_gamepad_sprite_ident));
+            writer.write(format!("    {},\n", msg_psx_gamepad_sprite_ident));
+            writer.write(format!("    {},\n", msg_xbox_gamepad_sprite_ident));
             writer.write(format!("    {},\n", player_char.health_pickup_id));
             writer.write(format!(
                 "    {}, {}, {},\n",

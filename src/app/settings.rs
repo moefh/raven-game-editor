@@ -79,7 +79,7 @@ impl AppSettings {
 
     fn load_settings_file(&mut self) -> Result<()> {
         let config = read_settings_file(Self::FILENAME)?;
-        let mut reader = AppSettingsReader::new(&config);
+        let mut reader = AppSettingsReader::new(config);
         reader.read(self)?;
         Ok(())
     }
@@ -180,12 +180,12 @@ impl AppSettings {
     }
 }
 
-struct AppSettingsReader<'a> {
-    tok: Tokenizer<'a>,
+struct AppSettingsReader {
+    tok: Tokenizer,
 }
 
-impl<'a> AppSettingsReader<'a> {
-    fn new(config: &'a str) -> Self {
+impl AppSettingsReader {
+    fn new(config: String) -> Self {
         AppSettingsReader {
             tok: crate::data_store::Tokenizer::new(config),
         }

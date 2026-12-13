@@ -104,7 +104,7 @@ impl AssetImportExport {
     ) -> bool {
         logger.log("READING MAP");
         let result = file.read_string().and_then(|content| {
-            data_store::deserialize_map(&content, map_id, store, logger)
+            data_store::deserialize_map(content, map_id, store, logger)
         });
         match result {
             Ok(mut new_map_data) => {
@@ -135,7 +135,7 @@ impl AssetImportExport {
     ) -> bool {
         logger.log("READING ROOM");
         let result = file.read_string().and_then(|content| {
-            data_store::deserialize_room(&content, room_id, store, logger)
+            data_store::deserialize_room(content, room_id, store, logger)
         });
         match result {
             Ok(mut new_room) => {
@@ -166,7 +166,7 @@ impl AssetImportExport {
     ) -> bool {
         logger.log("READING WORLD");
         let result = file.read_string().and_then(|content| {
-            data_store::deserialize_world(&content, world_id, store, logger)
+            data_store::deserialize_world(content, world_id, store, logger)
         });
         match result {
             Ok(mut new_world) => {
@@ -197,7 +197,7 @@ impl AssetImportExport {
     ) -> bool {
         logger.log("READING SPRITE ANIMATION");
         let result = file.read_string().and_then(|content| {
-            data_store::deserialize_sprite_animation(&content, anim_id, store, logger)
+            data_store::deserialize_sprite_animation(content, anim_id, store, logger)
         });
         match result {
             Ok(mut new_animation) => {
@@ -228,7 +228,7 @@ impl AssetImportExport {
     ) -> bool {
         logger.log("READING TILE ANIMATION");
         let result = file.read_string().and_then(|content| {
-            data_store::deserialize_tile_animation(&content, tile_anim_id, store, logger)
+            data_store::deserialize_tile_animation(content, tile_anim_id, store, logger)
         });
         match result {
             Ok(mut new_tile_anim) => {

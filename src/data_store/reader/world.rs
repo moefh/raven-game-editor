@@ -4,7 +4,7 @@ use super::{
     error,
     ValueDef,
     ValueDefStruct,
-    ValueDefIdentifierOrNumber,
+    ValueIdentifierOrNumber,
     ValueStruct,
     ProjectData,
 };
@@ -95,7 +95,7 @@ fn conv_region(region: &ValueStruct, name: String, project_data: &ProjectData) -
     let mut rooms = Vec::new();
     for room_element in room_indices_array.get_identifier_or_number_array(project_data)? {
         match room_element {
-            ValueDefIdentifierOrNumber::Identifier(room_ident) => {
+            ValueIdentifierOrNumber::Identifier(room_ident) => {
                 if let Some(room_idents) = project_data.get_asset_enum_items(DataAssetType::Room) &&
                     let Some(room_index) = room_idents.iter().position(|ident| ident == room_ident) &&
                     let Some(room_ids) = project_data.asset_ids.get(&DataAssetType::Room) &&
@@ -105,7 +105,7 @@ fn conv_region(region: &ValueStruct, name: String, project_data: &ProjectData) -
                         return error(format!("invalid world region room: {}", room_ident), room_indices_array.pos);
                     }
             }
-            ValueDefIdentifierOrNumber::Number(room_index) => {
+            ValueIdentifierOrNumber::Number(room_index) => {
                 if let Some(room_ids) = project_data.asset_ids.get(&DataAssetType::Room) &&
                     let Some(room_id) = room_ids.get(*room_index as usize) {
                         rooms.push(*room_id)

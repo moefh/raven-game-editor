@@ -71,6 +71,7 @@ pub use settings::{
 };
 pub use game_test::{
     GameTest,
+    GameTestGamepadType,
 };
 pub use asset_io::{*};
 pub use asset_utils::{*};
@@ -265,7 +266,7 @@ impl RavenEditorApp {
             self.sys_dialogs.set_path_for_id("project", dir);
         }
         self.logger.log(format!("READING FILE {}", file.filename()));
-        match file.read_string().and_then(|content| data_store::deserialize_project(&content, &mut self.logger)) {
+        match file.read_string().and_then(|content| data_store::deserialize_project(content, &mut self.logger)) {
             Ok(proj_file) => {
                 self.logger.log("DONE: project read");
                 self.load_project(proj_file.store, proj_file.metadata);
@@ -947,7 +948,7 @@ impl RavenEditorApp {
         let mut win_ctx = WindowContext {
             window_space,
             vga_bits_per_pixel: self.store.vga_bits_per_pixel,
-            tiles_per_world_block: self.store.tiles_per_world_block,
+            world_tiles_per_block: self.store.game_info.world_tiles_per_block,
             egui: WindowEguiContext::new(ui.ctx(), window),
             tex_man: &mut self.tex_manager,
             sys_dialogs: &mut self.sys_dialogs,

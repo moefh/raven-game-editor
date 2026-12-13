@@ -323,6 +323,7 @@ impl AppWindows {
     }
 
     pub fn clear_project(&mut self) {
+        self.collection.properties.clear();
         self.collection.check.clear();
         self.collection.project_comparer.clear();
         self.collection.data_tables.clear();

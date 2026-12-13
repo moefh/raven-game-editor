@@ -103,7 +103,6 @@ impl<'a> ProjectDataWriter<'a> {
         self.write("\n");
         self.write(format!("#define {}_DATA_VGA_BITS_PER_PIXEL {}\n", self.ident.prefix_upper, self.store.vga_bits_per_pixel));
         self.write(format!("#define {}_DATA_VGA_SYNC_BITS {:#04x}\n", self.ident.prefix_upper, self.store.vga_sync_bits));
-        self.write(format!("#define {}_DATA_TILES_PER_WORLD_BLOCK {}\n", self.ident.prefix_upper, self.store.tiles_per_world_block));
         self.write(format!("#define {}_DATA_SAVE_TIMESTAMP 0x{}\n", self.ident.prefix_upper, timestamp));
 
         self.write("\n");
@@ -111,6 +110,10 @@ impl<'a> ProjectDataWriter<'a> {
     }
 
     fn write_data_start(&self) -> Result<()> {
+        self.write("// ================================================================\n");
+        self.write("// === DATA STARTS HERE\n");
+        self.write("// ================================================================\n");
+        self.write("\n");
         self.write(format!("#if {}_DATA_BYTES\n", self.ident.prefix_upper));
         self.write("\n");
         Ok(())
@@ -118,6 +121,10 @@ impl<'a> ProjectDataWriter<'a> {
 
     fn write_data_end(&self) -> Result<()> {
         self.write(format!("#endif /* {}_DATA_BYTES */\n", self.ident.prefix_upper));
+        self.write("\n");
+        self.write("// ================================================================\n");
+        self.write("// === DATA ENDS HERE\n");
+        self.write("// ================================================================\n");
         self.write("\n");
         Ok(())
     }
@@ -491,6 +498,53 @@ impl<'a> ProjectDataWriter<'a> {
     // === PROJECT
     // =========================================================================
 
+    fn write_game_value<T: std::fmt::Display>(&self, name: &str, value: T) -> Result<()> {
+        self.write(format!("#define {}_{} {}\n", self.ident.prefix_upper, name, value));
+        Ok(())
+    }
+
+    fn write_game_value_array<T: std::fmt::Display>(&self, name: &str, values: &[T]) -> Result<()> {
+        self.write(format!("#define {}_{} {{", self.ident.prefix_upper, name));
+        for value in values {
+            self.write(format!(" {},", value));
+        }
+        self.write(" }\n");
+        Ok(())
+    }
+
+    fn write_game_info(&self) -> Result<()> {
+        self.write("// ================================================================\n");
+        self.write("// === GAME INFO\n");
+        self.write("// ================================================================\n");
+        self.write("\n");
+
+        let player_char_ident = self.ident.get_asset_ident_or_none(
+            DataAssetType::PlayerChar,
+            self.store.game_info.player_char_id,
+        )?;
+        let start_world_ident = self.ident.get_asset_ident_or_none(
+            DataAssetType::World,
+            self.store.game_info.start_world_id,
+        )?;
+        let start_room_ident = self.ident.get_asset_ident_or_none(
+            DataAssetType::Room,
+            self.store.game_info.start_room_id,
+        )?;
+
+        self.write_game_value("GAME_WORLD_TILES_PER_BLOCK", self.store.game_info.world_tiles_per_block)?;
+
+        self.write_game_value("GAME_SAVE_GAME_EFFECT_ID", self.store.game_info.save_game_effect_id)?;
+        self.write_game_value_array("GAME_MOD_EVENT_EFFECT_IDS", &self.store.game_info.mod_event_effect_ids)?;
+
+        self.write_game_value("GAME_START_PLAYER_CHAR_ID", &player_char_ident)?;
+        self.write_game_value("GAME_START_WORLD_ID", &start_world_ident)?;
+        self.write_game_value("GAME_START_ROOM_ID", &start_room_ident)?;
+
+        self.write("\n");
+
+        Ok(())
+    }
+
     fn gen_unique_asset_names(&mut self) -> Result<()> {
         self.ident.add_assets(DataAssetType::Tileset, self.store);
         self.ident.add_assets(DataAssetType::MapData, self.store);
@@ -524,6 +578,7 @@ impl<'a> ProjectDataWriter<'a> {
         player_char::write_player_char_names(&self, &self.store.asset_ids.player_chars.store)?;
         self.write_tables_names()?;
         self.write_sprite_sizes()?;
+        self.write_game_info()?;
 
         self.write_data_start()?;
 

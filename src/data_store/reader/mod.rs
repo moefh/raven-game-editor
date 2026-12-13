@@ -32,11 +32,16 @@ pub use tokenizer::{
     TokenPosition,
 };
 
+use pre_processor::{
+    PreProcessorLine,
+};
+
 use super::{
     StringLogger,
     DataAssetId,
     DataAssetType,
     DataStore,
+    DataStoreGameInfo,
     DataAssetIdGenerator,
     DataStoreTables,
     DataStoreTableItem,
@@ -131,6 +136,41 @@ static ASSET_STRUCT_DEFS: LazyLock<HashMap<String, ValueDefStruct>> = LazyLock::
     ])
 });
 
+// structs for global variables (not arrays)
+static PRE_PROCESSOR_DEFS: LazyLock<HashMap<String, ValueDef>> = LazyLock::new(|| {
+    HashMap::from([
+        // data
+        (String::from("DATA_VGA_BITS_PER_PIXEL"), ValueDef::U8),
+        (String::from("DATA_VGA_SYNC_BITS"), ValueDef::U8),
+        (String::from("DATA_SAVE_TIMESTAMP"), ValueDef::U64),
+
+        // game info
+        (String::from("GAME_SAVE_GAME_EFFECT_ID"), ValueDef::U16),
+        (String::from("GAME_MOD_EVENT_EFFECT_IDS"), ValueDef::U16Array),
+        (String::from("GAME_START_PLAYER_CHAR_ID"), ValueDef::AssetRef),
+        (String::from("GAME_START_WORLD_ID"), ValueDef::AssetRef),
+        (String::from("GAME_START_ROOM_ID"), ValueDef::AssetRef),
+        (String::from("GAME_WORLD_TILES_PER_BLOCK"), ValueDef::U8),
+    ])
+});
+
+const IGNORE_PRE_PROCESSOR_DEFINE_PREFIXES: &[&str] = &[
+    "SPRITE_WIDTH_",
+    "SPRITE_HEIGHT_",
+    "SPRITE_STRIDE_",
+    "SPRITE_FRAMES_",
+    "PAL_SPRITE_WIDTH_",
+    "PAL_SPRITE_HEIGHT_",
+    "PAL_SPRITE_FRAMES_",
+    "PAL_SPRITE_DEPTH_",
+];
+
+const IGNORE_PRE_PROCESSOR_IF_CONDITIONS: &[&str] = &[
+    "DATA_BYTES",
+    "ADD_ROOM_SCRIPTS",
+    "METADATA",
+];
+
 // metadata types by name
 static METADATA_TYPES_BY_ARRAY_NAME: LazyLock<HashMap<String, DataAssetType>> = LazyLock::new(|| {
     HashMap::from([
@@ -138,8 +178,8 @@ static METADATA_TYPES_BY_ARRAY_NAME: LazyLock<HashMap<String, DataAssetType>> = 
     ])
 });
 
-// structs in global arrays that store data used by the asset structs
-static GLOBAL_STRUCT_DEFS: LazyLock<HashMap<String,ValueDefStruct>> = LazyLock::new(|| {
+// structs for static arrays that store data used by the asset structs
+static STATIC_STRUCT_ARRAY_DEFS: LazyLock<HashMap<String,ValueDefStruct>> = LazyLock::new(|| {
     let global_struct_defs_gen_table = &[
         mod_data::get_global_struct_defs,
         room::get_global_struct_defs,
@@ -175,7 +215,7 @@ static TABLE_ITEM_STRUCT_DEFS: LazyLock<HashMap<String, ValueDefStruct>> = LazyL
 });
 
 // other custom global structs (e.g. ROOM_SCRIPT)
-const CUSTOM_GLOBAL_STRUCT_READERS: &[fn(&mut ProjectDataReader, &str) -> Result<bool>] = &[
+const CUSTOM_STRUCT_READERS: &[fn(&mut ProjectDataReader, &str) -> Result<bool>] = &[
     room::read_custom_global_struct,
 ];
 
@@ -244,9 +284,6 @@ pub struct ProjectData {
     got_prefix: bool,
     prefix_lower: String,
     prefix_upper: String,
-    vga_bits_per_pixel: u8,
-    vga_sync_bits: u8,
-    tiles_per_world_block: u32,
     room_names_with_scripts: HashSet<String>,
 
     string_table_values: HashMap<String, Vec<String>>,
@@ -257,6 +294,7 @@ pub struct ProjectData {
     struct_arrays: HashMap<String, ValueArray<ValueStruct>>,
     assets: HashMap<DataAssetType, Vec<ValueStruct>>,
     asset_ids: HashMap<DataAssetType, Vec<DataAssetId>>,
+    pre_processor_values: HashMap<String, Value>,
 }
 
 impl ProjectData {
@@ -283,9 +321,6 @@ impl ProjectData {
             got_prefix: false,
             prefix_lower: String::new(),
             prefix_upper: String::new(),
-            vga_bits_per_pixel: 6,
-            vga_sync_bits: 0xc0,
-            tiles_per_world_block: 22,
             room_names_with_scripts: HashSet::new(),
 
             string_table_values: HashMap::new(),
@@ -296,6 +331,7 @@ impl ProjectData {
             enums: HashMap::new(),
             item_tables: HashMap::new(),
             asset_ids: HashMap::new(),
+            pre_processor_values: HashMap::new(),
         }
     }
 
@@ -455,14 +491,14 @@ pub struct ProjectDataFile {
 
 pub struct ProjectDataReader<'a> {
     logger: &'a mut StringLogger,
-    tok: Tokenizer<'a>,
+    tok: Tokenizer,
     unread_token: Option<Token>,
     last_pos: TokenPosition,
     data: ProjectData,
 }
 
 impl<'a> ProjectDataReader<'a> {
-    fn new(source: &'a str, logger: &'a mut StringLogger) -> Self {
+    fn new(source: String, logger: &'a mut StringLogger) -> Self {
         ProjectDataReader {
             logger,
             tok: Tokenizer::new(source),
@@ -557,12 +593,12 @@ impl<'a> ProjectDataReader<'a> {
     // === NUMBER, IDENTIFIER
     // ========================================================
 
-    fn read_identifier_or_number(&mut self) -> Result<ValueDefIdentifierOrNumber> {
+    fn read_identifier_or_number(&mut self) -> Result<ValueIdentifierOrNumber> {
         let mut t = self.read()?;
         if let Some(ident) = t.drain_ident() {
-            Ok(ValueDefIdentifierOrNumber::Identifier(ident))
+            Ok(ValueIdentifierOrNumber::Identifier(ident))
         } else if let Some(num) = t.get_number() {
-            Ok(ValueDefIdentifierOrNumber::Number(num))
+            Ok(ValueIdentifierOrNumber::Number(num))
         } else {
             error(format!("expected identifier or number, found '{}'", t), t.pos)
         }
@@ -604,6 +640,14 @@ impl<'a> ProjectDataReader<'a> {
     // =========================================================
     // === VALUE PARSER
     // =========================================================
+
+    fn get_value_def(&self, value_name: &str, table: &'a HashMap<String,ValueDef>) -> Option<&'a ValueDef> {
+        if let Some(name) = value_name.strip_prefix(&self.data.prefix_upper) {
+            table.get(name)
+        } else {
+            None
+        }
+    }
 
     fn get_struct_def(&self, struct_name: &str, table: &'a HashMap<String,ValueDefStruct>) -> Option<&'a ValueDefStruct> {
         if let Some(name) = struct_name.strip_prefix(&self.data.prefix_upper) {
@@ -709,6 +753,7 @@ impl<'a> ProjectDataReader<'a> {
             ValueDef::U8  => { Ok(Value::U8 (self.read_number(u8::MAX  as u64)? as u8, self.last_pos)) }
             ValueDef::U16 => { Ok(Value::U16(self.read_number(u16::MAX as u64)? as u16, self.last_pos)) }
             ValueDef::U32 => { Ok(Value::U32(self.read_number(u32::MAX as u64)? as u32, self.last_pos)) }
+            ValueDef::U64 => { Ok(Value::U64(self.read_number(u64::MAX)?, self.last_pos)) }
             ValueDef::I8  => { Ok(Value::I8 (self.read_signed_number(i8::MIN  as i64, i8::MAX  as i64)? as i8, self.last_pos)) }
             ValueDef::I16 => { Ok(Value::I16(self.read_signed_number(i16::MIN as i64, i16::MAX as i64)? as i16, self.last_pos)) }
             ValueDef::I32 => { Ok(Value::I32(self.read_signed_number(i32::MIN as i64, i32::MAX as i64)? as i32, self.last_pos)) }
@@ -791,7 +836,7 @@ impl<'a> ProjectDataReader<'a> {
         }
     }
 
-    fn read_data_array(&mut self, type_name: &str) -> Result<()> {
+    fn read_static_data_array(&mut self, type_name: &str) -> Result<()> {
         let mut name_token = self.expect_any_ident("array name")?;
         if let Some(name) = name_token.drain_ident() {
             self.expect_punct('[')?;
@@ -813,11 +858,11 @@ impl<'a> ProjectDataReader<'a> {
         }
     }
 
-    fn read_data_struct_array(&mut self) -> Result<()> {
+    fn read_static_data_struct_array(&mut self) -> Result<()> {
         let mut struct_tag_token = self.expect_any_ident("struct tag")?;
         let mut name_token = self.expect_any_ident("array name")?;
         if let Some(struct_tag) = struct_tag_token.drain_ident() && let Some(name) = name_token.drain_ident() {
-            if let Some(struct_def) = self.get_struct_def(&struct_tag, &GLOBAL_STRUCT_DEFS) {
+            if let Some(struct_def) = self.get_struct_def(&struct_tag, &STATIC_STRUCT_ARRAY_DEFS) {
                 self.expect_punct('[')?;
                 self.expect_punct(']')?;
                 self.expect_punct('=')?;
@@ -831,7 +876,7 @@ impl<'a> ProjectDataReader<'a> {
                 self.data.struct_arrays.insert(name, ValueArray::new(values, name_token.pos));
                 Ok(())
             } else {
-                error(format!("unknown struct tag: {}", struct_tag), struct_tag_token.pos)
+                error(format!("unknown struct tag for static data: {}", struct_tag), struct_tag_token.pos)
             }
         } else {
             self.unexpected(&struct_tag_token)
@@ -852,9 +897,9 @@ impl<'a> ProjectDataReader<'a> {
         let type_token = self.expect_any_ident("'struct' or type")?;
         if let Some(type_name) = type_token.get_ident() {
             if type_name == "struct" {
-                self.read_data_struct_array()
+                self.read_static_data_struct_array()
             } else {
-                self.read_data_array(type_name)
+                self.read_static_data_array(type_name)
             }
         } else {
             self.unexpected(&type_token)
@@ -942,13 +987,13 @@ impl<'a> ProjectDataReader<'a> {
                 return Ok(());
             } else if let Some(prefixless_tag) = struct_tag.strip_prefix(&self.data.prefix_upper) {
                 // read custom structs
-                for custom_reader in CUSTOM_GLOBAL_STRUCT_READERS {
+                for custom_reader in CUSTOM_STRUCT_READERS {
                     if custom_reader(self, prefixless_tag)? {
                         return Ok(())
                     }
                 }
             }
-            error(format!("unknown struct '{}'", struct_tag), struct_tag_token.pos)
+            error(format!("unknown struct tag for non-static data: {}", struct_tag), struct_tag_token.pos)
         } else {
             self.unexpected(&struct_tag_token)
         }
@@ -1013,6 +1058,116 @@ impl<'a> ProjectDataReader<'a> {
     }
 
     // =========================================================
+    // === PRE-PROCESSOR LINES
+    // =========================================================
+
+    fn parse_number(source: impl Into<String>, pos: TokenPosition) -> Result<u64> {
+        let mut tok = Tokenizer::new(source.into());
+        let t = tok.read()?;
+        t.get_number().ok_or_else(|| {
+            err(format!("expected number, got {}", t), pos)
+        })
+    }
+
+    fn read_single_value(&mut self, input: &str, value_def: &ValueDef, pos: TokenPosition) -> Result<Value> {
+        let mut tokenizer = Tokenizer::new(input.to_owned());
+        std::mem::swap(&mut self.tok, &mut tokenizer);
+        let result_value = self.read_value(value_def);
+        std::mem::swap(&mut self.tok, &mut tokenizer);
+
+        result_value.map(|v| v.with_pos(pos))
+    }
+
+    fn handle_pre_processor_line(&mut self, line: String, pos: TokenPosition) -> Result<()> {
+        match pre_processor::parse_line(&line)? {
+            PreProcessorLine::Define { name, value } => {
+                if let Some(value_def) = self.get_value_def(name, &PRE_PROCESSOR_DEFS) {
+                    let val = self.read_single_value(value, value_def, pos)?;
+                    self.data.pre_processor_values.insert(name.to_owned(), val);
+                } else if ! name.strip_prefix(&self.data.prefix_upper).is_some_and(|name| {
+                    IGNORE_PRE_PROCESSOR_DEFINE_PREFIXES.iter().find(|&p| { name.starts_with(p) }).is_some()
+                }) {
+                    self.logger.log(format!(
+                        "-> ignoring unknown pre-processor define: '{}' = '{}'",
+                        name,
+                        value,
+                    ));
+                }
+            }
+            PreProcessorLine::If { value } => {
+                if ! value.strip_prefix(&self.data.prefix_upper).is_some_and(|name| {
+                    IGNORE_PRE_PROCESSOR_IF_CONDITIONS.iter().find(|&cond| *cond == name).is_some()
+                }) {
+                    self.logger.log(format!(
+                        "-> ignoring unknown pre-processor line: #if {}",
+                        value,
+                    ));
+                }
+            }
+            PreProcessorLine::Elif { value } => {
+                self.logger.log(format!(
+                    "-> ignoring unknown pre-processor line: #elif {}",
+                    value,
+                ));
+            }
+            PreProcessorLine::Else { value } => {
+                self.logger.log(format!(
+                    "-> ignoring unknown pre-processor line: #else {}",
+                    value,
+                ));
+            }
+            PreProcessorLine::Endif { value } => {
+                if ! value.strip_prefix("/* ")
+                    .and_then(|line| line.strip_prefix(&self.data.prefix_upper))
+                    .and_then(|line| line.strip_suffix(" */"))
+                    .is_some_and(|name| {
+                        name == "DATA_BYTES" ||
+                            name == "ADD_ROOM_SCRIPTS" ||
+                            name == "METADATA"
+                    }) {
+                        self.logger.log(format!(
+                            "-> ignoring unknown pre-processor line: #endif {}",
+                            value,
+                        ));
+                    }
+            }
+            PreProcessorLine::Other { line } => {
+                self.logger.log(format!(
+                    "-> ignoring unknown pre-processor line: {}",
+                    line,
+                ));
+            }
+        }
+        Ok(())
+    }
+
+    fn set_project_prefix(&mut self, prefix: &str, version: &str, pos: TokenPosition) -> Result<()> {
+        self.logger.log(format!("-> got project prefix '{}'", prefix));
+        self.data.prefix_upper.push_str(prefix);
+        self.data.prefix_upper.push('_');
+        self.data.prefix_upper.make_ascii_uppercase();
+        self.data.prefix_lower.push_str(prefix);
+        self.data.prefix_lower.push('_');
+        self.data.prefix_lower.make_ascii_lowercase();
+        self.data.prefix = prefix.to_owned();
+        self.data.got_prefix = true;
+
+        let file_version = Self::parse_number(version.to_owned(), pos)?;
+        if file_version > DataStore::VERSION as u64 {
+            return error(
+                format!(
+                    "refusing to parse unknown file version {} (max supported: {})",
+                    file_version,
+                    DataStore::VERSION
+                ),
+                pos
+            );
+        }
+        self.logger.log(format!("-> got file version {}", file_version));
+        Ok(())
+    }
+
+    // =========================================================
     // === PARSER DISPATCH
     // =========================================================
 
@@ -1022,15 +1177,25 @@ impl<'a> ProjectDataReader<'a> {
 
             if t.is_eof() { break; }
 
+            // pre-processor lines
             if let Some(line) = t.drain_pre_processor() {
-                // read project prefix, vga_sync_bits, etc.
-                // ignore #if/#else/#endif, log anything else
-                pre_processor::handle_line(&line, &mut self.data, t.pos, self.logger)?;
-                continue;
+                if let Some((prefix, version)) = pre_processor::get_data_file_version(&line)? {
+                    if ! self.data.got_prefix {
+                        self.set_project_prefix(prefix, version, t.pos)?;
+                        continue;
+                    }
+
+                    return error(format!("found invalid second data file version: {}", line), t.pos);
+                }
+
+                if self.data.got_prefix {
+                    self.handle_pre_processor_line(line, t.pos)?;
+                    continue;
+                }
             }
 
             if ! self.data.got_prefix {
-                return error(format!("must have #define with prefix before this line: {}", t), t.pos);
+                return error("must have '#define <PREFIX>_DATA_FILE_VERSION' before anything else", t.pos);
             }
 
             if let Some(ident) = t.get_ident() {
@@ -1062,7 +1227,7 @@ impl<'a> ProjectDataReader<'a> {
     }
 
     // =========================================================
-    // === CONVERT DATA TO ASSET STORE
+    // === CONVERT DATA TO STORE
     // =========================================================
 
     fn create_string_table(&self, name: &str) -> Result<DataStoreStringTable> {
@@ -1144,11 +1309,53 @@ impl<'a> ProjectDataReader<'a> {
         })
     }
 
+    fn create_game_info(&self, values: &ValueStruct) -> Result<DataStoreGameInfo> {
+        let player_char_ref = values.get_asset_ref("GAME_START_PLAYER_CHAR_ID")?;
+        let start_world_ref = values.get_asset_ref("GAME_START_WORLD_ID")?;
+        let start_room_ref = values.get_asset_ref("GAME_START_ROOM_ID")?;
+
+        let save_game_effect_id = values.get_u16("GAME_SAVE_GAME_EFFECT_ID")?;
+        let mod_event_effect_array = values.get_u16_array("GAME_MOD_EVENT_EFFECT_IDS")?;
+        let mod_event_effect_ids = mod_event_effect_array.values.clone().try_into().unwrap_or([u16::MAX; 16]);
+
+        let world_tiles_per_block = values.get_u8("GAME_WORLD_TILES_PER_BLOCK")? as u32;
+
+        Ok(DataStoreGameInfo {
+            player_char_id: player_char_ref.get_asset_id_or_none(&self.data)?,
+            start_world_id: start_world_ref.get_asset_id_or_none(&self.data)?,
+            start_room_id: start_room_ref.get_asset_id_or_none(&self.data)?,
+            save_game_effect_id,
+            mod_event_effect_ids,
+            world_tiles_per_block,
+        })
+    }
+
+    fn create_pre_processor_values_struct(&self) -> Result<ValueStruct> {
+        let mut values = HashMap::new();
+        for (name, value) in self.data.pre_processor_values.iter() {
+            if let Some(name) = name.strip_prefix(&self.data.prefix_upper) {
+                values.insert(name.to_owned(), value.clone());
+            }
+        }
+        Ok(ValueStruct::new(values, TokenPosition { line: 1 }))
+    }
+
     fn create_store(self, id_generator: DataAssetIdGenerator) -> Result<DataStore> {
+        let pp = self.create_pre_processor_values_struct()?;
+        let vga_bits_per_pixel = pp.get_u8("DATA_VGA_BITS_PER_PIXEL")?;
+        let vga_sync_bits = pp.get_u8("DATA_VGA_SYNC_BITS")?;
+
+        if vga_bits_per_pixel != 8 && vga_bits_per_pixel != 6 {
+            return error(
+                format!("invalid value for vga bits per pixel: {} (must be 8 or 6)", vga_bits_per_pixel),
+                pp.get_value_pos("DATA_VGA_BITS_PER_PIXEL")?,
+            );
+        }
+
         // create assets
         let mut assets = DataAssetCollection::new();
         let mut asset_ids = DataAssetIdCollection::new();
-        let image_converter = ImageConverter::new(self.data.vga_bits_per_pixel);
+        let image_converter = ImageConverter::new(vga_bits_per_pixel);
         for (asset_type, asset_structs) in self.data.assets.iter() {
             if let Some(asset_ids_of_type) = self.data.asset_ids.get(asset_type) {
                 for (index, asset_struct) in asset_structs.iter().enumerate() {
@@ -1253,20 +1460,23 @@ impl<'a> ProjectDataReader<'a> {
             interact_prompt,
         };
 
+        // collect game info from pre-processor defines
+        let game_info = self.create_game_info(&pp)?;
+
         Ok(DataStore {
             id_generator,
+            game_info,
             assets,
             asset_ids,
             tables,
             project_prefix: self.data.prefix.clone(),
-            vga_bits_per_pixel: self.data.vga_bits_per_pixel,
-            vga_sync_bits: self.data.vga_sync_bits,
-            tiles_per_world_block: self.data.tiles_per_world_block,
+            vga_bits_per_pixel,
+            vga_sync_bits,
         })
     }
 }
 
-pub fn deserialize_project(input: &str, logger: &mut StringLogger) -> Result<ProjectDataFile> {
+pub fn deserialize_project(input: String, logger: &mut StringLogger) -> Result<ProjectDataFile> {
     let mut reader = ProjectDataReader::new(input, logger);
     reader.read_data()?;
 
@@ -1311,7 +1521,7 @@ fn add_asset_ids(
 }
 
 pub fn deserialize_map(
-    input: &str,
+    input: String,
     map_id: DataAssetId,
     store: &DataStore,
     logger: &mut StringLogger
@@ -1329,7 +1539,7 @@ pub fn deserialize_map(
 }
 
 pub fn deserialize_room(
-    input: &str,
+    input: String,
     room_id: DataAssetId,
     store: &DataStore,
     logger: &mut StringLogger
@@ -1347,7 +1557,7 @@ pub fn deserialize_room(
 }
 
 pub fn deserialize_world(
-    input: &str,
+    input: String,
     world_id: DataAssetId,
     store: &DataStore,
     logger: &mut StringLogger
@@ -1365,7 +1575,7 @@ pub fn deserialize_world(
 }
 
 pub fn deserialize_sprite_animation(
-    input: &str,
+    input: String,
     animation_id: DataAssetId,
     store: &DataStore,
     logger: &mut StringLogger
@@ -1383,7 +1593,7 @@ pub fn deserialize_sprite_animation(
 }
 
 pub fn deserialize_tile_animation(
-    input: &str,
+    input: String,
     tile_anim_id: DataAssetId,
     store: &DataStore,
     logger: &mut StringLogger

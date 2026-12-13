@@ -10,11 +10,6 @@ use crate::data_store::{
     self,
     DataAssetId,
     DataStoreTables,
-    DataStoreEffectTable,
-    DataStoreItemTable,
-    DataStoreStringTable,
-    DataStoreTableItem,
-    DataStoreStringTableItem,
     DataAssetIdCollection,
     GenericAsset,
     DataAssetList,
@@ -45,7 +40,7 @@ use super::{
     RoomCutsceneActionTypeSel,
     EditorAction,
     MapTileFixer,
-    DataTableReference,
+    DataTableItemEditor,
 };
 use super::widgets::{
     RoomDisplay,
@@ -321,16 +316,11 @@ struct Editor {
     tile_picker: ImagePickerWidget,
     tile_picker_popup: TilePickerPopupWidget,
     para_editor: RoomParallaxEditorWidget,
+    data_table_editor: DataTableItemEditor,
     sorted_enemy_ids: Vec<DataAssetId>,
     sorted_animation_ids: Vec<DataAssetId>,
     sorted_room_ids: Vec<DataAssetId>,
     sorted_sfx_ids: Vec<DataAssetId>,
-    sorted_upgrades_table_indices: Vec<usize>,
-    sorted_collectables_table_indices: Vec<usize>,
-    sorted_pickups_table_indices: Vec<usize>,
-    sorted_effects_table_indices: Vec<usize>,
-    sorted_flags_table_indices: Vec<usize>,
-    sorted_prompts_table_indices: Vec<usize>,
 }
 
 impl Editor {
@@ -346,6 +336,7 @@ impl Editor {
             selected_cutscene: 0,
             selected_action: 0,
             room_editor: RoomEditorWidget::new(),
+            data_table_editor: DataTableItemEditor::new(),
             sorted_enemy_ids: Vec::new(),
             sorted_animation_ids: Vec::new(),
             sorted_room_ids: Vec::new(),
@@ -354,12 +345,6 @@ impl Editor {
             tile_picker_popup: TilePickerPopupWidget::new(egui::Id::unique(format!("editor_{}_tile_picker_popup", asset_id))),
             para_editor: RoomParallaxEditorWidget::new(),
             trigger_tree: TreeViewWidget::new(format!("editor_{}_trigger_tree", asset_id), "Triggers"),
-            sorted_upgrades_table_indices: Vec::new(),
-            sorted_collectables_table_indices: Vec::new(),
-            sorted_pickups_table_indices: Vec::new(),
-            sorted_effects_table_indices: Vec::new(),
-            sorted_flags_table_indices: Vec::new(),
-            sorted_prompts_table_indices: Vec::new(),
         }
     }
 
@@ -376,17 +361,6 @@ impl Editor {
             (image_selection & 0xff) as u8
         } else {
             MapData::NO_TILE
-        }
-    }
-
-    fn get_sorted_table_indices(&self, table: DataTableReference) -> &[usize] {
-        match table {
-            DataTableReference::Upgrades => { &self.sorted_upgrades_table_indices }
-            DataTableReference::Collectables => { &self.sorted_collectables_table_indices }
-            DataTableReference::Pickups => { &self.sorted_pickups_table_indices }
-            DataTableReference::Effects => { &self.sorted_effects_table_indices }
-            DataTableReference::Flags => { &self.sorted_flags_table_indices }
-            DataTableReference::InteractPrompts => { &self.sorted_prompts_table_indices }
         }
     }
 
@@ -686,213 +660,6 @@ impl Editor {
         None
     }
 
-    fn show_item_table_id_editor(
-        &self,
-        ui: &mut egui::Ui,
-        combo_id: &str,
-        item_id: &mut u16,
-        table: DataTableReference,
-        item_table: &DataStoreItemTable,
-    ) {
-        let mut show_other = false;
-        let item_name = item_table.items.get(*item_id as usize).map(|item| item.name.as_str()).unwrap_or_else(|| {
-            if *item_id == u16::MAX {
-                "(none)"
-            } else {
-                show_other = true;
-                "other..."
-            }
-        });
-        egui::ComboBox::from_id_salt(format!("editor_{}_trg_{}", self.asset_id, combo_id))
-            .selected_text(item_name)
-            .show_ui(ui, |ui| {
-                ui.selectable_value(item_id, u16::MAX, "(none)");
-                let table_indices = self.get_sorted_table_indices(table);
-                for &index in table_indices {
-                    if let Some(item) = item_table.items.get(index) {
-                        ui.selectable_value(item_id, index as u16, &item.name);
-                    }
-                }
-                ui.selectable_value(item_id, item_table.items.len() as u16, "other...");
-            });
-
-        if show_other || (*item_id != u16::MAX && *item_id as usize >= item_table.items.len()) {
-            ui.end_row();
-            ui.label("   other:");
-            ui.add(egui::DragValue::new(item_id).speed(1.0).range(0..=u16::MAX));
-        }
-    }
-
-    fn show_upgrade_id_editor(
-        &self,
-        ui: &mut egui::Ui,
-        combo_id: &str,
-        effect_id: &mut u16,
-        store_tables: &DataStoreTables,
-    ) {
-        self.show_item_table_id_editor(
-            ui,
-            combo_id,
-            effect_id,
-            DataTableReference::Upgrades,
-            &store_tables.upgrade,
-        );
-    }
-
-    fn show_collectable_id_editor(
-        &self,
-        ui: &mut egui::Ui,
-        combo_id: &str,
-        effect_id: &mut u16,
-        store_tables: &DataStoreTables,
-    ) {
-        self.show_item_table_id_editor(
-            ui,
-            combo_id,
-            effect_id,
-            DataTableReference::Collectables,
-            &store_tables.collectable,
-        );
-    }
-
-    fn show_pickup_id_editor(
-        &self,
-        ui: &mut egui::Ui,
-        combo_id: &str,
-        effect_id: &mut u16,
-        store_tables: &DataStoreTables,
-    ) {
-        self.show_item_table_id_editor(
-            ui,
-            combo_id,
-            effect_id,
-            DataTableReference::Pickups,
-            &store_tables.pickup,
-        );
-    }
-
-    fn show_effect_table_id_editor(
-        &self,
-        ui: &mut egui::Ui,
-        combo_id: &str,
-        effect_id: &mut u16,
-        table: DataTableReference,
-        effect_table: &DataStoreEffectTable,
-    ) {
-        let mut show_other = false;
-        let effect_name = effect_table.names.get(*effect_id as usize).map(|name| name.as_str()).unwrap_or_else(|| {
-            if *effect_id == u16::MAX {
-                "(none)"
-            } else {
-                show_other = true;
-                "other..."
-            }
-        });
-        egui::ComboBox::from_id_salt(format!("editor_{}_trg_{}", self.asset_id, combo_id))
-            .selected_text(effect_name)
-            .show_ui(ui, |ui| {
-                ui.selectable_value(effect_id, u16::MAX, "(none)");
-                let table_indices = self.get_sorted_table_indices(table);
-                for &index in table_indices {
-                    if let Some(name) = effect_table.names.get(index) {
-                        ui.selectable_value(effect_id, index as u16, name);
-                    }
-                }
-                ui.selectable_value(effect_id, effect_table.names.len() as u16, "other...");
-            });
-
-        if show_other || (*effect_id != u16::MAX && *effect_id as usize >= effect_table.names.len()) {
-            ui.end_row();
-            ui.label("   other:");
-            ui.add(egui::DragValue::new(effect_id).speed(1.0).range(0..=u16::MAX));
-        }
-    }
-
-    fn show_effect_id_editor(
-        &self,
-        ui: &mut egui::Ui,
-        combo_id: &str,
-        effect_id: &mut u16,
-        store_tables: &DataStoreTables,
-    ) {
-        self.show_effect_table_id_editor(
-            ui,
-            combo_id,
-            effect_id,
-            DataTableReference::Effects,
-            &store_tables.effect,
-        );
-    }
-
-    fn show_flag_id_editor(
-        &self,
-        ui: &mut egui::Ui,
-        combo_id: &str,
-        flag_id: &mut u16,
-        store_tables: &DataStoreTables,
-    ) {
-        self.show_effect_table_id_editor(
-            ui,
-            combo_id,
-            flag_id,
-            DataTableReference::Flags,
-            &store_tables.flag,
-        );
-    }
-
-    fn show_string_table_id_editor(
-        &self,
-        ui: &mut egui::Ui,
-        combo_id: &str,
-        item_id: &mut u16,
-        table: DataTableReference,
-        string_table: &DataStoreStringTable,
-    ) {
-        let mut show_other = false;
-        let item_name = string_table.items.get(*item_id as usize).map(|item| item.name.as_str()).unwrap_or_else(|| {
-            if *item_id == u16::MAX {
-                "(none)"
-            } else {
-                show_other = true;
-                "other..."
-            }
-        });
-        egui::ComboBox::from_id_salt(format!("editor_{}_trg_{}", self.asset_id, combo_id))
-            .selected_text(item_name)
-            .show_ui(ui, |ui| {
-                ui.selectable_value(item_id, u16::MAX, "(none)");
-                let table_indices = self.get_sorted_table_indices(table);
-                for &index in table_indices {
-                    if let Some(item) = string_table.items.get(index) {
-                        ui.selectable_value(item_id, index as u16, &item.name);
-                    }
-                }
-                ui.selectable_value(item_id, string_table.items.len() as u16, "other...");
-            });
-
-        if show_other || (*item_id != u16::MAX && *item_id as usize >= string_table.items.len()) {
-            ui.end_row();
-            ui.label("   other:");
-            ui.add(egui::DragValue::new(item_id).speed(1.0).range(0..=u16::MAX));
-        }
-    }
-
-    fn show_prompt_id_editor(
-        &self,
-        ui: &mut egui::Ui,
-        combo_id: &str,
-        prompt_id: &mut u16,
-        store_tables: &DataStoreTables,
-    ) {
-        self.show_string_table_id_editor(
-            ui,
-            combo_id,
-            prompt_id,
-            DataTableReference::InteractPrompts,
-            &store_tables.interact_prompt,
-        );
-    }
-
     fn show_trigger_map_index_editor(
         &self,
         ui: &mut egui::Ui,
@@ -1125,7 +892,12 @@ impl Editor {
                 deny_flag_id,
             } => {
                 ui.label("On Effect:");
-                self.show_effect_id_editor(ui, "enemy_spawn_on_effect_id", on_effect_id, assets.tables);
+                self.data_table_editor.show_effect_id_editor(
+                    ui,
+                    "enemy_spawn_on_effect_id",
+                    on_effect_id,
+                    assets.tables,
+                );
                 ui.end_row();
 
                 ui.label("Enemy:");
@@ -1147,11 +919,11 @@ impl Editor {
                 ui.end_row();
 
                 ui.label("Req Flag:");
-                self.show_flag_id_editor(ui, "enemy_spawn_req_flag_id", req_flag_id, assets.tables);
+                self.data_table_editor.show_flag_id_editor(ui, "enemy_spawn_req_flag_id", req_flag_id, assets.tables);
                 ui.end_row();
 
                 ui.label("Deny Flag:");
-                self.show_flag_id_editor(ui, "enemy_spawn_deny_flag_id", deny_flag_id, assets.tables);
+                self.data_table_editor.show_flag_id_editor(ui, "enemy_spawn_deny_flag_id", deny_flag_id, assets.tables);
                 ui.end_row();
             }
 
@@ -1182,11 +954,11 @@ impl Editor {
                 ui.end_row();
 
                 ui.label("Req Flag:");
-                self.show_flag_id_editor(ui, "door_req_flag_id", req_flag_id, assets.tables);
+                self.data_table_editor.show_flag_id_editor(ui, "door_req_flag_id", req_flag_id, assets.tables);
                 ui.end_row();
 
                 ui.label("Deny Flag:");
-                self.show_flag_id_editor(ui, "door_deny_flag_id", deny_flag_id, assets.tables);
+                self.data_table_editor.show_flag_id_editor(ui, "door_deny_flag_id", deny_flag_id, assets.tables);
                 ui.end_row();
             }
 
@@ -1201,27 +973,27 @@ impl Editor {
                 deny_flag_id,
             } => {
                 ui.label("OK Prompt:");
-                self.show_prompt_id_editor(ui, "wall_button_ok_prompt_id", interact_prompt_id, assets.tables);
+                self.data_table_editor.show_prompt_id_editor(ui, "wall_button_ok_prompt_id", interact_prompt_id, assets.tables);
                 ui.end_row();
 
                 ui.label("Deny Prompt:");
-                self.show_prompt_id_editor(ui, "wall_button_deny_prompt_id", deny_prompt_id, assets.tables);
+                self.data_table_editor.show_prompt_id_editor(ui, "wall_button_deny_prompt_id", deny_prompt_id, assets.tables);
                 ui.end_row();
 
                 ui.label("Req Effect:");
-                self.show_effect_id_editor(ui, "wall_button_req_effect_id", req_effect_id, assets.tables);
+                self.data_table_editor.show_effect_id_editor(ui, "wall_button_req_effect_id", req_effect_id, assets.tables);
                 ui.end_row();
 
                 ui.label("Req Flag:");
-                self.show_flag_id_editor(ui, "wall_button_req_flag_id", req_flag_id, assets.tables);
+                self.data_table_editor.show_flag_id_editor(ui, "wall_button_req_flag_id", req_flag_id, assets.tables);
                 ui.end_row();
 
                 ui.label("Deny Flag:");
-                self.show_flag_id_editor(ui, "wall_button_deny_flag_id", deny_flag_id, assets.tables);
+                self.data_table_editor.show_flag_id_editor(ui, "wall_button_deny_flag_id", deny_flag_id, assets.tables);
                 ui.end_row();
 
                 ui.label("Set Effect:");
-                self.show_effect_id_editor(ui, "wall_button_set_effect_id", set_effect_id, assets.tables);
+                self.data_table_editor.show_effect_id_editor(ui, "wall_button_set_effect_id", set_effect_id, assets.tables);
                 ui.end_row();
 
                 ui.label("Width:");
@@ -1242,19 +1014,19 @@ impl Editor {
                 deny_flag_id,
             } => {
                 ui.label("Set Effect:");
-                self.show_effect_id_editor(ui, "detector_button_on_effect_id", set_effect_id, assets.tables);
+                self.data_table_editor.show_effect_id_editor(ui, "detector_button_on_effect_id", set_effect_id, assets.tables);
                 ui.end_row();
 
                 ui.label("Req Effect:");
-                self.show_effect_id_editor(ui, "detector_button_req_effect_id", req_effect_id, assets.tables);
+                self.data_table_editor.show_effect_id_editor(ui, "detector_button_req_effect_id", req_effect_id, assets.tables);
                 ui.end_row();
 
                 ui.label("Req Flag:");
-                self.show_flag_id_editor(ui, "detector_button_req_flag_id", req_flag_id, assets.tables);
+                self.data_table_editor.show_flag_id_editor(ui, "detector_button_req_flag_id", req_flag_id, assets.tables);
                 ui.end_row();
 
                 ui.label("Deny Flag:");
-                self.show_flag_id_editor(ui, "detector_button_deny_flag_id", deny_flag_id, assets.tables);
+                self.data_table_editor.show_flag_id_editor(ui, "detector_button_deny_flag_id", deny_flag_id, assets.tables);
                 ui.end_row();
 
                 ui.label("Width:");
@@ -1272,7 +1044,7 @@ impl Editor {
                 on_effect_id,
             } => {
                 ui.label("On Effect:");
-                self.show_effect_id_editor(ui, "unblock_tiles_on_effect_id", on_effect_id, assets.tables);
+                self.data_table_editor.show_effect_id_editor(ui, "unblock_tiles_on_effect_id", on_effect_id, assets.tables);
                 ui.end_row();
 
                 ui.label("Width:");
@@ -1290,7 +1062,7 @@ impl Editor {
                 on_effect_id,
             } => {
                 ui.label("On Effect:");
-                self.show_effect_id_editor(ui, "disable_animation_on_effect_id", on_effect_id, assets.tables);
+                self.data_table_editor.show_effect_id_editor(ui, "disable_animation_on_effect_id", on_effect_id, assets.tables);
                 ui.end_row();
 
                 ui.label("Width:");
@@ -1309,7 +1081,7 @@ impl Editor {
                 on_effect_id,
             } => {
                 ui.label("On Effect:");
-                self.show_effect_id_editor(ui, "change_tiles_on_effect_id", on_effect_id, assets.tables);
+                self.data_table_editor.show_effect_id_editor(ui, "change_tiles_on_effect_id", on_effect_id, assets.tables);
                 ui.end_row();
 
                 ui.label("Map:");
@@ -1334,7 +1106,7 @@ impl Editor {
                 on_effect_id,
             } => {
                 ui.label("On Effect:");
-                self.show_effect_id_editor(ui, "remove_enemy_on_effect_id", on_effect_id, assets.tables);
+                self.data_table_editor.show_effect_id_editor(ui, "remove_enemy_on_effect_id", on_effect_id, assets.tables);
                 ui.end_row();
 
                 ui.label("Enemy Num:");
@@ -1351,7 +1123,7 @@ impl Editor {
                 set_effect_id,
             } => {
                 ui.label("On Effect:");
-                self.show_effect_id_editor(
+                self.data_table_editor.show_effect_id_editor(
                     ui,
                     "play_animation_on_effect_id",
                     on_effect_id,
@@ -1382,7 +1154,7 @@ impl Editor {
                 ui.end_row();
 
                 ui.label("Set Effect:");
-                self.show_effect_id_editor(ui, "play_animation_set_effect_id", set_effect_id, assets.tables);
+                self.data_table_editor.show_effect_id_editor(ui, "play_animation_set_effect_id", set_effect_id, assets.tables);
                 ui.end_row();
             }
 
@@ -1391,7 +1163,7 @@ impl Editor {
                 on_effect_id,
             } => {
                 ui.label("On Effect:");
-                self.show_effect_id_editor(ui, "stop_animation_on_effect_id", on_effect_id, assets.tables);
+                self.data_table_editor.show_effect_id_editor(ui, "stop_animation_on_effect_id", on_effect_id, assets.tables);
                 ui.end_row();
 
                 ui.label("Anim Num:");
@@ -1406,7 +1178,7 @@ impl Editor {
                 deny_flag_id,
             } => {
                 ui.label("On Effect:");
-                self.show_effect_id_editor(ui, "play_cutscene_on_effect_id", on_effect_id, assets.tables);
+                self.data_table_editor.show_effect_id_editor(ui, "play_cutscene_on_effect_id", on_effect_id, assets.tables);
                 ui.end_row();
 
                 ui.label("Cutscene:");
@@ -1414,11 +1186,11 @@ impl Editor {
                 ui.end_row();
 
                 ui.label("Req Flag:");
-                self.show_flag_id_editor(ui, "play_cutscene_req_flag_id", req_flag_id, assets.tables);
+                self.data_table_editor.show_flag_id_editor(ui, "play_cutscene_req_flag_id", req_flag_id, assets.tables);
                 ui.end_row();
 
                 ui.label("Deny Flag:");
-                self.show_flag_id_editor(ui, "play_cutscene_deny_flag_id", deny_flag_id, assets.tables);
+                self.data_table_editor.show_flag_id_editor(ui, "play_cutscene_deny_flag_id", deny_flag_id, assets.tables);
                 ui.end_row();
             }
 
@@ -1431,7 +1203,7 @@ impl Editor {
                 on_effect_id,
             } => {
                 ui.label("On Effect:");
-                self.show_effect_id_editor(ui, "play_sfx_on_effect_id", on_effect_id, assets.tables);
+                self.data_table_editor.show_effect_id_editor(ui, "play_sfx_on_effect_id", on_effect_id, assets.tables);
                 ui.end_row();
 
                 ui.label("Sound Id:");
@@ -1462,7 +1234,7 @@ impl Editor {
                 on_effect_id,
             } => {
                 ui.label("On Effect:");
-                self.show_effect_id_editor(ui, "stop_sfx_on_effect_id", on_effect_id, assets.tables);
+                self.data_table_editor.show_effect_id_editor(ui, "stop_sfx_on_effect_id", on_effect_id, assets.tables);
                 ui.end_row();
 
                 ui.label("Sound Id:");
@@ -1478,23 +1250,23 @@ impl Editor {
                 deny_flag_id,
             } => {
                 ui.label("Upgrade:");
-                self.show_upgrade_id_editor(ui, "get_upgrade_id", get_upgrade_id, assets.tables);
+                self.data_table_editor.show_upgrade_id_editor(ui, "get_upgrade_id", get_upgrade_id, assets.tables);
                 ui.end_row();
 
                 ui.label("Set Effect:");
-                self.show_effect_id_editor(ui, "get_upgrade_set_effect_id", set_effect_id, assets.tables);
+                self.data_table_editor.show_effect_id_editor(ui, "get_upgrade_set_effect_id", set_effect_id, assets.tables);
                 ui.end_row();
 
                 ui.label("Req Effect:");
-                self.show_effect_id_editor(ui, "get_upgrade_req_effect_id", req_effect_id, assets.tables);
+                self.data_table_editor.show_effect_id_editor(ui, "get_upgrade_req_effect_id", req_effect_id, assets.tables);
                 ui.end_row();
 
                 ui.label("Req Flag:");
-                self.show_flag_id_editor(ui, "get_upgrade_req_flag_id", req_flag_id, assets.tables);
+                self.data_table_editor.show_flag_id_editor(ui, "get_upgrade_req_flag_id", req_flag_id, assets.tables);
                 ui.end_row();
 
                 ui.label("Deny Flag:");
-                self.show_flag_id_editor(ui, "get_upgrade_deny_flag_id", deny_flag_id, assets.tables);
+                self.data_table_editor.show_flag_id_editor(ui, "get_upgrade_deny_flag_id", deny_flag_id, assets.tables);
                 ui.end_row();
             }
 
@@ -1507,27 +1279,27 @@ impl Editor {
                 deny_flag_id,
             } => {
                 ui.label("Collectable:");
-                self.show_collectable_id_editor(ui, "get_collectable_id", get_collectable_id, assets.tables);
+                self.data_table_editor.show_collectable_id_editor(ui, "get_collectable_id", get_collectable_id, assets.tables);
                 ui.end_row();
 
                 ui.label("Prompt:");
-                self.show_prompt_id_editor(ui, "get_collectable_prompt_id", interact_prompt_id, assets.tables);
+                self.data_table_editor.show_prompt_id_editor(ui, "get_collectable_prompt_id", interact_prompt_id, assets.tables);
                 ui.end_row();
 
                 ui.label("Set Effect:");
-                self.show_effect_id_editor(ui, "get_collectable_set_effect_id", set_effect_id, assets.tables);
+                self.data_table_editor.show_effect_id_editor(ui, "get_collectable_set_effect_id", set_effect_id, assets.tables);
                 ui.end_row();
 
                 ui.label("Req Effect:");
-                self.show_effect_id_editor(ui, "get_collectable_req_effect_id", req_effect_id, assets.tables);
+                self.data_table_editor.show_effect_id_editor(ui, "get_collectable_req_effect_id", req_effect_id, assets.tables);
                 ui.end_row();
 
                 ui.label("Req Flag:");
-                self.show_flag_id_editor(ui, "get_collectable_req_flag_id", req_flag_id, assets.tables);
+                self.data_table_editor.show_flag_id_editor(ui, "get_collectable_req_flag_id", req_flag_id, assets.tables);
                 ui.end_row();
 
                 ui.label("Deny Flag:");
-                self.show_flag_id_editor(ui, "get_upgrade_deny_flag_id", deny_flag_id, assets.tables);
+                self.data_table_editor.show_flag_id_editor(ui, "get_upgrade_deny_flag_id", deny_flag_id, assets.tables);
                 ui.end_row();
             }
 
@@ -1541,7 +1313,7 @@ impl Editor {
                 deny_flag_id,
             } => {
                 ui.label("Pickup:");
-                self.show_pickup_id_editor(ui, "get_pickup_id", get_pickup_id, assets.tables);
+                self.data_table_editor.show_pickup_id_editor(ui, "get_pickup_id", get_pickup_id, assets.tables);
                 ui.end_row();
 
                 ui.label("Respawn:");
@@ -1553,19 +1325,19 @@ impl Editor {
                 ui.end_row();
 
                 ui.label("Set Effect:");
-                self.show_effect_id_editor(ui, "get_pickup_set_effect_id", set_effect_id, assets.tables);
+                self.data_table_editor.show_effect_id_editor(ui, "get_pickup_set_effect_id", set_effect_id, assets.tables);
                 ui.end_row();
 
                 ui.label("Req Effect:");
-                self.show_effect_id_editor(ui, "get_pickup_req_effect_id", req_effect_id, assets.tables);
+                self.data_table_editor.show_effect_id_editor(ui, "get_pickup_req_effect_id", req_effect_id, assets.tables);
                 ui.end_row();
 
                 ui.label("Req Flag:");
-                self.show_flag_id_editor(ui, "get_pickup_req_flag_id", req_flag_id, assets.tables);
+                self.data_table_editor.show_flag_id_editor(ui, "get_pickup_req_flag_id", req_flag_id, assets.tables);
                 ui.end_row();
 
                 ui.label("Deny Flag:");
-                self.show_flag_id_editor(ui, "get_upgrade_deny_flag_id", deny_flag_id, assets.tables);
+                self.data_table_editor.show_flag_id_editor(ui, "get_upgrade_deny_flag_id", deny_flag_id, assets.tables);
                 ui.end_row();
             }
 
@@ -1575,15 +1347,15 @@ impl Editor {
                 deny_flag_id,
             } => {
                 ui.label("Set Effect:");
-                self.show_effect_id_editor(ui, "on_load_room_set_effect_id", set_effect_id, assets.tables);
+                self.data_table_editor.show_effect_id_editor(ui, "on_load_room_set_effect_id", set_effect_id, assets.tables);
                 ui.end_row();
 
                 ui.label("Req Flag:");
-                self.show_flag_id_editor(ui, "play_cutscene_req_flag_id", req_flag_id, assets.tables);
+                self.data_table_editor.show_flag_id_editor(ui, "play_cutscene_req_flag_id", req_flag_id, assets.tables);
                 ui.end_row();
 
                 ui.label("Deny Flag:");
-                self.show_flag_id_editor(ui, "play_cutscene_deny_flag_id", deny_flag_id, assets.tables);
+                self.data_table_editor.show_flag_id_editor(ui, "play_cutscene_deny_flag_id", deny_flag_id, assets.tables);
                 ui.end_row();
             }
 
@@ -1596,27 +1368,27 @@ impl Editor {
                 req_collectable_id,
             } => {
                 ui.label("On Effect:");
-                self.show_effect_id_editor(ui, "set_effect_on_effect_id", on_effect_id, assets.tables);
+                self.data_table_editor.show_effect_id_editor(ui, "set_effect_on_effect_id", on_effect_id, assets.tables);
                 ui.end_row();
 
                 ui.label("Set Effect:");
-                self.show_effect_id_editor(ui, "set_effect_id", set_effect_id, assets.tables);
+                self.data_table_editor.show_effect_id_editor(ui, "set_effect_id", set_effect_id, assets.tables);
                 ui.end_row();
 
                 ui.label("Req Flag:");
-                self.show_flag_id_editor(ui, "set_effect_req_flag_id", req_flag_id, assets.tables);
+                self.data_table_editor.show_flag_id_editor(ui, "set_effect_req_flag_id", req_flag_id, assets.tables);
                 ui.end_row();
 
                 ui.label("Deny Flag:");
-                self.show_flag_id_editor(ui, "set_effect_deny_flag_id", deny_flag_id, assets.tables);
+                self.data_table_editor.show_flag_id_editor(ui, "set_effect_deny_flag_id", deny_flag_id, assets.tables);
                 ui.end_row();
 
                 ui.label("Req Upgrade:");
-                self.show_upgrade_id_editor(ui, "set_effect_req_upgrade_id", req_upgrade_id, assets.tables);
+                self.data_table_editor.show_upgrade_id_editor(ui, "set_effect_req_upgrade_id", req_upgrade_id, assets.tables);
                 ui.end_row();
 
                 ui.label("Req Collectable:");
-                self.show_upgrade_id_editor(ui, "set_effect_req_collectable_id", req_collectable_id, assets.tables);
+                self.data_table_editor.show_collectable_id_editor(ui, "set_effect_req_collectable_id", req_collectable_id, assets.tables);
                 ui.end_row();
             }
 
@@ -1625,11 +1397,11 @@ impl Editor {
                 on_effect_id,
             } => {
                 ui.label("On Effect:");
-                self.show_effect_id_editor(ui, "set_flag_on_effect_id", on_effect_id, assets.tables);
+                self.data_table_editor.show_effect_id_editor(ui, "set_flag_on_effect_id", on_effect_id, assets.tables);
                 ui.end_row();
 
                 ui.label("Set Flag:");
-                self.show_flag_id_editor(ui, "set_flag_id", set_flag_id, assets.tables);
+                self.data_table_editor.show_flag_id_editor(ui, "set_flag_id", set_flag_id, assets.tables);
                 ui.end_row();
             }
 
@@ -1637,7 +1409,7 @@ impl Editor {
                 on_effect_id,
             } => {
                 ui.label("On Effect:");
-                self.show_effect_id_editor(ui, "save_game_on_effect_id", on_effect_id, assets.tables);
+                self.data_table_editor.show_effect_id_editor(ui, "save_game_on_effect_id", on_effect_id, assets.tables);
                 ui.end_row();
             }
         }
@@ -2078,7 +1850,7 @@ impl Editor {
 
             RoomCutsceneActionType::ActivateEffect { set_effect_id } => {
                 ui.label("Set Effect:");
-                self.show_effect_id_editor(ui, "cutscene_action_effect_id", set_effect_id, assets.tables);
+                self.data_table_editor.show_effect_id_editor(ui, "cutscene_action_effect_id", set_effect_id, assets.tables);
                 ui.end_row();
             }
 
@@ -2390,43 +2162,17 @@ impl Editor {
         self.sorted_animation_ids.clear();
         self.sorted_enemy_ids.clear();
         self.sorted_sfx_ids.clear();
-        self.sorted_upgrades_table_indices.clear();
-        self.sorted_collectables_table_indices.clear();
-        self.sorted_pickups_table_indices.clear();
-        self.sorted_effects_table_indices.clear();
-        self.sorted_flags_table_indices.clear();
-        self.sorted_prompts_table_indices.clear();
-    }
-
-    fn sort_item_table(indices: &mut Vec<usize>, items: &[DataStoreTableItem]) {
-        indices.splice(.., 0..items.len());
-        indices.sort_by_key(|&index| &items[index].name);
-    }
-
-    fn sort_effect_table(indices: &mut Vec<usize>, names: &[String]) {
-        indices.splice(.., 0..names.len());
-        indices.sort_by_key(|&index| &names[index]);
-    }
-
-    fn sort_string_table(indices: &mut Vec<usize>, items: &[DataStoreStringTableItem]) {
-        indices.splice(.., 0..items.len());
-        indices.sort_by_key(|&index| &items[index].name);
     }
 
     fn sort_ids(&mut self, asset_ids: &DataAssetIdCollection, assets: &RoomEditorAssetLists) {
+        self.data_table_editor.sort_indices(assets.tables);
+
         if self.sorted_animation_ids.len() != asset_ids.animations.len() ||
             self.sorted_enemy_ids.len() != asset_ids.enemies.len() ||
             self.sorted_room_ids.len() != asset_ids.rooms.len() ||
             self.sorted_sfx_ids.len() != asset_ids.sfxs.len() {
             self.clear_sorted_ids();
         }
-
-        Self::sort_item_table(&mut self.sorted_upgrades_table_indices, &assets.tables.upgrade.items);
-        Self::sort_item_table(&mut self.sorted_collectables_table_indices, &assets.tables.collectable.items);
-        Self::sort_item_table(&mut self.sorted_pickups_table_indices, &assets.tables.pickup.items);
-        Self::sort_effect_table(&mut self.sorted_effects_table_indices, &assets.tables.effect.names);
-        Self::sort_effect_table(&mut self.sorted_flags_table_indices, &assets.tables.flag.names);
-        Self::sort_string_table(&mut self.sorted_prompts_table_indices, &assets.tables.interact_prompt.items);
 
         if self.sorted_animation_ids.is_empty() {
             asset_ids.animations.copy_to(&mut self.sorted_animation_ids);

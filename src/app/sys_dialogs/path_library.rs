@@ -51,7 +51,7 @@ impl PathLibrary {
 
     fn load_settings_file(&mut self) -> Result<()> {
         let config = read_settings_file(Self::FILENAME)?;
-        let mut tok = Tokenizer::new(&config);
+        let mut tok = Tokenizer::new(config);
         loop {
             let t = tok.read()?;
             if t.is_eof() { break; }
