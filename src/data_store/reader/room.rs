@@ -180,6 +180,22 @@ static TRIGGER_VALUE_TYPES: LazyLock<HashMap<String,ValueDefStruct>> = LazyLock:
             (String::from("on_effect_id"), ValueDef::U16),
         ])),
 
+        (String::from("play_mod"), ValueDefStruct::new(vec![
+            (String::from("mod"), ValueDef::AssetRef),
+            (String::from("volume"), ValueDef::U16),
+            (String::from("loop"), ValueDef::U8),
+            (String::from("on_effect_id"), ValueDef::U16),
+        ])),
+
+        (String::from("pause_mod"), ValueDefStruct::new(vec![
+            (String::from("pause"), ValueDef::U8),
+            (String::from("on_effect_id"), ValueDef::U16),
+        ])),
+
+        (String::from("stop_mod"), ValueDefStruct::new(vec![
+            (String::from("on_effect_id"), ValueDef::U16),
+        ])),
+
         (String::from("remove_enemy"), ValueDefStruct::new(vec![
             (String::from("enemy_num"), ValueDef::U16),
             (String::from("on_effect_id"), ValueDef::U16),
@@ -208,12 +224,6 @@ static TRIGGER_VALUE_TYPES: LazyLock<HashMap<String,ValueDefStruct>> = LazyLock:
             (String::from("value"), ValueDef::U16),
             (String::from("set_effect_id"), ValueDef::U16),
             (String::from("req_effect_id"), ValueDef::U16),
-            (String::from("req_flag_id"), ValueDef::U16),
-            (String::from("deny_flag_id"), ValueDef::U16),
-        ])),
-
-        (String::from("on_load_room"), ValueDefStruct::new(vec![
-            (String::from("set_effect_id"), ValueDef::U16),
             (String::from("req_flag_id"), ValueDef::U16),
             (String::from("deny_flag_id"), ValueDef::U16),
         ])),
@@ -507,6 +517,29 @@ fn conv_trigger_stop_sfx(data: &ValueStruct, _project_data: &ProjectData) -> Res
     })
 }
 
+fn conv_trigger_play_mod(data: &ValueStruct, project_data: &ProjectData) -> Result<RoomTriggerType> {
+    let mod_data_ref = data.get_asset_ref("mod")?;
+    Ok(RoomTriggerType::PlayMod {
+        mod_data_id: mod_data_ref.get_asset_id(project_data)?,
+        volume: data.get_u16("volume")?,
+        play_loop: data.get_u8("loop")? != 0,
+        on_effect_id: data.get_u16("on_effect_id")?,
+    })
+}
+
+fn conv_trigger_pause_mod(data: &ValueStruct, _project_data: &ProjectData) -> Result<RoomTriggerType> {
+    Ok(RoomTriggerType::PauseMod {
+        pause: data.get_u8("pause")? != 0,
+        on_effect_id: data.get_u16("on_effect_id")?,
+    })
+}
+
+fn conv_trigger_stop_mod(data: &ValueStruct, _project_data: &ProjectData) -> Result<RoomTriggerType> {
+    Ok(RoomTriggerType::StopMod {
+        on_effect_id: data.get_u16("on_effect_id")?,
+    })
+}
+
 fn conv_trigger_get_upgrade(data: &ValueStruct, _project_data: &ProjectData) -> Result<RoomTriggerType> {
     Ok(RoomTriggerType::GetUpgrade {
         get_upgrade_id: data.get_u16("get_upgrade_id")?,
@@ -535,14 +568,6 @@ fn conv_trigger_get_pickup(data: &ValueStruct, _project_data: &ProjectData) -> R
         value: data.get_u16("value")?,
         set_effect_id: data.get_u16("set_effect_id")?,
         req_effect_id: data.get_u16("req_effect_id")?,
-        req_flag_id: data.get_u16("req_flag_id")?,
-        deny_flag_id: data.get_u16("deny_flag_id")?,
-    })
-}
-
-fn conv_trigger_on_load_room(data: &ValueStruct, _project_data: &ProjectData) -> Result<RoomTriggerType> {
-    Ok(RoomTriggerType::OnLoadRoom {
-        set_effect_id: data.get_u16("set_effect_id")?,
         req_flag_id: data.get_u16("req_flag_id")?,
         deny_flag_id: data.get_u16("deny_flag_id")?,
     })
@@ -610,14 +635,18 @@ fn conv_trigger(trigger: &ValueStruct, name: String, project_data: &ProjectData)
         conv_trigger_play_sfx(type_data, project_data)?
     } else if RoomTriggerTypeIdent::StopSfx.matches_enum_ident(&trigger_type.name, prefix) {
         conv_trigger_stop_sfx(type_data, project_data)?
+    } else if RoomTriggerTypeIdent::PlayMod.matches_enum_ident(&trigger_type.name, prefix) {
+        conv_trigger_play_mod(type_data, project_data)?
+    } else if RoomTriggerTypeIdent::PauseMod.matches_enum_ident(&trigger_type.name, prefix) {
+        conv_trigger_pause_mod(type_data, project_data)?
+    } else if RoomTriggerTypeIdent::StopMod.matches_enum_ident(&trigger_type.name, prefix) {
+        conv_trigger_stop_mod(type_data, project_data)?
     } else if RoomTriggerTypeIdent::GetUpgrade.matches_enum_ident(&trigger_type.name, prefix) {
         conv_trigger_get_upgrade(type_data, project_data)?
     } else if RoomTriggerTypeIdent::GetCollectable.matches_enum_ident(&trigger_type.name, prefix) {
         conv_trigger_get_collectable(type_data, project_data)?
     } else if RoomTriggerTypeIdent::GetPickup.matches_enum_ident(&trigger_type.name, prefix) {
         conv_trigger_get_pickup(type_data, project_data)?
-    } else if RoomTriggerTypeIdent::OnLoadRoom.matches_enum_ident(&trigger_type.name, prefix) {
-        conv_trigger_on_load_room(type_data, project_data)?
     } else if RoomTriggerTypeIdent::SetEffect.matches_enum_ident(&trigger_type.name, prefix) {
         conv_trigger_set_effect(type_data, project_data)?
     } else if RoomTriggerTypeIdent::SetFlag.matches_enum_ident(&trigger_type.name, prefix) {

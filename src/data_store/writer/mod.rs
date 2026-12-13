@@ -533,7 +533,7 @@ impl<'a> ProjectDataWriter<'a> {
 
         self.write_game_value("GAME_WORLD_TILES_PER_BLOCK", self.store.game_info.world_tiles_per_block)?;
 
-        self.write_game_value("GAME_SAVE_GAME_EFFECT_ID", self.store.game_info.save_game_effect_id)?;
+        self.write_game_value("GAME_LOAD_ROOM_EFFECT_ID", self.store.game_info.load_room_effect_id)?;
         self.write_game_value_array("GAME_MOD_EVENT_EFFECT_IDS", &self.store.game_info.mod_event_effect_ids)?;
 
         self.write_game_value("GAME_START_PLAYER_CHAR_ID", &player_char_ident)?;

@@ -30,6 +30,7 @@ use crate::data_store::{
     SpriteAnimation,
     Sprite,
     Sfx,
+    ModData,
 };
 
 use super::{
@@ -96,7 +97,6 @@ enum CutsceneListItemAction {
 fn get_trigger_image(trigger: &RoomTrigger) -> egui::ImageSource<'static> {
     match trigger.trigger_type {
         RoomTriggerType::Door {..} => { IMAGES.room }
-        RoomTriggerType::OnLoadRoom {..} => { IMAGES.room }
         RoomTriggerType::PlayerSpawn {..} => { IMAGES.player_char }
         RoomTriggerType::EnemySpawn {..} => { IMAGES.enemy }
         RoomTriggerType::RemoveEnemy {..} => { IMAGES.enemy }
@@ -113,6 +113,9 @@ fn get_trigger_image(trigger: &RoomTrigger) -> egui::ImageSource<'static> {
         RoomTriggerType::PlayCutscene {..} => { IMAGES.cutscene }
         RoomTriggerType::PlaySfx {..} => { IMAGES.sfx }
         RoomTriggerType::StopSfx {..} => { IMAGES.sfx }
+        RoomTriggerType::PlayMod {..} => { IMAGES.mod_data }
+        RoomTriggerType::PauseMod {..} => { IMAGES.mod_data }
+        RoomTriggerType::StopMod {..} => { IMAGES.mod_data }
         RoomTriggerType::GetUpgrade {..} => { IMAGES.room_item }
         RoomTriggerType::GetCollectable {..} => { IMAGES.room_item }
         RoomTriggerType::GetPickup {..} => { IMAGES.room_item }
@@ -129,6 +132,7 @@ pub struct RoomEditorAssetLists<'a> {
     pub sprites: &'a DataAssetList<Sprite>,
     pub room_names: &'a HashMap<DataAssetId, String>,
     pub sfxs: &'a DataAssetList<Sfx>,
+    pub mods: &'a DataAssetList<ModData>,
     pub tables: &'a DataStoreTables,
 }
 
@@ -321,6 +325,7 @@ struct Editor {
     sorted_animation_ids: Vec<DataAssetId>,
     sorted_room_ids: Vec<DataAssetId>,
     sorted_sfx_ids: Vec<DataAssetId>,
+    sorted_mod_ids: Vec<DataAssetId>,
 }
 
 impl Editor {
@@ -341,6 +346,7 @@ impl Editor {
             sorted_animation_ids: Vec::new(),
             sorted_room_ids: Vec::new(),
             sorted_sfx_ids: Vec::new(),
+            sorted_mod_ids: Vec::new(),
             tile_picker: ImagePickerWidget::new().use_as_palette(true),
             tile_picker_popup: TilePickerPopupWidget::new(egui::Id::unique(format!("editor_{}_tile_picker_popup", asset_id))),
             para_editor: RoomParallaxEditorWidget::new(),
@@ -1242,6 +1248,50 @@ impl Editor {
                 ui.end_row();
             }
 
+            RoomTriggerType::PlayMod {
+                mod_data_id,
+                volume,
+                play_loop,
+                on_effect_id,
+            } => {
+                ui.label("On Effect:");
+                self.data_table_editor.show_effect_id_editor(ui, "play_sfx_on_effect_id", on_effect_id, assets.tables);
+                ui.end_row();
+
+                ui.label("MOD:");
+                self.show_asset_id_editor(ui, "play_mod_asset_id", assets.mods, &self.sorted_mod_ids, mod_data_id);
+                ui.end_row();
+
+                ui.label("Volume:");
+                self.show_fixpoint_hex_editor(ui, volume, 1, 2, 1..=u16::MAX, "");
+                ui.end_row();
+
+                ui.label("Loop:");
+                ui.add(egui::Checkbox::without_text(play_loop));
+                ui.end_row();
+            }
+
+            RoomTriggerType::PauseMod {
+                pause,
+                on_effect_id,
+            } => {
+                ui.label("On Effect:");
+                self.data_table_editor.show_effect_id_editor(ui, "stop_sfx_on_effect_id", on_effect_id, assets.tables);
+                ui.end_row();
+
+                ui.label("Pause:");
+                ui.add(egui::Checkbox::without_text(pause));
+                ui.end_row();
+            }
+
+            RoomTriggerType::StopMod {
+                on_effect_id,
+            } => {
+                ui.label("On Effect:");
+                self.data_table_editor.show_effect_id_editor(ui, "stop_sfx_on_effect_id", on_effect_id, assets.tables);
+                ui.end_row();
+            }
+
             RoomTriggerType::GetUpgrade {
                 get_upgrade_id,
                 set_effect_id,
@@ -1338,24 +1388,6 @@ impl Editor {
 
                 ui.label("Deny Flag:");
                 self.data_table_editor.show_flag_id_editor(ui, "get_upgrade_deny_flag_id", deny_flag_id, assets.tables);
-                ui.end_row();
-            }
-
-            RoomTriggerType::OnLoadRoom {
-                set_effect_id,
-                req_flag_id,
-                deny_flag_id,
-            } => {
-                ui.label("Set Effect:");
-                self.data_table_editor.show_effect_id_editor(ui, "on_load_room_set_effect_id", set_effect_id, assets.tables);
-                ui.end_row();
-
-                ui.label("Req Flag:");
-                self.data_table_editor.show_flag_id_editor(ui, "play_cutscene_req_flag_id", req_flag_id, assets.tables);
-                ui.end_row();
-
-                ui.label("Deny Flag:");
-                self.data_table_editor.show_flag_id_editor(ui, "play_cutscene_deny_flag_id", deny_flag_id, assets.tables);
                 ui.end_row();
             }
 
@@ -2162,6 +2194,7 @@ impl Editor {
         self.sorted_animation_ids.clear();
         self.sorted_enemy_ids.clear();
         self.sorted_sfx_ids.clear();
+        self.sorted_mod_ids.clear();
     }
 
     fn sort_ids(&mut self, asset_ids: &DataAssetIdCollection, assets: &RoomEditorAssetLists) {
@@ -2170,7 +2203,8 @@ impl Editor {
         if self.sorted_animation_ids.len() != asset_ids.animations.len() ||
             self.sorted_enemy_ids.len() != asset_ids.enemies.len() ||
             self.sorted_room_ids.len() != asset_ids.rooms.len() ||
-            self.sorted_sfx_ids.len() != asset_ids.sfxs.len() {
+            self.sorted_sfx_ids.len() != asset_ids.sfxs.len() ||
+            self.sorted_mod_ids.len() != asset_ids.mods.len() {
             self.clear_sorted_ids();
         }
 
@@ -2185,6 +2219,10 @@ impl Editor {
         if self.sorted_sfx_ids.is_empty() {
             asset_ids.sfxs.copy_to(&mut self.sorted_sfx_ids);
             data_store::utils::sort_asset_ids_by_name(&mut self.sorted_sfx_ids, assets.sfxs);
+        }
+        if self.sorted_mod_ids.is_empty() {
+            asset_ids.mods.copy_to(&mut self.sorted_mod_ids);
+            data_store::utils::sort_asset_ids_by_name(&mut self.sorted_mod_ids, assets.mods);
         }
         if self.sorted_room_ids.is_empty() {
             asset_ids.rooms.copy_to(&mut self.sorted_room_ids);

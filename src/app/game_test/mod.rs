@@ -491,7 +491,14 @@ impl GameTest {
         self.state.room_x = 0;
         self.state.room_y = 0;
         self.state.room.load_state_room(game_assets);
-        self.state.activate_load_room_triggers(game_assets, &mut self.enemies);
+        if game_assets.store.game_info.load_room_effect_id != u16::MAX {
+            self.state.activate_effect(
+                game_assets.store.game_info.load_room_effect_id,
+                game_assets,
+                &mut self.enemies,
+                false,
+            );
+        }
         self.loaded_this_frame = true;
     }
 

@@ -225,25 +225,6 @@ impl GameState {
         self.acquired_flag_ids.insert(flag_id);
     }
 
-    pub fn activate_load_room_triggers(
-        &mut self,
-        game_assets: &GameAssets,
-        enemies: &mut Vec<Enemy>,
-    ) {
-        for trigger in &game_assets.room.triggers {
-            if let RoomTriggerType::OnLoadRoom {
-                set_effect_id,
-                req_flag_id,
-                deny_flag_id,
-            } = trigger.trigger_type {
-                let has_flag_requirements = self.meets_flag_reqs(req_flag_id, deny_flag_id);
-                if has_flag_requirements && set_effect_id != u16::MAX {
-                    self.activate_effect(set_effect_id, game_assets, enemies, false);
-                }
-            }
-        }
-    }
-
     pub fn activate_effect(
         &mut self,
         effect_id: u16,

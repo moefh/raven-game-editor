@@ -288,6 +288,15 @@ fn check_room_project_table_refs(
             RoomTriggerType::StopSfx { on_effect_id, .. } => {
                 check_room_trigger_effect(on_effect_id, tables, trigger_index, errors);
             }
+            RoomTriggerType::PlayMod { on_effect_id, .. } => {
+                check_room_trigger_effect(on_effect_id, tables, trigger_index, errors);
+            }
+            RoomTriggerType::PauseMod { on_effect_id, .. } => {
+                check_room_trigger_effect(on_effect_id, tables, trigger_index, errors);
+            }
+            RoomTriggerType::StopMod { on_effect_id, .. } => {
+                check_room_trigger_effect(on_effect_id, tables, trigger_index, errors);
+            }
             RoomTriggerType::GetUpgrade {
                 get_upgrade_id,
                 set_effect_id,
@@ -327,15 +336,6 @@ fn check_room_project_table_refs(
                 check_room_trigger_pickup(get_pickup_id, tables, trigger_index, errors);
                 check_room_trigger_effect(set_effect_id, tables, trigger_index, errors);
                 check_room_trigger_effect(req_effect_id, tables, trigger_index, errors);
-                check_room_trigger_flag(req_flag_id, tables, trigger_index, errors);
-                check_room_trigger_flag(deny_flag_id, tables, trigger_index, errors);
-            }
-            RoomTriggerType::OnLoadRoom {
-                set_effect_id,
-                req_flag_id,
-                deny_flag_id,
-            } => {
-                check_room_trigger_effect(set_effect_id, tables, trigger_index, errors);
                 check_room_trigger_flag(req_flag_id, tables, trigger_index, errors);
                 check_room_trigger_flag(deny_flag_id, tables, trigger_index, errors);
             }

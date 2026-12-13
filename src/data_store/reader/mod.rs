@@ -58,7 +58,11 @@ use super::utils::{
 };
 
 pub fn err<S: AsRef<str>>(msg: S, pos: TokenPosition) -> Error {
-    Error::other(format!("line {}: {}", pos.line, msg.as_ref()))
+    if pos.line != 0 {
+        Error::other(format!("line {}: {}", pos.line, msg.as_ref()))
+    } else {
+        Error::other(msg.as_ref())
+    }
 }
 
 pub fn error<T, S: AsRef<str>>(msg: S, pos: TokenPosition) -> Result<T> {
@@ -145,7 +149,7 @@ static PRE_PROCESSOR_DEFS: LazyLock<HashMap<String, ValueDef>> = LazyLock::new(|
         (String::from("DATA_SAVE_TIMESTAMP"), ValueDef::U64),
 
         // game info
-        (String::from("GAME_SAVE_GAME_EFFECT_ID"), ValueDef::U16),
+        (String::from("GAME_LOAD_ROOM_EFFECT_ID"), ValueDef::U16),
         (String::from("GAME_MOD_EVENT_EFFECT_IDS"), ValueDef::U16Array),
         (String::from("GAME_START_PLAYER_CHAR_ID"), ValueDef::AssetRef),
         (String::from("GAME_START_WORLD_ID"), ValueDef::AssetRef),
@@ -1314,7 +1318,7 @@ impl<'a> ProjectDataReader<'a> {
         let start_world_ref = values.get_asset_ref("GAME_START_WORLD_ID")?;
         let start_room_ref = values.get_asset_ref("GAME_START_ROOM_ID")?;
 
-        let save_game_effect_id = values.get_u16("GAME_SAVE_GAME_EFFECT_ID")?;
+        let load_room_effect_id = values.get_u16("GAME_LOAD_ROOM_EFFECT_ID")?;
         let mod_event_effect_array = values.get_u16_array("GAME_MOD_EVENT_EFFECT_IDS")?;
         let mod_event_effect_ids = mod_event_effect_array.values.clone().try_into().unwrap_or([u16::MAX; 16]);
 
@@ -1324,7 +1328,7 @@ impl<'a> ProjectDataReader<'a> {
             player_char_id: player_char_ref.get_asset_id_or_none(&self.data)?,
             start_world_id: start_world_ref.get_asset_id_or_none(&self.data)?,
             start_room_id: start_room_ref.get_asset_id_or_none(&self.data)?,
-            save_game_effect_id,
+            load_room_effect_id,
             mod_event_effect_ids,
             world_tiles_per_block,
         })
@@ -1337,7 +1341,7 @@ impl<'a> ProjectDataReader<'a> {
                 values.insert(name.to_owned(), value.clone());
             }
         }
-        Ok(ValueStruct::new(values, TokenPosition { line: 1 }))
+        Ok(ValueStruct::new(values, TokenPosition { line: 0 }))
     }
 
     fn create_store(self, id_generator: DataAssetIdGenerator) -> Result<DataStore> {

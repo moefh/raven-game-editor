@@ -672,7 +672,7 @@ impl RavenEditorApp {
                     }
                     ui.separator();
                     if ui.add(menu_item(IMAGES.properties, " Properties")).clicked() {
-                        self.windows.open_properties(ui.ctx());
+                        self.windows.open_project(ui.ctx());
                     }
                 });
                 ui.menu_button("Tools", |ui| {
@@ -1005,6 +1005,7 @@ impl RavenEditorApp {
                     animations: &self.store.assets.animations,
                     sprites: &self.store.assets.sprites,
                     sfxs: &self.store.assets.sfxs,
+                    mods: &self.store.assets.mods,
                     room_names: &self.editors.room_names,
                     tables: &self.store.tables,
                 };

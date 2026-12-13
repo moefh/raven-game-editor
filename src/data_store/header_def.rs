@@ -196,6 +196,9 @@ enum $<PREFIX>_ROOM_TRIGGER_TYPE {
    $<PREFIX>_ROOM_TRIGGER_TYPE_PLAY_CUTSCENE,
    $<PREFIX>_ROOM_TRIGGER_TYPE_PLAY_SFX,
    $<PREFIX>_ROOM_TRIGGER_TYPE_STOP_SFX,
+   $<PREFIX>_ROOM_TRIGGER_TYPE_PLAY_MOD,
+   $<PREFIX>_ROOM_TRIGGER_TYPE_PAUSE_MOD,
+   $<PREFIX>_ROOM_TRIGGER_TYPE_STOP_MOD,
    $<PREFIX>_ROOM_TRIGGER_TYPE_GET_UPGRADE,
    $<PREFIX>_ROOM_TRIGGER_TYPE_GET_COLLECTABLE,
    $<PREFIX>_ROOM_TRIGGER_TYPE_GET_PICKUP,
@@ -363,6 +366,19 @@ struct $<PREFIX>_ROOM_TRIGGER_INFO {
             uint16_t sfx_id;
             uint16_t on_effect_id;
         } stop_sfx;
+        struct {
+            uint16_t mod_index;  // $<prefix>_mods[]
+            uint16_t volume;
+            uint8_t loop;
+            uint16_t on_effect_id;
+        } play_mod;
+        struct {
+            uint8_t pause;
+            uint16_t on_effect_id;
+        } pause_mod;
+        struct {
+            uint16_t on_effect_id;
+        } stop_mod;
         struct {
             uint16_t get_upgrade_id;
             uint16_t set_effect_id;

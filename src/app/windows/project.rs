@@ -18,14 +18,14 @@ use super::super::editors::{
     DataTableItemEditor,
 };
 
-pub struct PropertiesWindow {
+pub struct ProjectWindow {
     pub base: AppWindowBase,
     editor: Editor,
 }
 
-impl PropertiesWindow {
+impl ProjectWindow {
     pub fn new(base: AppWindowBase) -> Self {
-        PropertiesWindow {
+        ProjectWindow {
             base,
             editor: Editor::new(),
         }
@@ -55,14 +55,18 @@ impl PropertiesWindow {
 #[derive(Clone, Copy, PartialEq)]
 enum EditorTab {
     Data,
-    Game,
+    Assets,
+    Effects,
+    Misc,
 }
 
 impl EditorTab {
     fn name(self) -> &'static str {
         match self {
             EditorTab::Data => { "Data" }
-            EditorTab::Game => { "Game" }
+            EditorTab::Assets => { "Assets" }
+            EditorTab::Effects => { "Effects" }
+            EditorTab::Misc => { "Misc" }
         }
     }
 }
@@ -151,7 +155,7 @@ impl Editor {
             });
     }
 
-    fn show_data_grid(&self, ui: &mut egui::Ui, wc: &mut WindowContext, store: &mut DataStore) {
+    fn show_data_tab(&self, ui: &mut egui::Ui, wc: &mut WindowContext, store: &mut DataStore) {
         egui::Grid::new("project_properties_data_grid")
             .num_columns(2)
             .spacing([8.0, 2.0])
@@ -195,17 +199,12 @@ impl Editor {
             });
     }
 
-    fn show_game_grid(&self, ui: &mut egui::Ui, _wc: &mut WindowContext, store: &mut DataStore) {
-        egui::Grid::new("project_properties_game_grid")
+    fn show_assets_tab(&self, ui: &mut egui::Ui, _wc: &mut WindowContext, store: &mut DataStore) {
+        egui::Grid::new("project_properties_assets_grid")
             .num_columns(2)
             .spacing([8.0, 2.0])
             .show(ui, |ui| {
-                // =============================================
-                ui.label("Assets");
-                ui.separator();
-                ui.end_row();
-
-                ui.label("   Player Char:");
+                ui.label("Player Character:");
                 Self::show_optional_asset_id_editor(
                     ui,
                     "project_prop_player_char_id",
@@ -215,7 +214,7 @@ impl Editor {
                 );
                 ui.end_row();
 
-                ui.label("   Starting World:");
+                ui.label("Starting World:");
                 Self::show_optional_asset_id_editor(
                     ui,
                     "project_prop_start_world_id",
@@ -225,7 +224,7 @@ impl Editor {
                 );
                 ui.end_row();
 
-                ui.label("   Starting Room:");
+                ui.label("Starting Room:");
                 Self::show_optional_asset_id_editor(
                     ui,
                     "project_prop_start_room_id",
@@ -234,26 +233,27 @@ impl Editor {
                     &mut store.game_info.start_room_id
                 );
                 ui.end_row();
+            });
+    }
 
-                // =============================================
-                ui.end_row();
-                ui.label("Effects");
-                ui.separator();
-                ui.end_row();
-
+    fn show_effects_tab(&self, ui: &mut egui::Ui, _wc: &mut WindowContext, store: &mut DataStore) {
+        egui::Grid::new("project_properties_effects_grid")
+            .num_columns(2)
+            .spacing([8.0, 2.0])
+            .show(ui, |ui| {
                 // save game effect
-                ui.label("   Save Game effect:");
+                ui.label("Load Room:");
                 self.data_table_item_editor.show_effect_id_editor(
                     ui,
-                    "project_prop_save_game_effect_id",
-                    &mut store.game_info.save_game_effect_id,
+                    "project_prop_load_room_effect_id",
+                    &mut store.game_info.load_room_effect_id,
                     &store.tables,
                 );
                 ui.end_row();
 
                 // MOD event effect
                 for num in 0..16 {
-                    ui.label(format!("   MOD event 0x0{:X} effect:", num));
+                    ui.label(format!("MOD Event 0x0{:X}:", num));
                     self.data_table_item_editor.show_effect_id_editor(
                         ui,
                         &self.mod_effect_combo_ids[num],
@@ -262,15 +262,16 @@ impl Editor {
                     );
                     ui.end_row();
                 }
+            });
+    }
 
-                // =============================================
-                ui.end_row();
-                ui.label("Settings");
-                ui.separator();
-                ui.end_row();
-
+    fn show_misc_tab(&self, ui: &mut egui::Ui, _wc: &mut WindowContext, store: &mut DataStore) {
+        egui::Grid::new("project_properties_misc_grid")
+            .num_columns(2)
+            .spacing([8.0, 2.0])
+            .show(ui, |ui| {
                 // tiles per world block
-                ui.label("   World tiles/block:");
+                ui.label("World Tiles/Block:");
                 ui.add(egui::DragValue::new(&mut store.game_info.world_tiles_per_block).speed(1.0).range(8..=32));
                 ui.end_row();
             });
@@ -282,7 +283,9 @@ impl Editor {
             ui.horizontal_wrapped(|ui| {
                 for tab in [
                     EditorTab::Data,
-                    EditorTab::Game,
+                    EditorTab::Assets,
+                    EditorTab::Effects,
+                    EditorTab::Misc,
                 ] {
                     if ui.selectable_label(self.selected_tab == tab, tab.name()).clicked() {
                         self.selected_tab = tab;
@@ -301,12 +304,22 @@ impl Editor {
             match self.selected_tab {
                 EditorTab::Data => {
                     egui::ScrollArea::both().auto_shrink([false, false]).show(ui, |ui| {
-                        self.show_data_grid(ui, wc, store);
+                        self.show_data_tab(ui, wc, store);
                     });
                 }
-                EditorTab::Game => {
+                EditorTab::Assets => {
                     egui::ScrollArea::both().auto_shrink([false, false]).show(ui, |ui| {
-                        self.show_game_grid(ui, wc, store);
+                        self.show_assets_tab(ui, wc, store);
+                    });
+                }
+                EditorTab::Effects => {
+                    egui::ScrollArea::both().auto_shrink([false, false]).show(ui, |ui| {
+                        self.show_effects_tab(ui, wc, store);
+                    });
+                }
+                EditorTab::Misc => {
+                    egui::ScrollArea::both().auto_shrink([false, false]).show(ui, |ui| {
+                        self.show_misc_tab(ui, wc, store);
                     });
                 }
             }

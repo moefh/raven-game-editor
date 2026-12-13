@@ -1,7 +1,7 @@
 mod settings;
 mod status;
 mod log_window;
-mod properties;
+mod project;
 mod check;
 mod project_comparer;
 mod data_tables;
@@ -22,7 +22,7 @@ use super::{
 pub use settings::SettingsWindow;
 pub use status::StatusWindow;
 pub use log_window::LogWindow;
-pub use properties::PropertiesWindow;
+pub use project::ProjectWindow;
 pub use check::CheckWindow;
 pub use project_comparer::ProjectComparerWindow;
 pub use data_tables::DataTablesWindow;
@@ -200,7 +200,7 @@ impl AppWindowBase {
 pub struct AppWindowsCollection {
     pub settings: SettingsWindow,
     pub status: StatusWindow,
-    pub properties: PropertiesWindow,
+    pub project: ProjectWindow,
     pub log_window: LogWindow,
     pub check: CheckWindow,
     pub project_comparer: ProjectComparerWindow,
@@ -213,9 +213,9 @@ impl AppWindowsCollection {
     fn new() -> Self {
         AppWindowsCollection {
             settings: SettingsWindow::new(AppWindowBase::new("app_settings")),
-            status: StatusWindow::new(AppWindowBase::new("project_status")),
-            properties: PropertiesWindow::new(AppWindowBase::new("project_properties")),
-            log_window: LogWindow::new(AppWindowBase::new("project_log_window")),
+            status: StatusWindow::new(AppWindowBase::new("app_status")),
+            project: ProjectWindow::new(AppWindowBase::new("project")),
+            log_window: LogWindow::new(AppWindowBase::new("log_window")),
             check: CheckWindow::new(AppWindowBase::new("check_window")),
             project_comparer: ProjectComparerWindow::new(AppWindowBase::new("project_comparer_window")),
             data_tables: DataTablesWindow::new(AppWindowBase::new("data_tables_window")),
@@ -226,7 +226,7 @@ impl AppWindowsCollection {
 
     fn get_ids(&mut self, window_ids: &mut Vec<egui::Id>) {
         window_ids.push(self.settings.base.id);
-        window_ids.push(self.properties.base.id);
+        window_ids.push(self.project.base.id);
         window_ids.push(self.status.base.id);
         window_ids.push(self.log_window.base.id);
         window_ids.push(self.check.base.id);
@@ -238,7 +238,7 @@ impl AppWindowsCollection {
 
     fn get_base_window(&self, window_id: egui::Id) -> Option<&AppWindowBase> {
         if window_id == self.settings.base.id { return Some(&self.settings.base) }
-        if window_id == self.properties.base.id { return Some(&self.properties.base) }
+        if window_id == self.project.base.id { return Some(&self.project.base) }
         if window_id == self.status.base.id { return Some(&self.status.base) }
         if window_id == self.log_window.base.id { return Some(&self.log_window.base) }
         if window_id == self.check.base.id { return Some(&self.check.base) }
@@ -251,7 +251,7 @@ impl AppWindowsCollection {
 
     fn get_base_window_mut(&mut self, window_id: egui::Id) -> Option<&mut AppWindowBase> {
         if window_id == self.settings.base.id { return Some(&mut self.settings.base) }
-        if window_id == self.properties.base.id { return Some(&mut self.properties.base) }
+        if window_id == self.project.base.id { return Some(&mut self.project.base) }
         if window_id == self.status.base.id { return Some(&mut self.status.base) }
         if window_id == self.log_window.base.id { return Some(&mut self.log_window.base) }
         if window_id == self.check.base.id { return Some(&mut self.check.base) }
@@ -271,7 +271,7 @@ impl AppWindowsCollection {
     fn show(&mut self, wc: &mut WindowContext, store: &mut DataStore, game_test: &mut GameTest) -> Vec<AppWindowAction> {
         let mut actions = Vec::new();
         Self::add_window_action(&mut actions, self.settings.show(wc));
-        Self::add_window_action(&mut actions, self.properties.show(wc, store));
+        Self::add_window_action(&mut actions, self.project.show(wc, store));
         Self::add_window_action(&mut actions, self.status.show(wc, store));
         Self::add_window_action(&mut actions, self.log_window.show(wc));
         Self::add_window_action(&mut actions, self.check.show(wc, store));
@@ -323,7 +323,7 @@ impl AppWindows {
     }
 
     pub fn clear_project(&mut self) {
-        self.collection.properties.clear();
+        self.collection.project.clear();
         self.collection.check.clear();
         self.collection.project_comparer.clear();
         self.collection.data_tables.clear();
@@ -342,7 +342,7 @@ impl AppWindows {
     }
 
     pub fn open_log_window(&mut self, ctx: &egui::Context) { self.collection.log_window.open(ctx); }
-    pub fn open_properties(&mut self, ctx: &egui::Context) { self.collection.properties.open(ctx); }
+    pub fn open_project(&mut self, ctx: &egui::Context) { self.collection.project.open(ctx); }
     pub fn open_settings(&mut self, ctx: &egui::Context) { self.collection.settings.open(ctx); }
     pub fn open_status(&mut self, ctx: &egui::Context) { self.collection.status.open(ctx); }
     pub fn open_check(&mut self, ctx: &egui::Context) { self.collection.check.open(ctx); }

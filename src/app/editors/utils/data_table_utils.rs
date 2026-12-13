@@ -247,7 +247,7 @@ pub fn fix_after_data_table_item_removed(
     data_table_ref: DataTableReference,
     index: usize
 ) {
-    fix_removed_effect(&mut store.game_info.save_game_effect_id, data_table_ref, index);
+    fix_removed_effect(&mut store.game_info.load_room_effect_id, data_table_ref, index);
     for mod_event_effect_id in store.game_info.mod_event_effect_ids.iter_mut() {
         fix_removed_effect(mod_event_effect_id, data_table_ref, index);
     }
@@ -375,6 +375,25 @@ pub fn fix_after_data_table_item_removed(
                 } => {
                     fix_removed_effect(on_effect_id, data_table_ref, index);
                 }
+                RoomTriggerType::PlayMod {
+                    on_effect_id,
+                    mod_data_id: _,
+                    volume: _,
+                    play_loop: _,
+                } => {
+                    fix_removed_effect(on_effect_id, data_table_ref, index);
+                }
+                RoomTriggerType::PauseMod {
+                    on_effect_id,
+                    pause: _,
+                } => {
+                    fix_removed_effect(on_effect_id, data_table_ref, index);
+                }
+                RoomTriggerType::StopMod {
+                    on_effect_id,
+                } => {
+                    fix_removed_effect(on_effect_id, data_table_ref, index);
+                }
                 RoomTriggerType::GetUpgrade {
                     get_upgrade_id,
                     set_effect_id,
@@ -436,15 +455,6 @@ pub fn fix_after_data_table_item_removed(
                     direction: _,
                 } => {
                     fix_removed_effect(on_effect_id, data_table_ref, index);
-                    fix_removed_flag(req_flag_id, data_table_ref, index);
-                    fix_removed_flag(deny_flag_id, data_table_ref, index);
-                }
-                RoomTriggerType::OnLoadRoom {
-                    set_effect_id,
-                    req_flag_id,
-                    deny_flag_id,
-                } => {
-                    fix_removed_effect(set_effect_id, data_table_ref, index);
                     fix_removed_flag(req_flag_id, data_table_ref, index);
                     fix_removed_flag(deny_flag_id, data_table_ref, index);
                 }

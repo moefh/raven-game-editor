@@ -276,6 +276,39 @@ fn write_room_triggers(writer: &ProjectDataWriter, room: &Room, name_id: &str) -
                     on_effect_id,
                 ));
             }
+            RoomTriggerType::PlayMod {
+                mod_data_id,
+                volume,
+                play_loop,
+                on_effect_id,
+            } => {
+                let mod_data_ident = writer.ident.get_asset_ident(DataAssetType::ModData, mod_data_id)?;
+                writer.write(format!(
+                    "    .play_mod = {{ {}, {}, {}, {} }}\n",
+                    mod_data_ident,
+                    volume,
+                    if play_loop { 1 } else { 0 },
+                    on_effect_id,
+                ));
+            }
+            RoomTriggerType::PauseMod {
+                pause,
+                on_effect_id,
+            } => {
+                writer.write(format!(
+                    "    .pause_mod = {{ {}, {} }}\n",
+                    if pause { 1 } else { 0 },
+                    on_effect_id,
+                ));
+            }
+            RoomTriggerType::StopMod {
+                on_effect_id,
+            } => {
+                writer.write(format!(
+                    "    .stop_mod = {{ {} }}\n",
+                    on_effect_id,
+                ));
+            }
             RoomTriggerType::GetUpgrade {
                 get_upgrade_id,
                 set_effect_id,
@@ -326,18 +359,6 @@ fn write_room_triggers(writer: &ProjectDataWriter, room: &Room, name_id: &str) -
                     value,
                     set_effect_id,
                     req_effect_id,
-                    req_flag_id,
-                    deny_flag_id,
-                ));
-            }
-            RoomTriggerType::OnLoadRoom {
-                set_effect_id,
-                req_flag_id,
-                deny_flag_id,
-            } => {
-                writer.write(format!(
-                    "    .on_load_room = {{ {}, {}, {} }}\n",
-                    set_effect_id,
                     req_flag_id,
                     deny_flag_id,
                 ));

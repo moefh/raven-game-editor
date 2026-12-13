@@ -516,7 +516,8 @@ impl DataAssetCollection {
                     RoomTriggerType::PlayCutscene {..} |
                     RoomTriggerType::StopAnimation {..} |
                     RoomTriggerType::StopSfx {..} |
-                    RoomTriggerType::OnLoadRoom {..} |
+                    RoomTriggerType::PauseMod {..} |
+                    RoomTriggerType::StopMod {..} |
                     RoomTriggerType::SetEffect {..} |
                     RoomTriggerType::SetFlag {..} |
                     RoomTriggerType::SaveGame {..} => { false }
@@ -525,6 +526,7 @@ impl DataAssetCollection {
                     RoomTriggerType::Door { dest_room_id, .. } => { dest_room_id == id && room.asset.id != id }
                     RoomTriggerType::PlayAnimation { anim_id, .. } => { anim_id == id }
                     RoomTriggerType::PlaySfx { sfx_id, .. } => { sfx_id == id }
+                    RoomTriggerType::PlayMod { mod_data_id, .. } => { mod_data_id == id }
                 }
             }) {
                 return true;
@@ -698,7 +700,7 @@ impl DataStoreTables {
 }
 
 pub struct DataStoreGameInfo {
-    pub save_game_effect_id: u16,
+    pub load_room_effect_id: u16,
     pub mod_event_effect_ids: [u16; 16],
     pub player_char_id: Option<DataAssetId>,
     pub start_world_id: Option<DataAssetId>,
@@ -709,7 +711,7 @@ pub struct DataStoreGameInfo {
 impl DataStoreGameInfo {
     pub fn new() -> Self {
         DataStoreGameInfo {
-            save_game_effect_id: u16::MAX,
+            load_room_effect_id: u16::MAX,
             mod_event_effect_ids: [u16::MAX; 16],
             player_char_id: None,
             start_world_id: None,
@@ -718,7 +720,7 @@ impl DataStoreGameInfo {
         }
     }
 
-    fn asset_has_dependents(&self, id: DataAssetId) -> bool {
+    fn depends_on_asset(&self, id: DataAssetId) -> bool {
         self.player_char_id.is_some_and(|asset_id| asset_id == id) ||
             self.start_world_id.is_some_and(|asset_id| asset_id == id) ||
             self.start_room_id.is_some_and(|asset_id| asset_id == id)
@@ -832,7 +834,7 @@ impl DataStore {
     }
 
     pub fn asset_has_dependents(&self, id: DataAssetId) -> bool {
-        if self.game_info.asset_has_dependents(id) {
+        if self.game_info.depends_on_asset(id) {
             return true;
         }
         for table in [&self.tables.upgrade, &self.tables.collectable, &self.tables.pickup] {

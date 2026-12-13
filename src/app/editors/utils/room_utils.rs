@@ -85,6 +85,9 @@ pub enum RoomTriggerTypeSel {
     StopAnimation,
     PlaySfx,
     StopSfx,
+    PlayMod,
+    PauseMod,
+    StopMod,
     GetUpgrade,
     GetCollectable,
     GetPickup,
@@ -92,7 +95,6 @@ pub enum RoomTriggerTypeSel {
     PlayerSpawn,
     EnemySpawn,
     PlayCutscene,
-    OnLoadRoom,
 }
 
 impl RoomTriggerTypeSel {
@@ -115,11 +117,13 @@ impl RoomTriggerTypeSel {
             RoomTriggerTypeSel::PlayCutscene,
             RoomTriggerTypeSel::PlaySfx,
             RoomTriggerTypeSel::StopSfx,
+            RoomTriggerTypeSel::PlayMod,
+            RoomTriggerTypeSel::PauseMod,
+            RoomTriggerTypeSel::StopMod,
             RoomTriggerTypeSel::GetUpgrade,
             RoomTriggerTypeSel::GetCollectable,
             RoomTriggerTypeSel::GetPickup,
             RoomTriggerTypeSel::SaveGame,
-            RoomTriggerTypeSel::OnLoadRoom,
         ].into_iter()
     }
 
@@ -140,10 +144,12 @@ impl RoomTriggerTypeSel {
             RoomTriggerType::PlayCutscene {..} => { RoomTriggerTypeSel::PlayCutscene }
             RoomTriggerType::PlaySfx {..} => { RoomTriggerTypeSel::PlaySfx }
             RoomTriggerType::StopSfx {..} => { RoomTriggerTypeSel::StopSfx }
+            RoomTriggerType::PlayMod {..} => { RoomTriggerTypeSel::PlayMod }
+            RoomTriggerType::PauseMod {..} => { RoomTriggerTypeSel::PauseMod }
+            RoomTriggerType::StopMod {..} => { RoomTriggerTypeSel::StopMod }
             RoomTriggerType::GetUpgrade {..} => { RoomTriggerTypeSel::GetUpgrade }
             RoomTriggerType::GetCollectable {..} => { RoomTriggerTypeSel::GetCollectable }
             RoomTriggerType::GetPickup {..} => { RoomTriggerTypeSel::GetPickup }
-            RoomTriggerType::OnLoadRoom {..} => { RoomTriggerTypeSel::OnLoadRoom }
             RoomTriggerType::SetEffect {..} => { RoomTriggerTypeSel::SetEffect }
             RoomTriggerType::SetFlag {..} => { RoomTriggerTypeSel::SetFlag }
             RoomTriggerType::SaveGame {..} => { RoomTriggerTypeSel::SaveGame }
@@ -308,6 +314,32 @@ impl RoomTriggerTypeSel {
                 };
                 true
             }
+            RoomTriggerTypeSel::PlayMod if ! matches!(trigger_type, RoomTriggerType::PlayMod {..}) => {
+                if let Some(mod_data_id) = asset_ids.mods.get_first() {
+                    *trigger_type = RoomTriggerType::PlayMod {
+                        mod_data_id,
+                        volume: 0x100,
+                        play_loop: true,
+                        on_effect_id: u16::MAX,
+                    };
+                    true
+                } else {
+                    false
+                }
+            }
+            RoomTriggerTypeSel::PauseMod if ! matches!(trigger_type, RoomTriggerType::PauseMod {..}) => {
+                *trigger_type = RoomTriggerType::PauseMod {
+                    pause: true,
+                    on_effect_id: u16::MAX,
+                };
+                true
+            }
+            RoomTriggerTypeSel::StopMod if ! matches!(trigger_type, RoomTriggerType::StopMod {..}) => {
+                *trigger_type = RoomTriggerType::StopMod {
+                    on_effect_id: u16::MAX,
+                };
+                true
+            }
             RoomTriggerTypeSel::GetUpgrade if ! matches!(trigger_type, RoomTriggerType::GetUpgrade {..}) => {
                 *trigger_type = RoomTriggerType::GetUpgrade {
                     get_upgrade_id: u16::MAX,
@@ -336,14 +368,6 @@ impl RoomTriggerTypeSel {
                     value: 0,
                     set_effect_id: u16::MAX,
                     req_effect_id: u16::MAX,
-                    req_flag_id: u16::MAX,
-                    deny_flag_id: u16::MAX,
-                };
-                true
-            }
-            RoomTriggerTypeSel::OnLoadRoom if ! matches!(trigger_type, RoomTriggerType::OnLoadRoom {..}) => {
-                *trigger_type = RoomTriggerType::OnLoadRoom {
-                    set_effect_id: u16::MAX,
                     req_flag_id: u16::MAX,
                     deny_flag_id: u16::MAX,
                 };
@@ -396,10 +420,12 @@ impl RoomTriggerTypeSel {
             RoomTriggerTypeSel::PlayCutscene => { "play cutscene" }
             RoomTriggerTypeSel::PlaySfx => { "play sfx" }
             RoomTriggerTypeSel::StopSfx => { "stop sfx" }
+            RoomTriggerTypeSel::PlayMod => { "play mod" }
+            RoomTriggerTypeSel::PauseMod => { "pause mod" }
+            RoomTriggerTypeSel::StopMod => { "stop mod" }
             RoomTriggerTypeSel::GetUpgrade => { "upgrade" }
             RoomTriggerTypeSel::GetCollectable => { "collectable" }
             RoomTriggerTypeSel::GetPickup => { "pickup" }
-            RoomTriggerTypeSel::OnLoadRoom => { "on load room" }
             RoomTriggerTypeSel::SaveGame => { "save game" }
         }
     }
