@@ -101,6 +101,10 @@ impl ColorPickerPopupWidget {
         }
     }
 
+    pub fn is_open(&self, ctx: &egui::Context) -> bool {
+        egui::containers::Popup::is_id_open(ctx, self.egui_id)
+    }
+
     pub fn show(&mut self, response: &egui::Response, settings: &AppSettings, pick_color: &mut u8) {
         self.close = false;
         egui::containers::Popup::menu(response)

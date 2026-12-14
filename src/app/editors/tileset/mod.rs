@@ -15,6 +15,8 @@ use crate::image::{
     colors,
     ImagePixels,
     ImageRotation,
+    ImageCollection,
+    TextureSlot,
 };
 use crate::data_store::{
     DataAssetId,
@@ -34,7 +36,10 @@ use super::{
     TilesetTileShuffler,
     MapTileFixer,
 };
-use super::dialogs::CreateColorsetDialog;
+use super::dialogs::{
+    CreateColorsetDialog,
+    SwapColorsDialog,
+};
 use super::widgets::{
     ColorPickerWidget,
     ColorPickerResponse,
@@ -51,6 +56,7 @@ use super::widgets::{
 use super::super::{
     menu_item,
     menu_item_no_image,
+    DialogResult,
 };
 
 use properties::PropertiesDialog;
@@ -70,6 +76,16 @@ enum EditorTab {
     Tile,
     Grid,
     GridTiles,
+}
+
+impl EditorTab {
+    fn has_tile_picker(&self) -> bool {
+        match self {
+            EditorTab::Tile => { true }
+            EditorTab::Grid => { true }
+            EditorTab::GridTiles => { false }
+        }
+    }
 }
 
 pub struct TilesetEditor {
@@ -190,6 +206,7 @@ struct Dialogs {
     create_colorset_dialog: CreateColorsetDialog,
     organizer_dialog: OrganizerDialog,
     custom_colors_dialog: CustomColorsDialog,
+    swap_colors_dialog: SwapColorsDialog,
 }
 
 impl Dialogs {
@@ -205,6 +222,7 @@ impl Dialogs {
             create_colorset_dialog: CreateColorsetDialog::new(id),
             organizer_dialog: OrganizerDialog::new(),
             custom_colors_dialog: CustomColorsDialog::new(),
+            swap_colors_dialog: SwapColorsDialog::new(id),
        }
     }
 
@@ -251,6 +269,16 @@ impl Dialogs {
             editor.tile_image_editor.custom_grid_color = editor.custom_colors.get_grid_color();
             editor.tile_image_editor.custom_bg_color = editor.custom_colors.get_bg_color();
             editor.tile_picker.custom_bg_color = editor.custom_colors.get_bg_color();
+        }
+        if self.swap_colors_dialog.open && self.swap_colors_dialog.show(wc, tileset) == DialogResult::Yes {
+            if self.swap_colors_dialog.image_item.is_none() {
+                editor.tile_image_editor.set_undo_target_for_all_items(tileset);
+                tileset.swap_colors_in_all_items(&self.swap_colors_dialog.swap_map);
+            } else {
+                editor.tile_image_editor.set_undo_target(tileset);
+                tileset.swap_colors(editor.tile_image_editor.get_selected_image(), &self.swap_colors_dialog.swap_map);
+            }
+            Editor::reload_images(wc, tileset);
         }
     }
 }
@@ -608,6 +636,31 @@ impl Editor {
                     if ui.add_enabled(tileset.num_tiles > 1, menu_item(IMAGES.properties, " Organize Tiles")).clicked() {
                         dialogs.organizer_dialog.set_open(wc, tileset);
                     }
+                    ui.separator();
+                    let selected_tile = match self.selected_tab {
+                        EditorTab::Tile => { self.tile_image_editor.get_selected_image() }
+                        EditorTab::GridTiles | EditorTab::Grid => {
+                            self.grid_tile_picker.get_selected_image_l().unwrap_or(0)
+                        }
+                    };
+
+                    if self.selected_tab.has_tile_picker() &&
+                        ui.add(menu_item_no_image(" Swap tile colors...")).clicked() {
+                            dialogs.swap_colors_dialog.set_open(
+                                wc,
+                                tileset,
+                                Some(selected_tile),
+                                selected_tile,
+                            );
+                        }
+                    if ui.add(menu_item_no_image(" Swap colors for all tiles...")).clicked() {
+                        dialogs.swap_colors_dialog.set_open(
+                            wc,
+                            tileset,
+                            None,
+                            selected_tile,
+                        );
+                    }
                 });
             });
         });
@@ -696,7 +749,7 @@ impl Editor {
                             EditorTab::Grid => { self.grid_image_editor.zoom }
                         };
                         let mut cur_zoom_option = ImageZoomOption::from_image_editor_zoom(cur_zoom);
-                        egui::ComboBox::from_id_salt(format!("pal_sprite_editor_{}_zoom_combo", self.asset_id))
+                        egui::ComboBox::from_id_salt(format!("tileset_editor_{}_zoom_combo", self.asset_id))
                             .selected_text(cur_zoom_option.name())
                             .width(60.0)
                             .show_ui(ui, |ui| {
@@ -862,6 +915,11 @@ impl Editor {
                 self.handle_grid_image_changed(wc, tileset);
             }
         }
+    }
+
+    pub fn reload_images(wc: &mut WindowContext, asset: &impl ImageCollection) {
+        asset.load_texture(wc.tex_man, wc.egui.ctx, TextureSlot::Opaque, true);
+        asset.load_texture(wc.tex_man, wc.egui.ctx, TextureSlot::Transparent, true);
     }
 
     fn show(&mut self, ui: &mut egui::Ui, wc: &mut WindowContext, dialogs: &mut Dialogs, tileset: &mut Tileset) {

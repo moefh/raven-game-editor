@@ -6,6 +6,7 @@ mod static_image_store;
 mod dynamic_image;
 mod image_pixels;
 mod colorset;
+mod color_histogram;
 pub mod colors;
 
 use egui::{Rect, Pos2};
@@ -35,6 +36,9 @@ pub use colorset::{
     ColorSet,
     ColorSetCollection,
     ColorSetSource,
+};
+pub use color_histogram::{
+    ColorHistogram,
 };
 
 use crate::data_store::DataAssetId;

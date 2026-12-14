@@ -29,7 +29,10 @@ use super::{
     SysDialogResponse,
     SpriteFrameFixer,
 };
-use super::dialogs::CreateColorsetDialog;
+use super::dialogs::{
+    CreateColorsetDialog,
+    SwapColorsDialog,
+};
 use super::widgets::{
     ColorPickerWidget,
     ColorPickerResponse,
@@ -43,6 +46,7 @@ use super::widgets::{
 use super::super::{
     menu_item,
     menu_item_no_image,
+    DialogResult,
 };
 
 use properties::PropertiesDialog;
@@ -147,6 +151,7 @@ struct Dialogs {
     export_selected_frames_dialog: ExportSelectedFramesDialog,
     manage_frame_collections_dialog: ManageFrameCollectionsDialog,
     create_colorset_dialog: CreateColorsetDialog,
+    swap_colors_dialog: SwapColorsDialog,
 }
 
 impl Dialogs {
@@ -161,6 +166,7 @@ impl Dialogs {
             export_selected_frames_dialog: ExportSelectedFramesDialog::new(),
             manage_frame_collections_dialog: ManageFrameCollectionsDialog::new(),
             create_colorset_dialog: CreateColorsetDialog::new(id),
+            swap_colors_dialog: SwapColorsDialog::new(id),
         }
     }
 
@@ -195,6 +201,16 @@ impl Dialogs {
         }
         if self.create_colorset_dialog.open && self.create_colorset_dialog.show(wc, sprite) {
             editor.color_picker.set_colorset(self.create_colorset_dialog.created_colorset_index);
+        }
+        if self.swap_colors_dialog.open && self.swap_colors_dialog.show(wc, sprite) == DialogResult::Yes {
+            if self.swap_colors_dialog.image_item.is_none() {
+                editor.image_editor.set_undo_target_for_all_items(sprite);
+                sprite.swap_colors_in_all_items(&self.swap_colors_dialog.swap_map);
+            } else {
+                editor.image_editor.set_undo_target(sprite);
+                sprite.swap_colors(editor.image_editor.get_selected_image(), &self.swap_colors_dialog.swap_map);
+            }
+            Editor::reload_images(wc, sprite);
         }
     }
 }
@@ -356,6 +372,25 @@ impl Editor {
                     }
                     if ui.add(menu_item(IMAGES.trash, " Remove frames...")).clicked() {
                         dialogs.rm_frames_dialog.set_open(wc, sprite, self.image_editor.get_selected_image());
+                    }
+                });
+
+                ui.menu_button("Tools", |ui| {
+                    if ui.add(menu_item_no_image(" Swap frame colors...")).clicked() {
+                        dialogs.swap_colors_dialog.set_open(
+                            wc,
+                            sprite,
+                            Some(self.image_editor.get_selected_image()),
+                            self.image_editor.get_selected_image(),
+                        );
+                    }
+                    if ui.add(menu_item_no_image(" Swap colors for all frames...")).clicked() {
+                        dialogs.swap_colors_dialog.set_open(
+                            wc,
+                            sprite,
+                            None,
+                            self.image_editor.get_selected_image(),
+                        );
                     }
                 });
             });

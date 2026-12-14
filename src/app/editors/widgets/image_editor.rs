@@ -268,6 +268,15 @@ impl<ImageAsset> ImageEditorWidget<ImageAsset> where ImageAsset: ImageCollection
         }
     }
 
+    pub fn set_undo_target_for_all_items(&mut self, image: &ImageAsset) {
+        let save_selected_image = self.selected_image;
+        for sel_image in 0..image.num_items() {
+            self.selected_image = sel_image;
+            self.set_undo_target(image);
+        }
+        self.selected_image = save_selected_image;
+    }
+
     pub fn clear_undo_history(&mut self) {
         self.undo_targets.clear();
         self.redo_targets.clear();

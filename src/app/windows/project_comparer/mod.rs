@@ -333,7 +333,7 @@ impl ProjectComparerDisplay {
         if let DiffDisplay::AssetType(asset_type) = self.diff_display &&
             let Some(diff_ref) = self.asset_display &&
             let Some(other_store) = &self.other_store {
-                egui::Panel::right("project_compare_asset_diff").resizable(false).exact_size(290.0).show(ui, |ui| {
+                egui::Panel::right("project_compare_asset_diff").resizable(false).exact_size(350.0).show(ui, |ui| {
                     let asset_diff_state = match asset_type {
                         DataAssetType::Tileset => { self.tileset_diff.show(ui, wc, &self.comparer, diff_ref, store, other_store) }
                         DataAssetType::Sprite => { self.sprite_diff.show(ui, wc, &self.comparer, diff_ref, store, other_store) }

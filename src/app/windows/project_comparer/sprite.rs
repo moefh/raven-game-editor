@@ -148,11 +148,10 @@ impl SpriteDiffWidget {
 
                 if self.scroll_to_top {
                     self.scroll_to_top = false;
-                    //table = table.scroll_to_row(0, Some(egui::Align::TOP));
                     table = table.vertical_scroll_offset(0.0);
                 }
 
-                table.auto_shrink(true)
+                table.auto_shrink(false)
                     .striped(true)
                     .scroll_bar_visibility(egui::scroll_area::ScrollBarVisibility::AlwaysVisible)
                     .min_scrolled_height(0.0)

@@ -361,7 +361,7 @@ impl AssetEditorBase {
         let frame = egui::Frame::popup(&wc.egui.ctx.global_style())
             .inner_margin(egui::Margin::ZERO)
             .fill(wc.egui.ctx.global_style().visuals.widgets.open.weak_bg_fill);
-        egui::Modal::new(id).frame(frame).show(wc.egui.ctx, |ui| {
+        egui::Modal::new(id).area(egui::Modal::default_area(id).movable(true)).frame(frame).show(wc.egui.ctx, |ui| {
             wc.sys_dialogs.block_ui(ui);
             ui.set_width(width);
             ui.with_layout(egui::Layout::top_down_justified(egui::Align::Center), |ui| {

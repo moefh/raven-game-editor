@@ -24,6 +24,12 @@ pub trait ImageCollection {
         &self.data()[first_item_pixel..first_item_pixel+num_item_pixels]
     }
 
+    fn item_data_mut(&mut self, item: u32) -> &mut [u8] {
+        let num_item_pixels = (self.width() * self.height()) as usize;
+        let first_item_pixel = item as usize * num_item_pixels;
+        &mut self.data_mut()[first_item_pixel..first_item_pixel+num_item_pixels]
+    }
+
     fn load_texture<'a>(&self, tex_man: &'a mut TextureManager, ctx: &egui::Context, slot: TextureSlot, force_load: bool)
                         -> &'a egui::TextureHandle {
         self.get_or_load_texture(tex_man, ctx, slot, force_load)
@@ -170,6 +176,22 @@ pub trait ImageCollection {
         self.set_width(new_width);
         self.set_height(new_height);
         self.set_num_items(new_num_items);
+    }
+
+    fn swap_colors_in_all_items(&mut self, swap_map: &[u8; 256]) {
+        for color in self.data_mut() {
+            if let Some(new_color) = swap_map.get(*color as usize) {
+                *color = *new_color;
+            }
+        }
+    }
+
+    fn swap_colors(&mut self, item: u32, swap_map: &[u8; 256]) {
+        for color in self.item_data_mut(item) {
+            if let Some(new_color) = swap_map.get(*color as usize) {
+                *color = *new_color;
+            }
+        }
     }
 
     fn flood_fill_scan(&mut self, item: u32, work: &mut VecDeque<(i32,i32)>, fill_over: u8,
