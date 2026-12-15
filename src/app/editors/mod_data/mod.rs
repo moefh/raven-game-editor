@@ -30,6 +30,7 @@ use super::widgets::{
     SfxTool,
     SfxEditorWidget,
     SfxEditorAction,
+    SoundVolumePopupWidget,
 };
 use super::super::{
     menu_item,
@@ -131,6 +132,7 @@ struct Editor {
     selected_sample: usize,
     selected_song_position: usize,
     sfx_editor: SfxEditorWidget,
+    volume_popup: SoundVolumePopupWidget,
     play_volume: f32,
     play_freq: f32,
 }
@@ -146,6 +148,7 @@ impl Editor {
             selected_sample: 0,
             selected_song_position: 0,
             sfx_editor: SfxEditorWidget::new(),
+            volume_popup: SoundVolumePopupWidget::new(egui::Id::unique(format!("editor_{}_snd_volume", asset_id))),
             play_volume: 0.5,
             play_freq: 11025.0,
         }
@@ -295,13 +298,13 @@ impl Editor {
                             ui.horizontal(|ui| {
                                 ui.add(egui::DragValue::new(&mut self.play_freq).speed(25.0).range(2000.0..=44100.0));
                                 ui.label("Hz");
-                                ui.add_space(5.0);
-                                if ui.button("▶ Play ").clicked() {
+                                let snd_vol_resp = ui.add(
+                                    egui::Button::image(if self.play_volume == 0.0 { IMAGES.sfx_disabled } else { IMAGES.sfx })
+                                ).on_hover_text("Volume");
+                                self.volume_popup.show(&snd_vol_resp, &mut self.play_volume);
+                                if ui.button("▶").on_hover_text("Play sample").clicked() {
                                     wc.sound_player.play_s16(sample_data, self.play_freq, self.play_volume);
                                 }
-                            });
-                            ui.add(egui::Slider::new(&mut self.play_volume, 0.0..=2.0)).on_hover_ui(|ui| {
-                                ui.label("Volume");
                             });
                         } else {
                             ui.label("Sound playback not available :(");

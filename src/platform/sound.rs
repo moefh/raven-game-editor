@@ -25,14 +25,6 @@ impl SoundPlayer {
         self.player.is_ok()
     }
 
-    pub fn is_enabled(&self) -> bool {
-        self.enabled
-    }
-
-    pub fn set_enabled(&mut self, enabled: bool) {
-        self.enabled = enabled;
-    }
-
     pub fn play_s16(&mut self, samples: &[i16], freq: f32, volume: f32) {
         if ! self.enabled { return; }
         if let Ok(player) = &mut self.player {

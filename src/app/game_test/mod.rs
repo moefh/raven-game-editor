@@ -218,16 +218,17 @@ pub enum GameAction {
 
 pub struct GameTest {
     pub room_id: Option<DataAssetId>,
+    pub sfx_volume: f32,
     pub state: GameState,
     pub player: Player,
     pub darkness: DarknessState,
     pub cutscene: CutsceneState,
     pub enemies: Vec<Enemy>,
     pub bullets: Vec<Bullet>,
-    pub frame_counter: u32,
+    pub fx_display: Vec<EffectDisplay>,
+    pub controller: Controller,
     pub gamepad_type: GameTestGamepadType,
-    fx_display: Vec<EffectDisplay>,
-    controller: Controller,
+    frame_counter: u32,
     hud: Hud,
     map_animation_step: u32,
     last_game_runner_step: u32,
@@ -243,11 +244,11 @@ impl GameTest {
 
     pub fn new() -> Self {
         GameTest {
-            required_assets_message: None,
-            frame_counter: 0,
-            hud: Hud::new(),
-            cutscene: CutsceneState::new(),
+            room_id: None,
+            sfx_volume: 1.0,
+            state: GameState::new(),
             darkness: DarknessState::new(),
+            cutscene: CutsceneState::new(),
             player: Player::new(),
             enemies: Vec::new(),
             bullets: Vec::new(),
@@ -255,10 +256,11 @@ impl GameTest {
             controller: Controller::new(),
             gamepad_type: GameTestGamepadType::Keyboard,
 
-            room_id: None,
+            required_assets_message: None,
+            frame_counter: 0,
+            hud: Hud::new(),
             map_animation_step: 0,
             last_game_runner_step: 0,
-            state: GameState::new(),
             loaded_this_frame: false,
         }
     }
@@ -390,7 +392,7 @@ impl GameTest {
                     wc.sound_player.play_s16(
                         &sfx.samples,
                         44100.0 * *pitch_shift as f32 / (1<<12) as f32,
-                        *volume as f32 / 256.0,
+                        *volume as f32 * self.sfx_volume / 256.0,
                     );
                 }
             }
@@ -465,7 +467,7 @@ impl GameTest {
                         wc.sound_player.play_s16(
                             &sfx.samples,
                             44100.0 * weapon.bullet.hit_sfx_pitch_shift as f32 / (1<<12) as f32,
-                            weapon.bullet.hit_sfx_volume as f32 / 256.0,
+                            weapon.bullet.hit_sfx_volume as f32 * self.sfx_volume / 256.0,
                         );
                     }
             }

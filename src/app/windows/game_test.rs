@@ -16,6 +16,9 @@ use super::super::{
     GameTest,
     GameTestGamepadType,
 };
+use super::super::editors::widgets::{
+    SoundVolumePopupWidget,
+};
 
 pub struct GameTestWindow {
     pub base: AppWindowBase,
@@ -54,12 +57,14 @@ impl GameTestWindow {
 }
 
 struct GameTestDisplay {
+    volume_popup: SoundVolumePopupWidget,
     sorted_room_ids: Vec<DataAssetId>,
 }
 
 impl GameTestDisplay {
     fn new() -> Self {
         GameTestDisplay {
+            volume_popup: SoundVolumePopupWidget::new(egui::Id::unique("game_test_sound_volume")),
             sorted_room_ids: Vec::new(),
         }
     }
@@ -121,9 +126,14 @@ impl GameTestDisplay {
 
                 if ui.add(
                     egui::Button::image(IMAGES.table)
-                ).on_hover_text("Open state").clicked() {
+                ).on_hover_text("Open game state").clicked() {
                     wc.editor_actions.push(EditorAction::OpenGameRunnerState{});
                 }
+
+                let snd_vol_resp = ui.add(
+                    egui::Button::image(if game_test.sfx_volume == 0.0 { IMAGES.sfx_disabled } else { IMAGES.sfx })
+                ).on_hover_text("Sound volume");
+                self.volume_popup.show(&snd_vol_resp, &mut game_test.sfx_volume);
 
                 ui.separator();
 

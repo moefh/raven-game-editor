@@ -21,6 +21,7 @@ mod font_view;
 mod tile_grid_editor;
 mod tile_picker_popup;
 mod image_organizer;
+mod sound_volume_popup;
 
 use egui::{Vec2, Rect, Pos2};
 
@@ -55,6 +56,7 @@ pub use font_view::{*};
 pub use tile_grid_editor::{*};
 pub use tile_picker_popup::{*};
 pub use image_organizer::{*};
+pub use sound_volume_popup::{*};
 
 #[derive(Clone, Copy, PartialEq)]
 pub enum WidgetZoom {
