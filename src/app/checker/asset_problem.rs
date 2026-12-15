@@ -23,6 +23,7 @@ impl MapLayer {
 pub enum AssetWarning {
     MapOpaqueTile { first_tile_x: u32, first_tile_y: u32, num_tiles: u32 },
     RoomRemoveEnemyWithInvalidEnemy { trigger_index: usize },
+    RoomSetEnemyStateWithInvalidEnemy { trigger_index: usize },
     WorldWithNoRegions,
     WorldRegionWithNoMaps { region_index: usize },
 }
@@ -37,6 +38,13 @@ impl AssetWarning {
                     first_tile_y,
                     num_tiles
                 ));
+            }
+
+            AssetWarning::RoomSetEnemyStateWithInvalidEnemy { trigger_index } => {
+                if let Some(room) = store.assets.rooms.get(&asset_id) &&
+                    let Some(trigger) = room.triggers.get(*trigger_index) {
+                        ui.label(format!("  -> set_enemy_state '{}' has invalid enemy id", trigger.name_id));
+                    }
             }
 
             AssetWarning::RoomRemoveEnemyWithInvalidEnemy { trigger_index } => {

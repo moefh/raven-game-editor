@@ -106,6 +106,18 @@ static TRIGGER_VALUE_TYPES: LazyLock<HashMap<String,ValueDefStruct>> = LazyLock:
             (String::from("deny_flag_id"), ValueDef::U16),
         ])),
 
+        (String::from("set_enemy_state"), ValueDefStruct::new(vec![
+            (String::from("enemy_num"), ValueDef::U16),
+            (String::from("direction"), ValueDef::U8),
+            (String::from("state"), ValueDef::U8),
+            (String::from("on_effect_id"), ValueDef::U16),
+        ])),
+
+        (String::from("remove_enemy"), ValueDefStruct::new(vec![
+            (String::from("enemy_num"), ValueDef::U16),
+            (String::from("on_effect_id"), ValueDef::U16),
+        ])),
+
         (String::from("wall_button"), ValueDefStruct::new(vec![
             (String::from("width"), ValueDef::U16),
             (String::from("height"), ValueDef::U16),
@@ -193,11 +205,6 @@ static TRIGGER_VALUE_TYPES: LazyLock<HashMap<String,ValueDefStruct>> = LazyLock:
         ])),
 
         (String::from("stop_mod"), ValueDefStruct::new(vec![
-            (String::from("on_effect_id"), ValueDef::U16),
-        ])),
-
-        (String::from("remove_enemy"), ValueDefStruct::new(vec![
-            (String::from("enemy_num"), ValueDef::U16),
             (String::from("on_effect_id"), ValueDef::U16),
         ])),
 
@@ -410,6 +417,23 @@ fn conv_trigger_enemy_spawn(data: &ValueStruct, project_data: &ProjectData) -> R
     })
 }
 
+fn conv_trigger_set_enemy_state(data: &ValueStruct, _project_data: &ProjectData) -> Result<RoomTriggerType> {
+    let direction = data.get_u8("direction")?;
+    Ok(RoomTriggerType::SetEnemyState {
+        enemy_num: data.get_u16("enemy_num")?,
+        direction: RoomEntityDirection::from(direction),
+        state: data.get_u8("state")?,
+        on_effect_id: data.get_u16("on_effect_id")?,
+    })
+}
+
+fn conv_trigger_remove_enemy(data: &ValueStruct, _project_data: &ProjectData) -> Result<RoomTriggerType> {
+    Ok(RoomTriggerType::RemoveEnemy {
+        enemy_num: data.get_u16("enemy_num")?,
+        on_effect_id: data.get_u16("on_effect_id")?,
+    })
+}
+
 fn conv_trigger_wall_button(data: &ValueStruct, _project_data: &ProjectData) -> Result<RoomTriggerType> {
     Ok(RoomTriggerType::WallButton {
         width: data.get_u16("width")?,
@@ -455,13 +479,6 @@ fn conv_trigger_change_tiles(data: &ValueStruct, _project_data: &ProjectData) ->
         map_index: data.get_u16("map_index")?,
         tile_change_index: data.get_u16("tile_change_index")?,
         map_layer: RoomTriggerMapLayer::from(data.get_u8("map_layer")?),
-        on_effect_id: data.get_u16("on_effect_id")?,
-    })
-}
-
-fn conv_trigger_remove_enemy(data: &ValueStruct, _project_data: &ProjectData) -> Result<RoomTriggerType> {
-    Ok(RoomTriggerType::RemoveEnemy {
-        enemy_num: data.get_u16("enemy_num")?,
         on_effect_id: data.get_u16("on_effect_id")?,
     })
 }
@@ -613,6 +630,10 @@ fn conv_trigger(trigger: &ValueStruct, name: String, project_data: &ProjectData)
         conv_trigger_player_spawn(type_data, project_data)?
     } else if RoomTriggerTypeIdent::EnemySpawn.matches_enum_ident(&trigger_type.name, prefix) {
         conv_trigger_enemy_spawn(type_data, project_data)?
+    } else if RoomTriggerTypeIdent::SetEnemyState.matches_enum_ident(&trigger_type.name, prefix) {
+        conv_trigger_set_enemy_state(type_data, project_data)?
+    } else if RoomTriggerTypeIdent::RemoveEnemy.matches_enum_ident(&trigger_type.name, prefix) {
+        conv_trigger_remove_enemy(type_data, project_data)?
     } else if RoomTriggerTypeIdent::WallButton.matches_enum_ident(&trigger_type.name, prefix) {
         conv_trigger_wall_button(type_data, project_data)?
     } else if RoomTriggerTypeIdent::DetectorButton.matches_enum_ident(&trigger_type.name, prefix) {
@@ -623,8 +644,6 @@ fn conv_trigger(trigger: &ValueStruct, name: String, project_data: &ProjectData)
         conv_trigger_disable_animation(type_data, project_data)?
     } else if RoomTriggerTypeIdent::ChangeTiles.matches_enum_ident(&trigger_type.name, prefix) {
         conv_trigger_change_tiles(type_data, project_data)?
-    } else if RoomTriggerTypeIdent::RemoveEnemy.matches_enum_ident(&trigger_type.name, prefix) {
-        conv_trigger_remove_enemy(type_data, project_data)?
     } else if RoomTriggerTypeIdent::PlayAnimation.matches_enum_ident(&trigger_type.name, prefix) {
         conv_trigger_play_animation(type_data, project_data)?
     } else if RoomTriggerTypeIdent::StopAnimation.matches_enum_ident(&trigger_type.name, prefix) {

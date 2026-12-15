@@ -322,6 +322,19 @@ impl GameState {
                     }
                 }
 
+                RoomTriggerType::SetEnemyState {
+                    enemy_num,
+                    direction,
+                    state,
+                    on_effect_id,
+                } if on_effect_id == effect_id => {
+                    for enemy in enemies.iter_mut() {
+                        if enemy.enemy_num == enemy_num {
+                            enemy.set_effect_state(direction, state, self, game_assets);
+                        }
+                    }
+                }
+
                 RoomTriggerType::RemoveEnemy {
                     enemy_num,
                     on_effect_id,

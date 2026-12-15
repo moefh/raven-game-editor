@@ -127,6 +127,9 @@ fn is_valid_enemy_num(room: &Room, check_enemy_num: u16) -> bool {
 
 fn check_room_enemies(room: &Room, _errors: &mut Vec<AssetError>, warn: &mut Vec<AssetWarning>) {
     for (trigger_index, trigger) in room.triggers.iter().enumerate() {
+        if let RoomTriggerType::SetEnemyState { enemy_num, .. } = trigger.trigger_type && ! is_valid_enemy_num(room, enemy_num) {
+            warn.push(AssetWarning::RoomSetEnemyStateWithInvalidEnemy { trigger_index });
+        }
         if let RoomTriggerType::RemoveEnemy { enemy_num, .. } = trigger.trigger_type && ! is_valid_enemy_num(room, enemy_num) {
             warn.push(AssetWarning::RoomRemoveEnemyWithInvalidEnemy { trigger_index });
         }
@@ -228,6 +231,12 @@ fn check_room_project_table_refs(
                 check_room_trigger_flag(req_flag_id, tables, trigger_index, errors);
                 check_room_trigger_flag(deny_flag_id, tables, trigger_index, errors);
             }
+            RoomTriggerType::SetEnemyState { on_effect_id, .. } => {
+                check_room_trigger_effect(on_effect_id, tables, trigger_index, errors);
+            }
+            RoomTriggerType::RemoveEnemy { on_effect_id, .. } => {
+                check_room_trigger_effect(on_effect_id, tables, trigger_index, errors);
+            }
             RoomTriggerType::Door { req_flag_id, .. } => {
                 check_room_trigger_flag(req_flag_id, tables, trigger_index, errors);
             }
@@ -262,9 +271,6 @@ fn check_room_project_table_refs(
                 check_room_trigger_effect(on_effect_id, tables, trigger_index, errors);
             }
             RoomTriggerType::ChangeTiles { on_effect_id, .. } => {
-                check_room_trigger_effect(on_effect_id, tables, trigger_index, errors);
-            }
-            RoomTriggerType::RemoveEnemy { on_effect_id, .. } => {
                 check_room_trigger_effect(on_effect_id, tables, trigger_index, errors);
             }
             RoomTriggerType::PlayAnimation { on_effect_id, set_effect_id, .. } => {

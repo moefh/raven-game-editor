@@ -10,10 +10,13 @@ pub enum EnemyType {
     Floater,
     WallClimber,
     Fallen,
+    Generic,
     Other(u16),
 }
 
 impl EnemyType {
+    pub const FIRST_OTHER: u16 = 7;
+
     pub fn value(self) -> u16 {
         match self {
             EnemyType::Walker => { 0 }
@@ -22,6 +25,7 @@ impl EnemyType {
             EnemyType::Floater => { 3 }
             EnemyType::WallClimber => { 4 }
             EnemyType::Fallen => { 5 }
+            EnemyType::Generic => { 6 }
             EnemyType::Other(n) => { n }
         }
     }
@@ -36,6 +40,7 @@ impl From<u16> for EnemyType {
             3 => { EnemyType::Floater }
             4 => { EnemyType::WallClimber }
             5 => { EnemyType::Fallen }
+            6 => { EnemyType::Generic }
             n => { EnemyType::Other(n) }
         }
     }

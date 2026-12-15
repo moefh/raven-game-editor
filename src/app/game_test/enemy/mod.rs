@@ -4,6 +4,7 @@ mod hopper;
 mod floater;
 mod fallen;
 mod wall_climber;
+mod generic;
 pub mod consts;
 
 use crate::data_store::{
@@ -34,6 +35,7 @@ use hopper::Hopper;
 use floater::Floater;
 use fallen::Fallen;
 use wall_climber::WallClimber;
+use generic::Generic;
 
 enum WalkResult {
     Free,
@@ -68,6 +70,26 @@ pub enum EnemyAnimLoop {
 }
 
 impl EnemyAnimLoop {
+    pub fn from_index(index: usize) -> Self {
+        match index {
+            0 => { EnemyAnimLoop::Stand }
+            1 => { EnemyAnimLoop::Run }
+            2 => { EnemyAnimLoop::ClimbUp }
+            3 => { EnemyAnimLoop::ClimbDown }
+            4 => { EnemyAnimLoop::Jump }
+            5 => { EnemyAnimLoop::Fall }
+            6 => { EnemyAnimLoop::Look }
+            7 => { EnemyAnimLoop::Blink }
+            8 => { EnemyAnimLoop::Splat }
+            9 => { EnemyAnimLoop::PrepJump }
+            10 => { EnemyAnimLoop::Explode }
+            11 => { EnemyAnimLoop::Float }
+            12 => { EnemyAnimLoop::Fallen }
+            13 => { EnemyAnimLoop::Die }
+            _ => { EnemyAnimLoop::Stand }
+        }
+    }
+
     pub fn index(self) -> usize {
         match self {
             EnemyAnimLoop::Stand => { 0 }
@@ -95,6 +117,7 @@ enum EnemyBehavior {
     Floater(Floater),
     Fallen(Fallen),
     WallClimber(WallClimber),
+    Generic(Generic),
     Unknown,
 }
 
@@ -102,18 +125,53 @@ impl EnemyBehavior {
     pub fn new(enemy_type: EnemyType, enemy: &mut EnemyInfo, game_assets: &GameAssets) -> Self {
         if let Some(anim) = enemy.anim.get_anim(game_assets.store) {
             match enemy_type {
-                EnemyType::Walker => { return EnemyBehavior::Walker(Walker::new(enemy, game_assets, anim)) }
-                EnemyType::Chiller => { return EnemyBehavior::Chiller(Chiller::new(enemy, game_assets, anim)) }
-                EnemyType::Hopper => { return EnemyBehavior::Hopper(Hopper::new(enemy, game_assets, anim)) }
-                EnemyType::Floater => { return EnemyBehavior::Floater(Floater::new(enemy, game_assets, anim)) }
-                EnemyType::Fallen => { return EnemyBehavior::Fallen(Fallen::new(enemy, game_assets, anim)) }
-                EnemyType::WallClimber => { return EnemyBehavior::WallClimber(WallClimber::new(enemy, game_assets, anim)) }
+                EnemyType::Walker => {
+                    return EnemyBehavior::Walker(Walker::new(enemy, game_assets, anim))
+                }
+                EnemyType::Chiller => {
+                    return EnemyBehavior::Chiller(Chiller::new(enemy, game_assets, anim))
+                }
+                EnemyType::Hopper => {
+                    return EnemyBehavior::Hopper(Hopper::new(enemy, game_assets, anim))
+                }
+                EnemyType::Floater => {
+                    return EnemyBehavior::Floater(Floater::new(enemy, game_assets, anim))
+                }
+                EnemyType::Fallen => {
+                    return EnemyBehavior::Fallen(Fallen::new(enemy, game_assets, anim))
+                }
+                EnemyType::WallClimber => {
+                    return EnemyBehavior::WallClimber(WallClimber::new(enemy, game_assets, anim))
+                }
+                EnemyType::Generic => {
+                    return EnemyBehavior::Generic(Generic::new(enemy, game_assets, anim))
+                }
                 EnemyType::Other(_) => {}
             }
         }
         enemy.anim_loop = EnemyAnimLoop::Stand;
         enemy.anim.reset();
         EnemyBehavior::Unknown
+    }
+
+    pub fn set_effect_state(
+        &mut self,
+        enemy: &mut EnemyInfo,
+        dir: RoomEntityDirection,
+        state: u8,
+        game_state: &mut GameState,
+        game_assets: &GameAssets,
+    ) {
+        match self {
+            EnemyBehavior::Walker(e)      => { e.set_effect_state(enemy, dir, state, game_state, game_assets); }
+            EnemyBehavior::Chiller(e)     => { e.set_effect_state(enemy, dir, state, game_state, game_assets); }
+            EnemyBehavior::Hopper(e)      => { e.set_effect_state(enemy, dir, state, game_state, game_assets); }
+            EnemyBehavior::Floater(e)     => { e.set_effect_state(enemy, dir, state, game_state, game_assets); }
+            EnemyBehavior::Fallen(e)      => { e.set_effect_state(enemy, dir, state, game_state, game_assets); }
+            EnemyBehavior::WallClimber(e) => { e.set_effect_state(enemy, dir, state, game_state, game_assets); }
+            EnemyBehavior::Generic(e)     => { e.set_effect_state(enemy, dir, state, game_state, game_assets); }
+            EnemyBehavior::Unknown => {}
+        }
     }
 
     pub fn tick(
@@ -125,12 +183,13 @@ impl EnemyBehavior {
         anim: &SpriteAnimation,
     ) {
         match self {
-            EnemyBehavior::Walker(walker) => { walker.update(enemy, player, game_state, game_assets, anim); }
-            EnemyBehavior::Chiller(chiller) => { chiller.update(enemy, player, game_state, game_assets, anim); }
-            EnemyBehavior::Hopper(hopper) => { hopper.update(enemy, player, game_state, game_assets, anim); }
-            EnemyBehavior::Floater(floater) => { floater.update(enemy, player, game_state, game_assets, anim); }
-            EnemyBehavior::Fallen(fallen) => { fallen.update(enemy, player, game_state, game_assets, anim); }
-            EnemyBehavior::WallClimber(wall_climber) => { wall_climber.update(enemy, player, game_state, game_assets, anim); }
+            EnemyBehavior::Walker(e)      => { e.update(enemy, player, game_state, game_assets, anim); }
+            EnemyBehavior::Chiller(e)     => { e.update(enemy, player, game_state, game_assets, anim); }
+            EnemyBehavior::Hopper(e)      => { e.update(enemy, player, game_state, game_assets, anim); }
+            EnemyBehavior::Floater(e)     => { e.update(enemy, player, game_state, game_assets, anim); }
+            EnemyBehavior::Fallen(e)      => { e.update(enemy, player, game_state, game_assets, anim); }
+            EnemyBehavior::WallClimber(e) => { e.update(enemy, player, game_state, game_assets, anim); }
+            EnemyBehavior::Generic(e)     => { e.update(enemy, player, game_state, game_assets, anim); }
             EnemyBehavior::Unknown => {}
         }
     }
@@ -334,6 +393,16 @@ impl Enemy {
                 self.info.damage_frames_left = 12;
             }
         }
+    }
+
+    pub fn set_effect_state(
+        &mut self,
+        direction: RoomEntityDirection,
+        state: u8,
+        game_state: &mut GameState,
+        game_assets: &GameAssets,
+    ) {
+        self.behavior.set_effect_state(&mut self.info, direction, state, game_state, game_assets);
     }
 
     pub fn tick_engine(

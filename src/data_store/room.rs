@@ -109,6 +109,16 @@ pub enum RoomTriggerType {
         req_flag_id: u16,
         deny_flag_id: u16,
     },
+    SetEnemyState {
+        enemy_num: u16,
+        direction: RoomEntityDirection,
+        state: u8,
+        on_effect_id: u16,
+    },
+    RemoveEnemy {
+        enemy_num: u16,
+        on_effect_id: u16,
+    },
     Door {
         dest_room_id: DataAssetId,
         dest_trigger_id: u16,
@@ -147,10 +157,6 @@ pub enum RoomTriggerType {
         map_index: u16,
         tile_change_index: u16,
         map_layer: RoomTriggerMapLayer,
-        on_effect_id: u16,
-    },
-    RemoveEnemy {
-        enemy_num: u16,
         on_effect_id: u16,
     },
     PlayCutscene {
@@ -440,13 +446,33 @@ impl super::HashedData for Room {
                     hasher.add_u16(req_flag_id);
                     hasher.add_u16(deny_flag_id);
                 }
+                RoomTriggerType::SetEnemyState {
+                    enemy_num,
+                    direction,
+                    state,
+                    on_effect_id,
+                } => {
+                    hasher.add_u8(3);
+                    hasher.add_u16(enemy_num);
+                    hasher.add_u8(direction.value());
+                    hasher.add_u8(state);
+                    hasher.add_u16(on_effect_id);
+                }
+                RoomTriggerType::RemoveEnemy {
+                    enemy_num,
+                    on_effect_id,
+                } => {
+                    hasher.add_u8(4);
+                    hasher.add_u16(enemy_num);
+                    hasher.add_u16(on_effect_id);
+                }
                 RoomTriggerType::Door {
                     dest_room_id,
                     dest_trigger_id,
                     req_flag_id,
                     deny_flag_id,
                 } => {
-                    hasher.add_u8(3);
+                    hasher.add_u8(5);
                     hasher.add_asset_id(dest_room_id);
                     hasher.add_u16(dest_trigger_id);
                     hasher.add_u16(req_flag_id);
@@ -462,7 +488,7 @@ impl super::HashedData for Room {
                     req_flag_id,
                     deny_flag_id,
                 } => {
-                    hasher.add_u8(5);
+                    hasher.add_u8(6);
                     hasher.add_u16(width);
                     hasher.add_u16(height);
                     hasher.add_u16(interact_prompt_id);
@@ -480,7 +506,7 @@ impl super::HashedData for Room {
                     req_flag_id,
                     deny_flag_id,
                 } => {
-                    hasher.add_u8(6);
+                    hasher.add_u8(7);
                     hasher.add_u16(width);
                     hasher.add_u16(height);
                     hasher.add_u16(set_effect_id);
@@ -493,7 +519,7 @@ impl super::HashedData for Room {
                     height,
                     on_effect_id,
                 } => {
-                    hasher.add_u8(7);
+                    hasher.add_u8(8);
                     hasher.add_u16(width);
                     hasher.add_u16(height);
                     hasher.add_u16(on_effect_id);
@@ -503,7 +529,7 @@ impl super::HashedData for Room {
                     height,
                     on_effect_id,
                 } => {
-                    hasher.add_u8(8);
+                    hasher.add_u8(9);
                     hasher.add_u16(width);
                     hasher.add_u16(height);
                     hasher.add_u16(on_effect_id);
@@ -514,18 +540,10 @@ impl super::HashedData for Room {
                     map_layer,
                     on_effect_id,
                 } => {
-                    hasher.add_u8(9);
+                    hasher.add_u8(10);
                     hasher.add_u16(map_index);
                     hasher.add_u16(tile_change_index);
                     hasher.add_u8(map_layer.value());
-                    hasher.add_u16(on_effect_id);
-                }
-                RoomTriggerType::RemoveEnemy {
-                    enemy_num,
-                    on_effect_id,
-                } => {
-                    hasher.add_u8(10);
-                    hasher.add_u16(enemy_num);
                     hasher.add_u16(on_effect_id);
                 }
                 RoomTriggerType::PlayAnimation {
@@ -743,13 +761,14 @@ pub enum RoomTriggerTypeIdent {
     Unknown,
     PlayerSpawn,
     EnemySpawn,
+    SetEnemyState,
+    RemoveEnemy,
     Door,
     WallButton,
     DetectorButton,
     UnblockTiles,
     DisableAnimation,
     ChangeTiles,
-    RemoveEnemy,
     PlayAnimation,
     StopAnimation,
     PlayCutscene,
@@ -773,12 +792,13 @@ impl RoomTriggerTypeIdent {
             RoomTriggerType::Door{..} => { RoomTriggerTypeIdent::Door }
             RoomTriggerType::PlayerSpawn{..} => { RoomTriggerTypeIdent::PlayerSpawn }
             RoomTriggerType::EnemySpawn{..} => { RoomTriggerTypeIdent::EnemySpawn }
+            RoomTriggerType::SetEnemyState{..} => { RoomTriggerTypeIdent::SetEnemyState }
+            RoomTriggerType::RemoveEnemy {..} => { RoomTriggerTypeIdent::RemoveEnemy }
             RoomTriggerType::WallButton {..} => { RoomTriggerTypeIdent::WallButton }
             RoomTriggerType::DetectorButton {..} => { RoomTriggerTypeIdent::DetectorButton }
             RoomTriggerType::UnblockTiles {..} => { RoomTriggerTypeIdent::UnblockTiles }
             RoomTriggerType::DisableAnimation {..} => { RoomTriggerTypeIdent::DisableAnimation }
             RoomTriggerType::ChangeTiles {..} => { RoomTriggerTypeIdent::ChangeTiles }
-            RoomTriggerType::RemoveEnemy {..} => { RoomTriggerTypeIdent::RemoveEnemy }
             RoomTriggerType::PlayAnimation {..} => { RoomTriggerTypeIdent::PlayAnimation }
             RoomTriggerType::StopAnimation {..} => { RoomTriggerTypeIdent::StopAnimation }
             RoomTriggerType::PlayCutscene {..} => { RoomTriggerTypeIdent::PlayCutscene }
@@ -802,12 +822,13 @@ impl RoomTriggerTypeIdent {
             RoomTriggerTypeIdent::Door => { "ROOM_TRIGGER_TYPE_DOOR" }
             RoomTriggerTypeIdent::PlayerSpawn => { "ROOM_TRIGGER_TYPE_PLAYER_SPAWN" }
             RoomTriggerTypeIdent::EnemySpawn => { "ROOM_TRIGGER_TYPE_ENEMY_SPAWN" }
+            RoomTriggerTypeIdent::SetEnemyState => { "ROOM_TRIGGER_TYPE_SET_ENEMY_STATE" }
+            RoomTriggerTypeIdent::RemoveEnemy => { "ROOM_TRIGGER_TYPE_REMOVE_ENEMY" }
             RoomTriggerTypeIdent::WallButton => { "ROOM_TRIGGER_TYPE_WALL_BUTTON" }
             RoomTriggerTypeIdent::DetectorButton => { "ROOM_TRIGGER_TYPE_DETECTOR_BUTTON" }
             RoomTriggerTypeIdent::UnblockTiles => { "ROOM_TRIGGER_TYPE_UNBLOCK_TILES" }
             RoomTriggerTypeIdent::DisableAnimation => { "ROOM_TRIGGER_TYPE_DISABLE_ANIMATION" }
             RoomTriggerTypeIdent::ChangeTiles => { "ROOM_TRIGGER_TYPE_CHANGE_TILES" }
-            RoomTriggerTypeIdent::RemoveEnemy => { "ROOM_TRIGGER_TYPE_REMOVE_ENEMY" }
             RoomTriggerTypeIdent::PlayAnimation => { "ROOM_TRIGGER_TYPE_PLAY_ANIMATION" }
             RoomTriggerTypeIdent::StopAnimation => { "ROOM_TRIGGER_TYPE_STOP_ANIMATION" }
             RoomTriggerTypeIdent::PlayCutscene => { "ROOM_TRIGGER_TYPE_PLAY_CUTSCENE" }

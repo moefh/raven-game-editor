@@ -238,6 +238,7 @@ impl TriggerRect {
             }
 
             RoomTriggerType::PlayCutscene {..} |
+            RoomTriggerType::SetEnemyState {..} |
             RoomTriggerType::RemoveEnemy {..} |
             RoomTriggerType::PlaySfx {..} |
             RoomTriggerType::StopSfx {..} |
@@ -287,6 +288,7 @@ impl TriggerRect {
             RoomTriggerType::Door {..} |
             RoomTriggerType::EnemySpawn {..} |
             RoomTriggerType::PlayerSpawn {..} |
+            RoomTriggerType::SetEnemyState {..} |
             RoomTriggerType::RemoveEnemy {..} |
             RoomTriggerType::PlayAnimation {..} |
             RoomTriggerType::StopAnimation {..} |
@@ -764,6 +766,7 @@ impl RoomEditorWidget {
             EnemyType::Floater => { animation.loops.iter().find(|aloop| aloop.name_id == "float") }
             EnemyType::WallClimber => { animation.loops.iter().find(|aloop| aloop.name_id == "stand") }
             EnemyType::Fallen => { animation.loops.iter().find(|aloop| aloop.name_id == "sprawl") }
+            EnemyType::Generic => { animation.loops.first() }
             EnemyType::Other(_) => { animation.loops.first() }
         };
         aloop

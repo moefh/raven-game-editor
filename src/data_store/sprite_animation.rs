@@ -41,7 +41,7 @@ impl SpriteAnimation {
         SpriteAnimation {
             asset: super::DataAsset::new(super::DataAssetType::SpriteAnimation, id, name),
             sprite_id,
-            clip_rect: super::Rect::new(0, 0, 0, 0),
+            clip_rect: super::Rect::new(0, 0, 1, 1),
             foot_overlap: 0,
             loops,
         }

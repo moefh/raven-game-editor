@@ -99,6 +99,7 @@ fn get_trigger_image(trigger: &RoomTrigger) -> egui::ImageSource<'static> {
         RoomTriggerType::Door {..} => { IMAGES.room }
         RoomTriggerType::PlayerSpawn {..} => { IMAGES.player_char }
         RoomTriggerType::EnemySpawn {..} => { IMAGES.enemy }
+        RoomTriggerType::SetEnemyState {..} => { IMAGES.enemy }
         RoomTriggerType::RemoveEnemy {..} => { IMAGES.enemy }
         RoomTriggerType::WallButton {..} => { IMAGES.switch }
         RoomTriggerType::DetectorButton {..} => { IMAGES.switch }
@@ -933,6 +934,42 @@ impl Editor {
                 ui.end_row();
             }
 
+            RoomTriggerType::SetEnemyState {
+                enemy_num,
+                direction,
+                state,
+                on_effect_id,
+            } => {
+                ui.label("On Effect:");
+                self.data_table_editor.show_effect_id_editor(ui, "set_enemy_state_on_effect_id", on_effect_id, assets.tables);
+                ui.end_row();
+
+                ui.label("Enemy Num:");
+                ui.add(egui::DragValue::new(enemy_num).speed(1.0).range(0..=u16::MAX));
+                ui.end_row();
+
+                ui.label("Dir:");
+                self.show_direction_editor(ui, "set_enemy_state_direction", direction);
+                ui.end_row();
+
+                ui.label("State:");
+                ui.add(egui::DragValue::new(state).speed(1.0).range(0..=u8::MAX));
+                ui.end_row();
+            }
+
+            RoomTriggerType::RemoveEnemy {
+                enemy_num,
+                on_effect_id,
+            } => {
+                ui.label("On Effect:");
+                self.data_table_editor.show_effect_id_editor(ui, "remove_enemy_on_effect_id", on_effect_id, assets.tables);
+                ui.end_row();
+
+                ui.label("Enemy Num:");
+                ui.add(egui::DragValue::new(enemy_num).speed(1.0).range(0..=u16::MAX));
+                ui.end_row();
+            }
+
             RoomTriggerType::Door {
                 dest_room_id,
                 dest_trigger_id,
@@ -1104,19 +1141,6 @@ impl Editor {
 
                 ui.label("Layer:");
                 self.show_map_layer_editor(ui, "change_tiles_map_layer", map_layer);
-                ui.end_row();
-            }
-
-            RoomTriggerType::RemoveEnemy {
-                enemy_num,
-                on_effect_id,
-            } => {
-                ui.label("On Effect:");
-                self.data_table_editor.show_effect_id_editor(ui, "remove_enemy_on_effect_id", on_effect_id, assets.tables);
-                ui.end_row();
-
-                ui.label("Enemy Num:");
-                ui.add(egui::DragValue::new(enemy_num).speed(1.0).range(0..=u16::MAX));
                 ui.end_row();
             }
 

@@ -10,6 +10,7 @@ pub enum EnemyTypeSel {
     Floater,
     WallClimber,
     Fallen,
+    Generic,
     Other,
 }
 
@@ -22,6 +23,7 @@ impl EnemyTypeSel {
             EnemyTypeSel::Floater,
             EnemyTypeSel::WallClimber,
             EnemyTypeSel::Fallen,
+            EnemyTypeSel::Generic,
             EnemyTypeSel::Other,
         ].into_iter()
     }
@@ -34,6 +36,7 @@ impl EnemyTypeSel {
             EnemyTypeSel::Floater => { "floater" }
             EnemyTypeSel::WallClimber => { "wall climber" }
             EnemyTypeSel::Fallen => { "fallen" }
+            EnemyTypeSel::Generic => { "generic" }
             EnemyTypeSel::Other => { "other..." }
         }
     }
@@ -48,6 +51,7 @@ impl From<EnemyType> for EnemyTypeSel {
             EnemyType::Floater => { EnemyTypeSel::Floater }
             EnemyType::WallClimber => { EnemyTypeSel::WallClimber }
             EnemyType::Fallen => { EnemyTypeSel::Fallen }
+            EnemyType::Generic => { EnemyTypeSel::Generic }
             EnemyType::Other(_) => { EnemyTypeSel::Other }
         }
     }
@@ -62,7 +66,8 @@ impl From<EnemyTypeSel> for EnemyType {
             EnemyTypeSel::Floater => { EnemyType::Floater }
             EnemyTypeSel::WallClimber => { EnemyType::WallClimber }
             EnemyTypeSel::Fallen => { EnemyType::Fallen }
-            EnemyTypeSel::Other => { EnemyType::Other(4) }
+            EnemyTypeSel::Generic => { EnemyType::Generic }
+            EnemyTypeSel::Other => { EnemyType::Other(EnemyType::FIRST_OTHER) }
         }
     }
 }

@@ -326,12 +326,6 @@ pub fn fix_after_data_table_item_removed(
                 } => {
                     fix_removed_effect(on_effect_id, data_table_ref, index);
                 }
-                RoomTriggerType::RemoveEnemy {
-                    on_effect_id,
-                    enemy_num: _,
-                } => {
-                    fix_removed_effect(on_effect_id, data_table_ref, index);
-                }
                 RoomTriggerType::PlayAnimation {
                     on_effect_id,
                     set_effect_id,
@@ -457,6 +451,20 @@ pub fn fix_after_data_table_item_removed(
                     fix_removed_effect(on_effect_id, data_table_ref, index);
                     fix_removed_flag(req_flag_id, data_table_ref, index);
                     fix_removed_flag(deny_flag_id, data_table_ref, index);
+                }
+                RoomTriggerType::SetEnemyState {
+                    on_effect_id,
+                    enemy_num: _,
+                    direction: _,
+                    state: _,
+                } => {
+                    fix_removed_effect(on_effect_id, data_table_ref, index);
+                }
+                RoomTriggerType::RemoveEnemy {
+                    on_effect_id,
+                    enemy_num: _,
+                } => {
+                    fix_removed_effect(on_effect_id, data_table_ref, index);
                 }
                 RoomTriggerType::SetEffect {
                     set_effect_id,

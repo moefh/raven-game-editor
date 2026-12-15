@@ -297,6 +297,10 @@ impl GameTest {
         self.room_id = None;
     }
 
+    pub fn activate_effect(&mut self, effect_id: u16) {
+        self.state.actions.push(GameAction::ActivateEffect { effect_id });
+    }
+
     // ================================================
     // === ENGINE
     // ================================================

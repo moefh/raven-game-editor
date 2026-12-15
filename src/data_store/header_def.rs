@@ -185,12 +185,13 @@ enum $<PREFIX>_ROOM_TRIGGER_TYPE {
    $<PREFIX>_ROOM_TRIGGER_TYPE_DOOR,
    $<PREFIX>_ROOM_TRIGGER_TYPE_PLAYER_SPAWN,
    $<PREFIX>_ROOM_TRIGGER_TYPE_ENEMY_SPAWN,
+   $<PREFIX>_ROOM_TRIGGER_TYPE_SET_ENEMY_STATE,
+   $<PREFIX>_ROOM_TRIGGER_TYPE_REMOVE_ENEMY,
    $<PREFIX>_ROOM_TRIGGER_TYPE_WALL_BUTTON,
    $<PREFIX>_ROOM_TRIGGER_TYPE_DETECTOR_BUTTON,
    $<PREFIX>_ROOM_TRIGGER_TYPE_UNBLOCK_TILES,
    $<PREFIX>_ROOM_TRIGGER_TYPE_DISABLE_ANIMATION,
    $<PREFIX>_ROOM_TRIGGER_TYPE_CHANGE_TILES,
-   $<PREFIX>_ROOM_TRIGGER_TYPE_REMOVE_ENEMY,
    $<PREFIX>_ROOM_TRIGGER_TYPE_PLAY_ANIMATION,
    $<PREFIX>_ROOM_TRIGGER_TYPE_STOP_ANIMATION,
    $<PREFIX>_ROOM_TRIGGER_TYPE_PLAY_CUTSCENE,
@@ -202,7 +203,6 @@ enum $<PREFIX>_ROOM_TRIGGER_TYPE {
    $<PREFIX>_ROOM_TRIGGER_TYPE_GET_UPGRADE,
    $<PREFIX>_ROOM_TRIGGER_TYPE_GET_COLLECTABLE,
    $<PREFIX>_ROOM_TRIGGER_TYPE_GET_PICKUP,
-   $<PREFIX>_ROOM_TRIGGER_TYPE_ON_LOAD_ROOM,
    $<PREFIX>_ROOM_TRIGGER_TYPE_SET_EFFECT,
    $<PREFIX>_ROOM_TRIGGER_TYPE_SET_FLAG,
    $<PREFIX>_ROOM_TRIGGER_TYPE_SAVE_GAME,
@@ -299,6 +299,16 @@ struct $<PREFIX>_ROOM_TRIGGER_INFO {
             uint16_t deny_flag_id;
         } enemy_spawn;
         struct {
+            uint16_t enemy_num;
+            uint8_t direction;
+            uint8_t state;
+            uint16_t on_effect_id;
+        } set_enemy_state;
+        struct {
+            uint16_t enemy_num;
+            uint16_t on_effect_id;
+        } remove_enemy;
+        struct {
             uint16_t width;
             uint16_t height;
             uint16_t interact_prompt_id;
@@ -332,10 +342,6 @@ struct $<PREFIX>_ROOM_TRIGGER_INFO {
             uint8_t map_layer;
             uint16_t on_effect_id;
         } change_tiles;
-        struct {
-            uint16_t enemy_num;
-            uint16_t on_effect_id;
-        } remove_enemy;
         struct {
             uint16_t anim_index;  // $<prefix>_sprite_animations[]
             uint16_t anim_num;

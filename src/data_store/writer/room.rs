@@ -116,6 +116,30 @@ fn write_room_triggers(writer: &ProjectDataWriter, room: &Room, name_id: &str) -
                     )
                 );
             }
+            RoomTriggerType::SetEnemyState {
+                enemy_num,
+                direction,
+                state,
+                on_effect_id,
+            } => {
+                writer.write(format!(
+                    "    .set_enemy_state = {{ {}, {}, {}, {} }}\n",
+                    enemy_num,
+                    direction.value(),
+                    state,
+                    on_effect_id,
+                ));
+            }
+            RoomTriggerType::RemoveEnemy {
+                enemy_num,
+                on_effect_id,
+            } => {
+                writer.write(format!(
+                    "    .remove_enemy = {{ {}, {} }}\n",
+                    enemy_num,
+                    on_effect_id,
+                ));
+            }
             RoomTriggerType::WallButton {
                 width,
                 height,
@@ -192,16 +216,6 @@ fn write_room_triggers(writer: &ProjectDataWriter, room: &Room, name_id: &str) -
                     tile_change_index,
                     map_layer.value(),
                     on_effect_id
-                ));
-            }
-            RoomTriggerType::RemoveEnemy {
-                enemy_num,
-                on_effect_id,
-            } => {
-                writer.write(format!(
-                    "    .remove_enemy = {{ {}, {} }}\n",
-                    enemy_num,
-                    on_effect_id,
                 ));
             }
             RoomTriggerType::PlayAnimation {

@@ -1,5 +1,6 @@
 use crate::data_store::{
     SpriteAnimation,
+    RoomEntityDirection,
 };
 
 use super::{
@@ -74,6 +75,16 @@ impl Hopper {
         self.state = state;
         self.wait = wait;
         enemy.anim.frame = 0;
+    }
+
+    pub fn set_effect_state(
+        &mut self,
+        _enemy: &mut EnemyInfo,
+        _dir: RoomEntityDirection,
+        _state: u8,
+        _game_state: &mut GameState,
+        _game_assets: &GameAssets,
+    ) {
     }
 
     pub fn update(

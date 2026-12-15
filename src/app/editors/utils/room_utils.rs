@@ -80,7 +80,6 @@ pub enum RoomTriggerTypeSel {
     UnblockTiles,
     DisableAnimation,
     ChangeTiles,
-    RemoveEnemy,
     PlayAnimation,
     StopAnimation,
     PlaySfx,
@@ -94,6 +93,8 @@ pub enum RoomTriggerTypeSel {
     Door,
     PlayerSpawn,
     EnemySpawn,
+    SetEnemyState,
+    RemoveEnemy,
     PlayCutscene,
 }
 
@@ -106,12 +107,13 @@ impl RoomTriggerTypeSel {
             RoomTriggerTypeSel::SetFlag,
             RoomTriggerTypeSel::PlayerSpawn,
             RoomTriggerTypeSel::EnemySpawn,
+            RoomTriggerTypeSel::SetEnemyState,
+            RoomTriggerTypeSel::RemoveEnemy,
             RoomTriggerTypeSel::WallButton,
             RoomTriggerTypeSel::DetectorButton,
             RoomTriggerTypeSel::UnblockTiles,
             RoomTriggerTypeSel::DisableAnimation,
             RoomTriggerTypeSel::ChangeTiles,
-            RoomTriggerTypeSel::RemoveEnemy,
             RoomTriggerTypeSel::PlayAnimation,
             RoomTriggerTypeSel::StopAnimation,
             RoomTriggerTypeSel::PlayCutscene,
@@ -133,12 +135,13 @@ impl RoomTriggerTypeSel {
             RoomTriggerType::Door { .. } => { RoomTriggerTypeSel::Door }
             RoomTriggerType::PlayerSpawn { .. } => { RoomTriggerTypeSel::PlayerSpawn }
             RoomTriggerType::EnemySpawn { .. } => { RoomTriggerTypeSel::EnemySpawn }
+            RoomTriggerType::SetEnemyState {..} => { RoomTriggerTypeSel::SetEnemyState }
+            RoomTriggerType::RemoveEnemy {..} => { RoomTriggerTypeSel::RemoveEnemy }
             RoomTriggerType::WallButton {..} => { RoomTriggerTypeSel::WallButton }
             RoomTriggerType::DetectorButton {..} => { RoomTriggerTypeSel::DetectorButton }
             RoomTriggerType::UnblockTiles {..} => { RoomTriggerTypeSel::UnblockTiles }
             RoomTriggerType::DisableAnimation {..} => { RoomTriggerTypeSel::DisableAnimation }
             RoomTriggerType::ChangeTiles {..} => { RoomTriggerTypeSel::ChangeTiles }
-            RoomTriggerType::RemoveEnemy {..} => { RoomTriggerTypeSel::RemoveEnemy }
             RoomTriggerType::PlayAnimation {..} => { RoomTriggerTypeSel::PlayAnimation }
             RoomTriggerType::StopAnimation {..} => { RoomTriggerTypeSel::StopAnimation }
             RoomTriggerType::PlayCutscene {..} => { RoomTriggerTypeSel::PlayCutscene }
@@ -191,6 +194,22 @@ impl RoomTriggerTypeSel {
                 } else {
                     false
                 }
+            }
+            RoomTriggerTypeSel::SetEnemyState if ! matches!(trigger_type, RoomTriggerType::SetEnemyState {..}) => {
+                *trigger_type = RoomTriggerType::SetEnemyState {
+                    enemy_num: 0,
+                    direction: RoomEntityDirection::Right,
+                    state: 0,
+                    on_effect_id: u16::MAX,
+                };
+                true
+            }
+            RoomTriggerTypeSel::RemoveEnemy if ! matches!(trigger_type, RoomTriggerType::RemoveEnemy {..}) => {
+                *trigger_type = RoomTriggerType::RemoveEnemy {
+                    enemy_num: 0,
+                    on_effect_id: u16::MAX,
+                };
+                true
             }
             RoomTriggerTypeSel::Door if ! matches!(trigger_type, RoomTriggerType::Door {..}) => {
                 if let Some(room_id) = asset_ids.rooms.get_first() {
@@ -250,13 +269,6 @@ impl RoomTriggerTypeSel {
                     map_index: 0,
                     tile_change_index: 0,
                     map_layer: RoomTriggerMapLayer::Background2,
-                    on_effect_id: u16::MAX,
-                };
-                true
-            }
-            RoomTriggerTypeSel::RemoveEnemy if ! matches!(trigger_type, RoomTriggerType::RemoveEnemy {..}) => {
-                *trigger_type = RoomTriggerType::RemoveEnemy {
-                    enemy_num: 0,
                     on_effect_id: u16::MAX,
                 };
                 true
@@ -409,12 +421,13 @@ impl RoomTriggerTypeSel {
             RoomTriggerTypeSel::SetFlag => { "set flag" }
             RoomTriggerTypeSel::PlayerSpawn => { "player spawn" }
             RoomTriggerTypeSel::EnemySpawn => { "enemy spawn" }
+            RoomTriggerTypeSel::SetEnemyState => { "set enemy state" }
+            RoomTriggerTypeSel::RemoveEnemy => { "remove enemy" }
             RoomTriggerTypeSel::WallButton => { "wall button" }
             RoomTriggerTypeSel::DetectorButton => { "detector button" }
             RoomTriggerTypeSel::UnblockTiles => { "unblock tiles" }
             RoomTriggerTypeSel::DisableAnimation => { "disable tile animation" }
             RoomTriggerTypeSel::ChangeTiles => { "change tiles" }
-            RoomTriggerTypeSel::RemoveEnemy => { "remove enemy" }
             RoomTriggerTypeSel::PlayAnimation => { "play animation" }
             RoomTriggerTypeSel::StopAnimation => { "stop animation" }
             RoomTriggerTypeSel::PlayCutscene => { "play cutscene" }

@@ -58,6 +58,7 @@ enum StateTab {
     Effects,
     Collectables,
     Upgrades,
+    ModEvents,
 }
 
 impl StateTab {
@@ -67,19 +68,22 @@ impl StateTab {
             StateTab::Effects => { "Effects" }
             StateTab::Collectables => { "Collectables" }
             StateTab::Upgrades => { "Upgrades" }
+            StateTab::ModEvents => { "MOD" }
         }
     }
 }
 
 struct GameTestStateDisplay {
     id_grid_info: String,
+    id_grid_mod_events: String,
     selected_tab: StateTab,
 }
 
 impl GameTestStateDisplay {
     pub fn new() -> Self {
         GameTestStateDisplay {
-            id_grid_info: String::from("game_test_state_panel_info_grid"),
+            id_grid_info: String::from("game_test_state_grid_panel_info"),
+            id_grid_mod_events: String::from("game_test_state_grid_panel_mod_events"),
             selected_tab: StateTab::Info,
         }
     }
@@ -166,6 +170,28 @@ impl GameTestStateDisplay {
         });
     }
 
+    fn show_mod_events(&mut self, ui: &mut egui::Ui, _wc: &mut WindowContext, store: &mut DataStore, game_test: &mut GameTest) {
+        egui::CentralPanel::default().show(ui, |ui| {
+            ui.label("Activate effect for MOD event:");
+            egui::Grid::new(&self.id_grid_mod_events)
+                .num_columns(4)
+                .spacing([1.0, 1.0])
+                .show(ui, |ui| {
+                    for (index, &effect_id) in store.game_info.mod_event_effect_ids.iter().enumerate() {
+                        if ui.add_enabled(
+                            effect_id != 0xffff,
+                            egui::Button::new(format!("{:02x}", index))
+                        ).clicked() {
+                            game_test.activate_effect(effect_id);
+                        }
+                        if index % 4 == 3 {
+                            ui.end_row();
+                        }
+                    }
+                });
+        });
+    }
+
     pub fn show(&mut self, ui: &mut egui::Ui, wc: &mut WindowContext, store: &mut DataStore, game_test: &mut GameTest) {
         egui::Panel::top("game_state_toolbar").show(ui, |ui| {
             ui.add_space(2.0);
@@ -175,6 +201,7 @@ impl GameTestStateDisplay {
                     StateTab::Effects,
                     StateTab::Collectables,
                     StateTab::Upgrades,
+                    StateTab::ModEvents,
                 ] {
                     if ui.selectable_label(self.selected_tab == tab, tab.name()).clicked() {
                         self.selected_tab = tab;
@@ -188,6 +215,7 @@ impl GameTestStateDisplay {
             StateTab::Effects => { self.show_effects(ui, wc, store, game_test); }
             StateTab::Collectables => { self.show_collectables(ui, wc, store, game_test); }
             StateTab::Upgrades => { self.show_upgrades(ui, wc, store, game_test); }
+            StateTab::ModEvents => { self.show_mod_events(ui, wc, store, game_test); }
         }
     }
 }

@@ -512,6 +512,7 @@ impl DataAssetCollection {
                     RoomTriggerType::UnblockTiles {..} |
                     RoomTriggerType::DisableAnimation {..} |
                     RoomTriggerType::ChangeTiles {..} |
+                    RoomTriggerType::SetEnemyState {..} |
                     RoomTriggerType::RemoveEnemy {..} |
                     RoomTriggerType::PlayCutscene {..} |
                     RoomTriggerType::StopAnimation {..} |
