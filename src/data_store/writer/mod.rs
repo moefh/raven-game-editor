@@ -518,6 +518,10 @@ impl<'a> ProjectDataWriter<'a> {
         self.write("// ================================================================\n");
         self.write("\n");
 
+        let title_mod_data_ident = self.ident.get_asset_ident_or_none(
+            DataAssetType::ModData,
+            self.store.game_info.title_mod_data_id,
+        )?;
         let player_char_ident = self.ident.get_asset_ident_or_none(
             DataAssetType::PlayerChar,
             self.store.game_info.player_char_id,
@@ -536,6 +540,7 @@ impl<'a> ProjectDataWriter<'a> {
         self.write_game_value("GAME_LOAD_ROOM_EFFECT_ID", self.store.game_info.load_room_effect_id)?;
         self.write_game_value_array("GAME_MOD_EVENT_EFFECT_IDS", &self.store.game_info.mod_event_effect_ids)?;
 
+        self.write_game_value("GAME_START_TITLE_MOD_DATA_ID", &title_mod_data_ident)?;
         self.write_game_value("GAME_START_PLAYER_CHAR_ID", &player_char_ident)?;
         self.write_game_value("GAME_START_WORLD_ID", &start_world_ident)?;
         self.write_game_value("GAME_START_ROOM_ID", &start_room_ident)?;

@@ -75,6 +75,7 @@ struct Editor {
     mod_effect_combo_ids: [String; 16],
     selected_tab: EditorTab,
     data_table_item_editor: DataTableItemEditor,
+    sorted_mod_data_ids: Vec<DataAssetId>,
     sorted_player_char_ids: Vec<DataAssetId>,
     sorted_world_ids: Vec<DataAssetId>,
     sorted_room_ids: Vec<DataAssetId>,
@@ -93,6 +94,7 @@ impl Editor {
             mod_effect_combo_ids: std::array::from_fn(|i| format!("project_prop_mod_event_effect_id_{}", i)),
             selected_tab: EditorTab::Data,
             data_table_item_editor: DataTableItemEditor::new(),
+            sorted_mod_data_ids: Vec::new(),
             sorted_player_char_ids: Vec::new(),
             sorted_world_ids: Vec::new(),
             sorted_room_ids: Vec::new(),
@@ -104,6 +106,7 @@ impl Editor {
     }
 
     fn clear_sorted_ids(&mut self) {
+        self.sorted_mod_data_ids.clear();
         self.sorted_player_char_ids.clear();
         self.sorted_world_ids.clear();
         self.sorted_room_ids.clear();
@@ -112,12 +115,17 @@ impl Editor {
     fn sort_ids(&mut self, store: &DataStore) {
         self.data_table_item_editor.sort_indices(&store.tables);
 
-        if self.sorted_player_char_ids.len() != store.asset_ids.player_chars.len() ||
+        if self.sorted_mod_data_ids.len() != store.asset_ids.mods.len() ||
+            self.sorted_player_char_ids.len() != store.asset_ids.player_chars.len() ||
             self.sorted_world_ids.len() != store.asset_ids.worlds.len() ||
             self.sorted_room_ids.len() != store.asset_ids.rooms.len() {
                 self.clear_sorted_ids();
             }
 
+        if self.sorted_mod_data_ids.is_empty() {
+            store.asset_ids.mods.copy_to(&mut self.sorted_mod_data_ids);
+            data_store::utils::sort_asset_ids_by_name(&mut self.sorted_mod_data_ids, &store.assets.mods);
+        }
         if self.sorted_player_char_ids.is_empty() {
             store.asset_ids.player_chars.copy_to(&mut self.sorted_player_char_ids);
             data_store::utils::sort_asset_ids_by_name(&mut self.sorted_player_char_ids, &store.assets.player_chars);
@@ -204,13 +212,23 @@ impl Editor {
             .num_columns(2)
             .spacing([8.0, 2.0])
             .show(ui, |ui| {
+                ui.label("Title MOD:");
+                Self::show_optional_asset_id_editor(
+                    ui,
+                    "project_prop_title_mod_data_id",
+                    &store.assets.mods,
+                    &self.sorted_mod_data_ids,
+                    &mut store.game_info.title_mod_data_id,
+                );
+                ui.end_row();
+
                 ui.label("Player Character:");
                 Self::show_optional_asset_id_editor(
                     ui,
                     "project_prop_player_char_id",
                     &store.assets.player_chars,
                     &self.sorted_player_char_ids,
-                    &mut store.game_info.player_char_id
+                    &mut store.game_info.player_char_id,
                 );
                 ui.end_row();
 
@@ -220,7 +238,7 @@ impl Editor {
                     "project_prop_start_world_id",
                     &store.assets.worlds,
                     &self.sorted_world_ids,
-                    &mut store.game_info.start_world_id
+                    &mut store.game_info.start_world_id,
                 );
                 ui.end_row();
 
@@ -230,7 +248,7 @@ impl Editor {
                     "project_prop_start_room_id",
                     &store.assets.rooms,
                     &self.sorted_room_ids,
-                    &mut store.game_info.start_room_id
+                    &mut store.game_info.start_room_id,
                 );
                 ui.end_row();
             });

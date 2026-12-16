@@ -703,6 +703,7 @@ impl DataStoreTables {
 pub struct DataStoreGameInfo {
     pub load_room_effect_id: u16,
     pub mod_event_effect_ids: [u16; 16],
+    pub title_mod_data_id: Option<DataAssetId>,
     pub player_char_id: Option<DataAssetId>,
     pub start_world_id: Option<DataAssetId>,
     pub start_room_id: Option<DataAssetId>,
@@ -714,6 +715,7 @@ impl DataStoreGameInfo {
         DataStoreGameInfo {
             load_room_effect_id: u16::MAX,
             mod_event_effect_ids: [u16::MAX; 16],
+            title_mod_data_id: None,
             player_char_id: None,
             start_world_id: None,
             start_room_id: None,
@@ -722,7 +724,8 @@ impl DataStoreGameInfo {
     }
 
     fn depends_on_asset(&self, id: DataAssetId) -> bool {
-        self.player_char_id.is_some_and(|asset_id| asset_id == id) ||
+        self.title_mod_data_id.is_some_and(|asset_id| asset_id == id) ||
+            self.player_char_id.is_some_and(|asset_id| asset_id == id) ||
             self.start_world_id.is_some_and(|asset_id| asset_id == id) ||
             self.start_room_id.is_some_and(|asset_id| asset_id == id)
     }
