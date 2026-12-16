@@ -88,7 +88,7 @@ impl ModDataEditor {
     pub fn show(&mut self, wc: &mut WindowContext, mod_data: &mut ModData) {
         self.dialogs.show(wc, &mut self.editor, mod_data);
 
-        self.base.show_window(wc, mod_data, [610.0, 380.0], [610.0, 400.0], |ui, wc, mod_data, base| {
+        self.base.show_window(wc, mod_data, [720.0, 380.0], [720.0, 400.0], |ui, wc, mod_data, base| {
             Self::show_footer(ui, wc, mod_data, base);
             self.editor.show(ui, wc, &mut self.dialogs, mod_data);
         });
@@ -475,7 +475,7 @@ impl Editor {
             let stroke = ui.style().visuals.window_stroke;
             for x in 0..5 {
                 let x = x as f32;
-                painter.vline(origin.x + 35.0 + x * 3.0 * 45.0, t_rect.y_range(), stroke);
+                painter.vline(origin.x + 35.0 + x * 3.0 * 53.0, t_rect.y_range(), stroke);
             }
             ui.style_mut().spacing.item_spacing = old_item_spacing;
         });
