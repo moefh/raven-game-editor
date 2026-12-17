@@ -874,15 +874,23 @@ impl RavenEditorApp {
                                 }
                             }
                             AssetTreeAction::CalculateFolderSize(tree_node_id) => {
+                                let mut count = 0;
                                 let mut size = 0;
+                                let name = self.asset_tree.get_node_name(asset_def.asset_type, *tree_node_id);
                                 self.asset_tree.visit_folder_assets(asset_def.asset_type, *tree_node_id, &mut |asset_id| {
                                     if let Some(asset) = self.store.assets.get_generic_asset(asset_id) {
+                                        count += 1;
                                         size += asset.data_size();
                                     }
                                 });
                                 self.open_message_box(
-                                    "Calculated Folder Size",
-                                    &format!("Total size of assets: {}", size),
+                                    "Folder Size",
+                                    &format!(
+                                        "     Folder name:  {}\nNumber of assets:  {}\n      Total size:  {}",
+                                        name.unwrap_or_else(|| String::from("--")),
+                                        count,
+                                        size,
+                                    ),
                                 );
                             }
                             AssetTreeAction::RenameFolder(tree_node_id) => {
