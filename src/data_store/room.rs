@@ -148,7 +148,7 @@ pub enum RoomTriggerType {
         height: u16,
         on_effect_id: u16,
     },
-    DisableAnimation {
+    DisableTileAnimation {
         width: u16,
         height: u16,
         on_effect_id: u16,
@@ -165,7 +165,7 @@ pub enum RoomTriggerType {
         req_flag_id: u16,
         deny_flag_id: u16,
     },
-    PlayAnimation {
+    PlayOneShotAnimation {
         anim_id: DataAssetId,
         anim_num: u16,
         direction: RoomEntityDirection,
@@ -173,7 +173,27 @@ pub enum RoomTriggerType {
         on_effect_id: u16,
         set_effect_id: u16,
     },
-    StopAnimation {
+    StartAnimation {
+        anim_id: DataAssetId,
+        anim_num: u16,
+        direction: RoomEntityDirection,
+        layer: RoomTriggerAnimationLayer,
+        loop_index: u8,
+        loop_frame: u8,
+        pause: bool,
+        on_effect_id: u16,
+    },
+    UpdateAnimation {
+        anim_num: u16,
+        direction: RoomEntityDirection,
+        layer: RoomTriggerAnimationLayer,
+        loop_index: u8,
+        loop_frame: u8,
+        pause: bool,
+        hide: bool,
+        on_effect_id: u16,
+    },
+    CancelAnimation {
         anim_num: u16,
         on_effect_id: u16,
     },
@@ -182,7 +202,7 @@ pub enum RoomTriggerType {
         sound_id: u16,
         volume: u16,
         pitch_shift: u16,
-        play_loop: u8,
+        play_loop: bool,
         on_effect_id: u16,
     },
     StopSfx {
@@ -385,7 +405,7 @@ impl super::HashedData for Room {
                     RoomCutsceneActionType::SetPlayerState { state, stop_movement } => {
                         hasher.add_u8(6);
                         hasher.add_u8(state);
-                        hasher.add_u8(if stop_movement { 1 } else { 0 });
+                        hasher.add_bool(stop_movement);
                     }
                     RoomCutsceneActionType::ActivateEffect { set_effect_id } => {
                         hasher.add_u8(7);
@@ -524,7 +544,7 @@ impl super::HashedData for Room {
                     hasher.add_u16(height);
                     hasher.add_u16(on_effect_id);
                 }
-                RoomTriggerType::DisableAnimation {
+                RoomTriggerType::DisableTileAnimation {
                     width,
                     height,
                     on_effect_id,
@@ -546,7 +566,7 @@ impl super::HashedData for Room {
                     hasher.add_u8(map_layer.value());
                     hasher.add_u16(on_effect_id);
                 }
-                RoomTriggerType::PlayAnimation {
+                RoomTriggerType::PlayOneShotAnimation {
                     anim_id,
                     anim_num,
                     direction,
@@ -562,11 +582,51 @@ impl super::HashedData for Room {
                     hasher.add_u16(on_effect_id);
                     hasher.add_u16(set_effect_id);
                 }
-                RoomTriggerType::StopAnimation {
+                RoomTriggerType::StartAnimation {
+                    anim_id,
                     anim_num,
+                    direction,
+                    layer,
+                    loop_index,
+                    loop_frame,
+                    pause,
                     on_effect_id,
                 } => {
                     hasher.add_u8(12);
+                    hasher.add_asset_id(anim_id);
+                    hasher.add_u16(anim_num);
+                    hasher.add_u8(direction.value());
+                    hasher.add_u8(layer.value());
+                    hasher.add_u8(loop_index);
+                    hasher.add_u8(loop_frame);
+                    hasher.add_bool(pause);
+                    hasher.add_u16(on_effect_id);
+                }
+                RoomTriggerType::UpdateAnimation {
+                    anim_num,
+                    direction,
+                    layer,
+                    loop_index,
+                    loop_frame,
+                    pause,
+                    hide,
+                    on_effect_id,
+                } => {
+                    hasher.add_u8(13);
+                    hasher.add_u16(anim_num);
+                    hasher.add_u8(direction.value());
+                    hasher.add_u8(layer.value());
+                    hasher.add_u8(loop_index);
+                    hasher.add_u8(loop_frame);
+                    hasher.add_bool(pause);
+                    hasher.add_bool(hide);
+                    hasher.add_u16(on_effect_id);
+                }
+                RoomTriggerType::CancelAnimation {
+                    anim_num,
+                    on_effect_id,
+                } => {
+                    hasher.add_u8(14);
                     hasher.add_u16(anim_num);
                     hasher.add_u16(on_effect_id);
                 }
@@ -576,7 +636,7 @@ impl super::HashedData for Room {
                     req_flag_id,
                     deny_flag_id,
                 } => {
-                    hasher.add_u8(13);
+                    hasher.add_u8(15);
                     hasher.add_u16(cutscene_index);
                     hasher.add_u16(on_effect_id);
                     hasher.add_u16(req_flag_id);
@@ -590,19 +650,19 @@ impl super::HashedData for Room {
                     play_loop,
                     on_effect_id,
                 } => {
-                    hasher.add_u8(14);
+                    hasher.add_u8(16);
                     hasher.add_asset_id(sfx_id);
                     hasher.add_u16(sound_id);
                     hasher.add_u16(volume);
                     hasher.add_u16(pitch_shift);
-                    hasher.add_u8(play_loop);
+                    hasher.add_bool(play_loop);
                     hasher.add_u16(on_effect_id);
                 }
                 RoomTriggerType::StopSfx {
                     sound_id,
                     on_effect_id,
                 } => {
-                    hasher.add_u8(15);
+                    hasher.add_u8(17);
                     hasher.add_u16(sound_id);
                     hasher.add_u16(on_effect_id);
                 }
@@ -612,24 +672,24 @@ impl super::HashedData for Room {
                     play_loop,
                     on_effect_id,
                 } => {
-                    hasher.add_u8(16);
+                    hasher.add_u8(18);
                     hasher.add_asset_id(mod_data_id);
                     hasher.add_u16(volume);
-                    hasher.add_u8(if play_loop { 1 } else { 0 });
+                    hasher.add_bool(play_loop);
                     hasher.add_u16(on_effect_id);
                 }
                 RoomTriggerType::PauseMod {
                     pause,
                     on_effect_id,
                 } => {
-                    hasher.add_u8(17);
-                    hasher.add_u8(if pause { 1 } else { 0 });
+                    hasher.add_u8(19);
+                    hasher.add_bool(pause);
                     hasher.add_u16(on_effect_id);
                 }
                 RoomTriggerType::StopMod {
                     on_effect_id,
                 } => {
-                    hasher.add_u8(18);
+                    hasher.add_u8(20);
                     hasher.add_u16(on_effect_id);
                 }
                 RoomTriggerType::GetUpgrade {
@@ -639,7 +699,7 @@ impl super::HashedData for Room {
                     req_flag_id,
                     deny_flag_id,
                 } => {
-                    hasher.add_u8(19);
+                    hasher.add_u8(21);
                     hasher.add_u16(get_upgrade_id);
                     hasher.add_u16(set_effect_id);
                     hasher.add_u16(req_effect_id);
@@ -654,7 +714,7 @@ impl super::HashedData for Room {
                     req_flag_id,
                     deny_flag_id,
                 } => {
-                    hasher.add_u8(20);
+                    hasher.add_u8(22);
                     hasher.add_u16(get_collectable_id);
                     hasher.add_u16(interact_prompt_id);
                     hasher.add_u16(set_effect_id);
@@ -671,7 +731,7 @@ impl super::HashedData for Room {
                     req_flag_id,
                     deny_flag_id,
                 } => {
-                    hasher.add_u8(21);
+                    hasher.add_u8(23);
                     hasher.add_u16(get_pickup_id);
                     hasher.add_u16(respawn_delay);
                     hasher.add_u16(value);
@@ -688,7 +748,7 @@ impl super::HashedData for Room {
                     req_upgrade_id,
                     req_collectable_id,
                 } => {
-                    hasher.add_u8(23);
+                    hasher.add_u8(24);
                     hasher.add_u16(set_effect_id);
                     hasher.add_u16(on_effect_id);
                     hasher.add_u16(req_flag_id);
@@ -700,14 +760,14 @@ impl super::HashedData for Room {
                     set_flag_id,
                     on_effect_id,
                 } => {
-                    hasher.add_u8(24);
+                    hasher.add_u8(25);
                     hasher.add_u16(set_flag_id);
                     hasher.add_u16(on_effect_id);
                 }
                 RoomTriggerType::SaveGame {
                     on_effect_id,
                 } => {
-                    hasher.add_u8(25);
+                    hasher.add_u8(26);
                     hasher.add_u16(on_effect_id);
                 }
             }
@@ -767,10 +827,12 @@ pub enum RoomTriggerTypeIdent {
     WallButton,
     DetectorButton,
     UnblockTiles,
-    DisableAnimation,
+    DisableTileAnimation,
     ChangeTiles,
-    PlayAnimation,
-    StopAnimation,
+    PlayOneShotAnimation,
+    StartAnimation,
+    UpdateAnimation,
+    CancelAnimation,
     PlayCutscene,
     PlaySfx,
     StopSfx,
@@ -797,10 +859,12 @@ impl RoomTriggerTypeIdent {
             RoomTriggerType::WallButton {..} => { RoomTriggerTypeIdent::WallButton }
             RoomTriggerType::DetectorButton {..} => { RoomTriggerTypeIdent::DetectorButton }
             RoomTriggerType::UnblockTiles {..} => { RoomTriggerTypeIdent::UnblockTiles }
-            RoomTriggerType::DisableAnimation {..} => { RoomTriggerTypeIdent::DisableAnimation }
+            RoomTriggerType::DisableTileAnimation {..} => { RoomTriggerTypeIdent::DisableTileAnimation }
             RoomTriggerType::ChangeTiles {..} => { RoomTriggerTypeIdent::ChangeTiles }
-            RoomTriggerType::PlayAnimation {..} => { RoomTriggerTypeIdent::PlayAnimation }
-            RoomTriggerType::StopAnimation {..} => { RoomTriggerTypeIdent::StopAnimation }
+            RoomTriggerType::PlayOneShotAnimation {..} => { RoomTriggerTypeIdent::PlayOneShotAnimation }
+            RoomTriggerType::StartAnimation {..} => { RoomTriggerTypeIdent::StartAnimation }
+            RoomTriggerType::UpdateAnimation {..} => { RoomTriggerTypeIdent::UpdateAnimation }
+            RoomTriggerType::CancelAnimation {..} => { RoomTriggerTypeIdent::CancelAnimation }
             RoomTriggerType::PlayCutscene {..} => { RoomTriggerTypeIdent::PlayCutscene }
             RoomTriggerType::PlaySfx {..} => { RoomTriggerTypeIdent::PlaySfx }
             RoomTriggerType::StopSfx {..} => { RoomTriggerTypeIdent::StopSfx }
@@ -827,10 +891,12 @@ impl RoomTriggerTypeIdent {
             RoomTriggerTypeIdent::WallButton => { "ROOM_TRIGGER_TYPE_WALL_BUTTON" }
             RoomTriggerTypeIdent::DetectorButton => { "ROOM_TRIGGER_TYPE_DETECTOR_BUTTON" }
             RoomTriggerTypeIdent::UnblockTiles => { "ROOM_TRIGGER_TYPE_UNBLOCK_TILES" }
-            RoomTriggerTypeIdent::DisableAnimation => { "ROOM_TRIGGER_TYPE_DISABLE_ANIMATION" }
+            RoomTriggerTypeIdent::DisableTileAnimation => { "ROOM_TRIGGER_TYPE_DISABLE_TILE_ANIMATION" }
             RoomTriggerTypeIdent::ChangeTiles => { "ROOM_TRIGGER_TYPE_CHANGE_TILES" }
-            RoomTriggerTypeIdent::PlayAnimation => { "ROOM_TRIGGER_TYPE_PLAY_ANIMATION" }
-            RoomTriggerTypeIdent::StopAnimation => { "ROOM_TRIGGER_TYPE_STOP_ANIMATION" }
+            RoomTriggerTypeIdent::PlayOneShotAnimation => { "ROOM_TRIGGER_TYPE_PLAY_ONE_SHOT_ANIMATION" }
+            RoomTriggerTypeIdent::StartAnimation => { "ROOM_TRIGGER_TYPE_START_ANIMATION" }
+            RoomTriggerTypeIdent::UpdateAnimation => { "ROOM_TRIGGER_TYPE_UPDATE_ANIMATION" }
+            RoomTriggerTypeIdent::CancelAnimation => { "ROOM_TRIGGER_TYPE_CANCEL_ANIMATION" }
             RoomTriggerTypeIdent::PlayCutscene => { "ROOM_TRIGGER_TYPE_PLAY_CUTSCENE" }
             RoomTriggerTypeIdent::PlaySfx => { "ROOM_TRIGGER_TYPE_PLAY_SFX" }
             RoomTriggerTypeIdent::StopSfx => { "ROOM_TRIGGER_TYPE_STOP_SFX" }

@@ -190,10 +190,12 @@ enum $<PREFIX>_ROOM_TRIGGER_TYPE {
    $<PREFIX>_ROOM_TRIGGER_TYPE_WALL_BUTTON,
    $<PREFIX>_ROOM_TRIGGER_TYPE_DETECTOR_BUTTON,
    $<PREFIX>_ROOM_TRIGGER_TYPE_UNBLOCK_TILES,
-   $<PREFIX>_ROOM_TRIGGER_TYPE_DISABLE_ANIMATION,
+   $<PREFIX>_ROOM_TRIGGER_TYPE_DISABLE_TILE_ANIMATION,
    $<PREFIX>_ROOM_TRIGGER_TYPE_CHANGE_TILES,
-   $<PREFIX>_ROOM_TRIGGER_TYPE_PLAY_ANIMATION,
-   $<PREFIX>_ROOM_TRIGGER_TYPE_STOP_ANIMATION,
+   $<PREFIX>_ROOM_TRIGGER_TYPE_PLAY_ONE_SHOT_ANIMATION,
+   $<PREFIX>_ROOM_TRIGGER_TYPE_START_ANIMATION,
+   $<PREFIX>_ROOM_TRIGGER_TYPE_UPDATE_ANIMATION,
+   $<PREFIX>_ROOM_TRIGGER_TYPE_CANCEL_ANIMATION,
    $<PREFIX>_ROOM_TRIGGER_TYPE_PLAY_CUTSCENE,
    $<PREFIX>_ROOM_TRIGGER_TYPE_PLAY_SFX,
    $<PREFIX>_ROOM_TRIGGER_TYPE_STOP_SFX,
@@ -335,7 +337,7 @@ struct $<PREFIX>_ROOM_TRIGGER_INFO {
             uint16_t width;
             uint16_t height;
             uint16_t on_effect_id;
-        } disable_animation;
+        } disable_tile_animation;
         struct {
             uint16_t map_index;
             uint16_t tile_change_index;
@@ -349,11 +351,31 @@ struct $<PREFIX>_ROOM_TRIGGER_INFO {
             uint8_t layer;
             uint16_t on_effect_id;
             uint16_t set_effect_id;
-        } play_animation;
+        } play_one_shot_animation;
+        struct {
+            uint16_t anim_index;  // $<prefix>_sprite_animations[]
+            uint16_t anim_num;
+            uint8_t direction;
+            uint8_t layer;
+            uint8_t loop_index;
+            uint8_t loop_frame;
+            uint8_t pause;
+            uint16_t on_effect_id;
+        } start_animation;
+        struct {
+            uint16_t anim_num;
+            uint8_t direction;
+            uint8_t layer;
+            uint8_t loop_index;
+            uint8_t loop_frame;
+            uint8_t pause;
+            uint8_t hide;
+            uint16_t on_effect_id;
+        } update_animation;
         struct {
             uint16_t anim_num;
             uint16_t on_effect_id;
-        } stop_animation;
+        } cancel_animation;
         struct {
             uint16_t cutscene_index;
             uint16_t on_effect_id;

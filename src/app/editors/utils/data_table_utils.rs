@@ -311,7 +311,7 @@ pub fn fix_after_data_table_item_removed(
                 } => {
                     fix_removed_effect(on_effect_id, data_table_ref, index);
                 }
-                RoomTriggerType::DisableAnimation {
+                RoomTriggerType::DisableTileAnimation {
                     on_effect_id,
                     width: _,
                     height: _,
@@ -326,7 +326,7 @@ pub fn fix_after_data_table_item_removed(
                 } => {
                     fix_removed_effect(on_effect_id, data_table_ref, index);
                 }
-                RoomTriggerType::PlayAnimation {
+                RoomTriggerType::PlayOneShotAnimation {
                     on_effect_id,
                     set_effect_id,
                     anim_id: _,
@@ -337,7 +337,31 @@ pub fn fix_after_data_table_item_removed(
                     fix_removed_effect(on_effect_id, data_table_ref, index);
                     fix_removed_effect(set_effect_id, data_table_ref, index);
                 }
-                RoomTriggerType::StopAnimation {
+                RoomTriggerType::StartAnimation {
+                    on_effect_id,
+                    anim_id: _,
+                    anim_num: _,
+                    direction: _,
+                    loop_index: _,
+                    loop_frame: _,
+                    pause: _,
+                    layer: _,
+                } => {
+                    fix_removed_effect(on_effect_id, data_table_ref, index);
+                }
+                RoomTriggerType::UpdateAnimation {
+                    on_effect_id,
+                    anim_num: _,
+                    direction: _,
+                    loop_index: _,
+                    loop_frame: _,
+                    pause: _,
+                    hide: _,
+                    layer: _,
+                } => {
+                    fix_removed_effect(on_effect_id, data_table_ref, index);
+                }
+                RoomTriggerType::CancelAnimation {
                     on_effect_id,
                     anim_num: _,
                 } => {

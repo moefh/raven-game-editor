@@ -144,7 +144,7 @@ static TRIGGER_VALUE_TYPES: LazyLock<HashMap<String,ValueDefStruct>> = LazyLock:
             (String::from("on_effect_id"), ValueDef::U16),
         ])),
 
-        (String::from("disable_animation"), ValueDefStruct::new(vec![
+        (String::from("disable_tile_animation"), ValueDefStruct::new(vec![
             (String::from("width"), ValueDef::U16),
             (String::from("height"), ValueDef::U16),
             (String::from("on_effect_id"), ValueDef::U16),
@@ -157,7 +157,7 @@ static TRIGGER_VALUE_TYPES: LazyLock<HashMap<String,ValueDefStruct>> = LazyLock:
             (String::from("on_effect_id"), ValueDef::U16),
         ])),
 
-        (String::from("play_animation"), ValueDefStruct::new(vec![
+        (String::from("play_one_shot_animation"), ValueDefStruct::new(vec![
             (String::from("animation"), ValueDef::AssetRef),
             (String::from("anim_num"), ValueDef::U16),
             (String::from("direction"), ValueDef::U8),
@@ -166,7 +166,29 @@ static TRIGGER_VALUE_TYPES: LazyLock<HashMap<String,ValueDefStruct>> = LazyLock:
             (String::from("set_effect_id"), ValueDef::U16),
         ])),
 
-        (String::from("stop_animation"), ValueDefStruct::new(vec![
+        (String::from("start_animation"), ValueDefStruct::new(vec![
+            (String::from("animation"), ValueDef::AssetRef),
+            (String::from("anim_num"), ValueDef::U16),
+            (String::from("direction"), ValueDef::U8),
+            (String::from("layer"), ValueDef::U8),
+            (String::from("loop_index"), ValueDef::U8),
+            (String::from("loop_frame"), ValueDef::U8),
+            (String::from("pause"), ValueDef::U8),
+            (String::from("on_effect_id"), ValueDef::U16),
+        ])),
+
+        (String::from("update_animation"), ValueDefStruct::new(vec![
+            (String::from("anim_num"), ValueDef::U16),
+            (String::from("direction"), ValueDef::U8),
+            (String::from("layer"), ValueDef::U8),
+            (String::from("loop_index"), ValueDef::U8),
+            (String::from("loop_frame"), ValueDef::U8),
+            (String::from("pause"), ValueDef::U8),
+            (String::from("hide"), ValueDef::U8),
+            (String::from("on_effect_id"), ValueDef::U16),
+        ])),
+
+        (String::from("cancel_animation"), ValueDefStruct::new(vec![
             (String::from("anim_num"), ValueDef::U16),
             (String::from("on_effect_id"), ValueDef::U16),
         ])),
@@ -466,8 +488,8 @@ fn conv_trigger_unblock_tiles(data: &ValueStruct, _project_data: &ProjectData) -
     })
 }
 
-fn conv_trigger_disable_animation(data: &ValueStruct, _project_data: &ProjectData) -> Result<RoomTriggerType> {
-    Ok(RoomTriggerType::DisableAnimation {
+fn conv_trigger_disable_tile_animation(data: &ValueStruct, _project_data: &ProjectData) -> Result<RoomTriggerType> {
+    Ok(RoomTriggerType::DisableTileAnimation {
         width: data.get_u16("width")?,
         height: data.get_u16("height")?,
         on_effect_id: data.get_u16("on_effect_id")?,
@@ -483,11 +505,11 @@ fn conv_trigger_change_tiles(data: &ValueStruct, _project_data: &ProjectData) ->
     })
 }
 
-fn conv_trigger_play_animation(data: &ValueStruct, project_data: &ProjectData) -> Result<RoomTriggerType> {
+fn conv_trigger_play_one_shot_animation(data: &ValueStruct, project_data: &ProjectData) -> Result<RoomTriggerType> {
     let anim_ref = data.get_asset_ref("animation")?;
     let direction = data.get_u8("direction")?;
     let layer = data.get_u8("layer")?;
-    Ok(RoomTriggerType::PlayAnimation {
+    Ok(RoomTriggerType::PlayOneShotAnimation {
         anim_id: anim_ref.get_asset_id(project_data)?,
         anim_num: data.get_u16("anim_num")?,
         direction: RoomEntityDirection::from(direction),
@@ -497,10 +519,41 @@ fn conv_trigger_play_animation(data: &ValueStruct, project_data: &ProjectData) -
     })
 }
 
-fn conv_trigger_stop_animation(data: &ValueStruct, _project_data: &ProjectData) -> Result<RoomTriggerType> {
+fn conv_trigger_start_animation(data: &ValueStruct, project_data: &ProjectData) -> Result<RoomTriggerType> {
+    let anim_ref = data.get_asset_ref("animation")?;
+    let direction = data.get_u8("direction")?;
+    let layer = data.get_u8("layer")?;
+    Ok(RoomTriggerType::StartAnimation {
+        anim_id: anim_ref.get_asset_id(project_data)?,
+        anim_num: data.get_u16("anim_num")?,
+        direction: RoomEntityDirection::from(direction),
+        layer: RoomTriggerAnimationLayer::from(layer),
+        loop_index: data.get_u8("loop_index")?,
+        loop_frame: data.get_u8("loop_frame")?,
+        pause: data.get_u8("pause")? != 0,
+        on_effect_id: data.get_u16("on_effect_id")?,
+    })
+}
+
+fn conv_trigger_update_animation(data: &ValueStruct, _project_data: &ProjectData) -> Result<RoomTriggerType> {
+    let direction = data.get_u8("direction")?;
+    let layer = data.get_u8("layer")?;
+    Ok(RoomTriggerType::UpdateAnimation {
+        anim_num: data.get_u16("anim_num")?,
+        direction: RoomEntityDirection::from(direction),
+        layer: RoomTriggerAnimationLayer::from(layer),
+        loop_index: data.get_u8("loop_index")?,
+        loop_frame: data.get_u8("loop_frame")?,
+        pause: data.get_u8("pause")? != 0,
+        hide: data.get_u8("hide")? != 0,
+        on_effect_id: data.get_u16("on_effect_id")?,
+    })
+}
+
+fn conv_trigger_cancel_animation(data: &ValueStruct, _project_data: &ProjectData) -> Result<RoomTriggerType> {
     let anim_num = data.get_u16("anim_num")?;
     let on_effect_id = data.get_u16("on_effect_id")?;
-    Ok(RoomTriggerType::StopAnimation {
+    Ok(RoomTriggerType::CancelAnimation {
         anim_num,
         on_effect_id,
     })
@@ -522,7 +575,7 @@ fn conv_trigger_play_sfx(data: &ValueStruct, project_data: &ProjectData) -> Resu
         sound_id: data.get_u16("sound_id")?,
         pitch_shift: data.get_u16("pitch_shift")?,
         volume: data.get_u16("volume")?,
-        play_loop: data.get_u8("play_loop")?,
+        play_loop: data.get_u8("play_loop")? != 0,
         on_effect_id: data.get_u16("on_effect_id")?,
     })
 }
@@ -640,14 +693,18 @@ fn conv_trigger(trigger: &ValueStruct, name: String, project_data: &ProjectData)
         conv_trigger_detector_button(type_data, project_data)?
     } else if RoomTriggerTypeIdent::UnblockTiles.matches_enum_ident(&trigger_type.name, prefix) {
         conv_trigger_unblock_tiles(type_data, project_data)?
-    } else if RoomTriggerTypeIdent::DisableAnimation.matches_enum_ident(&trigger_type.name, prefix) {
-        conv_trigger_disable_animation(type_data, project_data)?
+    } else if RoomTriggerTypeIdent::DisableTileAnimation.matches_enum_ident(&trigger_type.name, prefix) {
+        conv_trigger_disable_tile_animation(type_data, project_data)?
     } else if RoomTriggerTypeIdent::ChangeTiles.matches_enum_ident(&trigger_type.name, prefix) {
         conv_trigger_change_tiles(type_data, project_data)?
-    } else if RoomTriggerTypeIdent::PlayAnimation.matches_enum_ident(&trigger_type.name, prefix) {
-        conv_trigger_play_animation(type_data, project_data)?
-    } else if RoomTriggerTypeIdent::StopAnimation.matches_enum_ident(&trigger_type.name, prefix) {
-        conv_trigger_stop_animation(type_data, project_data)?
+    } else if RoomTriggerTypeIdent::PlayOneShotAnimation.matches_enum_ident(&trigger_type.name, prefix) {
+        conv_trigger_play_one_shot_animation(type_data, project_data)?
+    } else if RoomTriggerTypeIdent::StartAnimation.matches_enum_ident(&trigger_type.name, prefix) {
+        conv_trigger_start_animation(type_data, project_data)?
+    } else if RoomTriggerTypeIdent::UpdateAnimation.matches_enum_ident(&trigger_type.name, prefix) {
+        conv_trigger_update_animation(type_data, project_data)?
+    } else if RoomTriggerTypeIdent::CancelAnimation.matches_enum_ident(&trigger_type.name, prefix) {
+        conv_trigger_cancel_animation(type_data, project_data)?
     } else if RoomTriggerTypeIdent::PlayCutscene.matches_enum_ident(&trigger_type.name, prefix) {
         conv_trigger_play_cutscene(type_data, project_data)?
     } else if RoomTriggerTypeIdent::PlaySfx.matches_enum_ident(&trigger_type.name, prefix) {

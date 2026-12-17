@@ -78,10 +78,12 @@ pub enum RoomTriggerTypeSel {
     SetFlag,
     SetEffect,
     UnblockTiles,
-    DisableAnimation,
+    DisableTileAnimation,
     ChangeTiles,
-    PlayAnimation,
-    StopAnimation,
+    PlayOneShotAnimation,
+    StartAnimation,
+    UpdateAnimation,
+    CancelAnimation,
     PlaySfx,
     StopSfx,
     PlayMod,
@@ -112,10 +114,12 @@ impl RoomTriggerTypeSel {
             RoomTriggerTypeSel::WallButton,
             RoomTriggerTypeSel::DetectorButton,
             RoomTriggerTypeSel::UnblockTiles,
-            RoomTriggerTypeSel::DisableAnimation,
+            RoomTriggerTypeSel::DisableTileAnimation,
             RoomTriggerTypeSel::ChangeTiles,
-            RoomTriggerTypeSel::PlayAnimation,
-            RoomTriggerTypeSel::StopAnimation,
+            RoomTriggerTypeSel::PlayOneShotAnimation,
+            RoomTriggerTypeSel::StartAnimation,
+            RoomTriggerTypeSel::UpdateAnimation,
+            RoomTriggerTypeSel::CancelAnimation,
             RoomTriggerTypeSel::PlayCutscene,
             RoomTriggerTypeSel::PlaySfx,
             RoomTriggerTypeSel::StopSfx,
@@ -140,10 +144,12 @@ impl RoomTriggerTypeSel {
             RoomTriggerType::WallButton {..} => { RoomTriggerTypeSel::WallButton }
             RoomTriggerType::DetectorButton {..} => { RoomTriggerTypeSel::DetectorButton }
             RoomTriggerType::UnblockTiles {..} => { RoomTriggerTypeSel::UnblockTiles }
-            RoomTriggerType::DisableAnimation {..} => { RoomTriggerTypeSel::DisableAnimation }
+            RoomTriggerType::DisableTileAnimation {..} => { RoomTriggerTypeSel::DisableTileAnimation }
             RoomTriggerType::ChangeTiles {..} => { RoomTriggerTypeSel::ChangeTiles }
-            RoomTriggerType::PlayAnimation {..} => { RoomTriggerTypeSel::PlayAnimation }
-            RoomTriggerType::StopAnimation {..} => { RoomTriggerTypeSel::StopAnimation }
+            RoomTriggerType::PlayOneShotAnimation {..} => { RoomTriggerTypeSel::PlayOneShotAnimation }
+            RoomTriggerType::StartAnimation {..} => { RoomTriggerTypeSel::StartAnimation }
+            RoomTriggerType::UpdateAnimation {..} => { RoomTriggerTypeSel::UpdateAnimation }
+            RoomTriggerType::CancelAnimation {..} => { RoomTriggerTypeSel::CancelAnimation }
             RoomTriggerType::PlayCutscene {..} => { RoomTriggerTypeSel::PlayCutscene }
             RoomTriggerType::PlaySfx {..} => { RoomTriggerTypeSel::PlaySfx }
             RoomTriggerType::StopSfx {..} => { RoomTriggerTypeSel::StopSfx }
@@ -161,7 +167,10 @@ impl RoomTriggerTypeSel {
 
     pub fn convert_trigger_type(&self, trigger_type: &mut RoomTriggerType, asset_ids: &DataAssetIdCollection) -> bool {
         match self {
-            RoomTriggerTypeSel::Unknown if ! matches!(trigger_type, RoomTriggerType::Unknown {..}) => {
+            RoomTriggerTypeSel::Unknown if ! matches!(
+                trigger_type,
+                RoomTriggerType::Unknown {..},
+            ) => {
                 *trigger_type = RoomTriggerType::Unknown {
                     data0: 0,
                     data1: 0,
@@ -174,13 +183,19 @@ impl RoomTriggerTypeSel {
                 };
                 true
             }
-            RoomTriggerTypeSel::PlayerSpawn if ! matches!(trigger_type, RoomTriggerType::PlayerSpawn {..}) => {
+            RoomTriggerTypeSel::PlayerSpawn if ! matches!(
+                trigger_type,
+                RoomTriggerType::PlayerSpawn {..},
+            ) => {
                 *trigger_type = RoomTriggerType::PlayerSpawn {
                     direction: RoomEntityDirection::Right,
                 };
                 true
             }
-            RoomTriggerTypeSel::EnemySpawn if ! matches!(trigger_type, RoomTriggerType::EnemySpawn {..}) => {
+            RoomTriggerTypeSel::EnemySpawn if ! matches!(
+                trigger_type,
+                RoomTriggerType::EnemySpawn {..},
+            ) => {
                 if let Some(enemy_id) = asset_ids.enemies.get_first() {
                     *trigger_type = RoomTriggerType::EnemySpawn {
                         enemy_num: 0,
@@ -195,7 +210,10 @@ impl RoomTriggerTypeSel {
                     false
                 }
             }
-            RoomTriggerTypeSel::SetEnemyState if ! matches!(trigger_type, RoomTriggerType::SetEnemyState {..}) => {
+            RoomTriggerTypeSel::SetEnemyState if ! matches!(
+                trigger_type,
+                RoomTriggerType::SetEnemyState {..},
+            ) => {
                 *trigger_type = RoomTriggerType::SetEnemyState {
                     enemy_num: 0,
                     direction: RoomEntityDirection::Right,
@@ -204,14 +222,20 @@ impl RoomTriggerTypeSel {
                 };
                 true
             }
-            RoomTriggerTypeSel::RemoveEnemy if ! matches!(trigger_type, RoomTriggerType::RemoveEnemy {..}) => {
+            RoomTriggerTypeSel::RemoveEnemy if ! matches!(
+                trigger_type,
+                RoomTriggerType::RemoveEnemy {..},
+            ) => {
                 *trigger_type = RoomTriggerType::RemoveEnemy {
                     enemy_num: 0,
                     on_effect_id: u16::MAX,
                 };
                 true
             }
-            RoomTriggerTypeSel::Door if ! matches!(trigger_type, RoomTriggerType::Door {..}) => {
+            RoomTriggerTypeSel::Door if ! matches!(
+                trigger_type,
+                RoomTriggerType::Door {..},
+            ) => {
                 if let Some(room_id) = asset_ids.rooms.get_first() {
                     *trigger_type = RoomTriggerType::Door {
                         dest_room_id: room_id,
@@ -224,7 +248,10 @@ impl RoomTriggerTypeSel {
                     false
                 }
             }
-            RoomTriggerTypeSel::WallButton if ! matches!(trigger_type, RoomTriggerType::WallButton {..}) => {
+            RoomTriggerTypeSel::WallButton if ! matches!(
+                trigger_type,
+                RoomTriggerType::WallButton {..},
+            ) => {
                 *trigger_type = RoomTriggerType::WallButton {
                     width: 16,
                     height: 16,
@@ -237,7 +264,10 @@ impl RoomTriggerTypeSel {
                 };
                 true
             }
-            RoomTriggerTypeSel::DetectorButton if ! matches!(trigger_type, RoomTriggerType::DetectorButton {..}) => {
+            RoomTriggerTypeSel::DetectorButton if ! matches!(
+                trigger_type,
+                RoomTriggerType::DetectorButton {..},
+            ) => {
                 *trigger_type = RoomTriggerType::DetectorButton {
                     width: 16,
                     height: 16,
@@ -248,7 +278,10 @@ impl RoomTriggerTypeSel {
                 };
                 true
             }
-            RoomTriggerTypeSel::UnblockTiles if ! matches!(trigger_type, RoomTriggerType::UnblockTiles {..}) => {
+            RoomTriggerTypeSel::UnblockTiles if ! matches!(
+                trigger_type,
+                RoomTriggerType::UnblockTiles {..},
+            ) => {
                 *trigger_type = RoomTriggerType::UnblockTiles {
                     width: 64,
                     height: 64,
@@ -256,15 +289,21 @@ impl RoomTriggerTypeSel {
                 };
                 true
             }
-            RoomTriggerTypeSel::DisableAnimation if ! matches!(trigger_type, RoomTriggerType::DisableAnimation {..}) => {
-                *trigger_type = RoomTriggerType::DisableAnimation {
+            RoomTriggerTypeSel::DisableTileAnimation if ! matches!(
+                trigger_type,
+                RoomTriggerType::DisableTileAnimation {..},
+            ) => {
+                *trigger_type = RoomTriggerType::DisableTileAnimation {
                     width: 64,
                     height: 64,
                     on_effect_id: u16::MAX,
                 };
                 true
             }
-            RoomTriggerTypeSel::ChangeTiles if ! matches!(trigger_type, RoomTriggerType::ChangeTiles {..}) => {
+            RoomTriggerTypeSel::ChangeTiles if ! matches!(
+                trigger_type,
+                RoomTriggerType::ChangeTiles {..},
+            ) => {
                 *trigger_type = RoomTriggerType::ChangeTiles {
                     map_index: 0,
                     tile_change_index: 0,
@@ -273,9 +312,12 @@ impl RoomTriggerTypeSel {
                 };
                 true
             }
-            RoomTriggerTypeSel::PlayAnimation if ! matches!(trigger_type, RoomTriggerType::PlayAnimation {..}) => {
+            RoomTriggerTypeSel::PlayOneShotAnimation if ! matches!(
+                trigger_type,
+                RoomTriggerType::PlayOneShotAnimation {..},
+            ) => {
                 if let Some(anim_id) = asset_ids.animations.get_first() {
-                    *trigger_type = RoomTriggerType::PlayAnimation {
+                    *trigger_type = RoomTriggerType::PlayOneShotAnimation {
                         anim_id,
                         anim_num: 0,
                         direction: RoomEntityDirection::Right,
@@ -288,14 +330,56 @@ impl RoomTriggerTypeSel {
                     false
                 }
             }
-            RoomTriggerTypeSel::StopAnimation if ! matches!(trigger_type, RoomTriggerType::StopAnimation {..}) => {
-                *trigger_type = RoomTriggerType::StopAnimation {
+            RoomTriggerTypeSel::StartAnimation if ! matches!(
+                trigger_type,
+                RoomTriggerType::StartAnimation {..},
+            ) => {
+                if let Some(anim_id) = asset_ids.animations.get_first() {
+                    *trigger_type = RoomTriggerType::StartAnimation {
+                        anim_id,
+                        anim_num: 0,
+                        direction: RoomEntityDirection::Right,
+                        layer: RoomTriggerAnimationLayer::Foreground,
+                        loop_index: 0,
+                        loop_frame: 0,
+                        pause: false,
+                        on_effect_id: u16::MAX,
+                    };
+                    true
+                } else {
+                    false
+                }
+            }
+            RoomTriggerTypeSel::UpdateAnimation if ! matches!(
+                trigger_type,
+                RoomTriggerType::UpdateAnimation {..},
+            ) => {
+                *trigger_type = RoomTriggerType::UpdateAnimation {
+                    anim_num: 0,
+                    direction: RoomEntityDirection::Right,
+                    layer: RoomTriggerAnimationLayer::Foreground,
+                    loop_index: 0,
+                    loop_frame: 0,
+                    pause: false,
+                    hide: false,
+                    on_effect_id: u16::MAX,
+                };
+                true
+            }
+            RoomTriggerTypeSel::CancelAnimation if ! matches!(
+                trigger_type,
+                RoomTriggerType::CancelAnimation {..},
+            ) => {
+                *trigger_type = RoomTriggerType::CancelAnimation {
                     anim_num: 0,
                     on_effect_id: u16::MAX,
                 };
                 true
             }
-            RoomTriggerTypeSel::PlayCutscene if ! matches!(trigger_type, RoomTriggerType::PlayCutscene {..}) => {
+            RoomTriggerTypeSel::PlayCutscene if ! matches!(
+                trigger_type,
+                RoomTriggerType::PlayCutscene {..},
+            ) => {
                 *trigger_type = RoomTriggerType::PlayCutscene {
                     cutscene_index: 0,
                     on_effect_id: u16::MAX,
@@ -304,14 +388,17 @@ impl RoomTriggerTypeSel {
                 };
                 true
             }
-            RoomTriggerTypeSel::PlaySfx if ! matches!(trigger_type, RoomTriggerType::PlaySfx {..}) => {
+            RoomTriggerTypeSel::PlaySfx if ! matches!(
+                trigger_type,
+                RoomTriggerType::PlaySfx {..},
+            ) => {
                 if let Some(sfx_id) = asset_ids.sfxs.get_first() {
                     *trigger_type = RoomTriggerType::PlaySfx {
                         sfx_id,
                         sound_id: 0,
                         volume: 0x100,
                         pitch_shift: 1<<12,
-                        play_loop: 0,
+                        play_loop: false,
                         on_effect_id: u16::MAX,
                     };
                     true
@@ -319,14 +406,20 @@ impl RoomTriggerTypeSel {
                     false
                 }
             }
-            RoomTriggerTypeSel::StopSfx if ! matches!(trigger_type, RoomTriggerType::StopSfx {..}) => {
+            RoomTriggerTypeSel::StopSfx if ! matches!(
+                trigger_type,
+                RoomTriggerType::StopSfx {..},
+            ) => {
                 *trigger_type = RoomTriggerType::StopSfx {
                     sound_id: 0,
                     on_effect_id: u16::MAX,
                 };
                 true
             }
-            RoomTriggerTypeSel::PlayMod if ! matches!(trigger_type, RoomTriggerType::PlayMod {..}) => {
+            RoomTriggerTypeSel::PlayMod if ! matches!(
+                trigger_type,
+                RoomTriggerType::PlayMod {..},
+            ) => {
                 if let Some(mod_data_id) = asset_ids.mods.get_first() {
                     *trigger_type = RoomTriggerType::PlayMod {
                         mod_data_id,
@@ -339,20 +432,29 @@ impl RoomTriggerTypeSel {
                     false
                 }
             }
-            RoomTriggerTypeSel::PauseMod if ! matches!(trigger_type, RoomTriggerType::PauseMod {..}) => {
+            RoomTriggerTypeSel::PauseMod if ! matches!(
+                trigger_type,
+                RoomTriggerType::PauseMod {..},
+            ) => {
                 *trigger_type = RoomTriggerType::PauseMod {
                     pause: true,
                     on_effect_id: u16::MAX,
                 };
                 true
             }
-            RoomTriggerTypeSel::StopMod if ! matches!(trigger_type, RoomTriggerType::StopMod {..}) => {
+            RoomTriggerTypeSel::StopMod if ! matches!(
+                trigger_type,
+                RoomTriggerType::StopMod {..},
+            ) => {
                 *trigger_type = RoomTriggerType::StopMod {
                     on_effect_id: u16::MAX,
                 };
                 true
             }
-            RoomTriggerTypeSel::GetUpgrade if ! matches!(trigger_type, RoomTriggerType::GetUpgrade {..}) => {
+            RoomTriggerTypeSel::GetUpgrade if ! matches!(
+                trigger_type,
+                RoomTriggerType::GetUpgrade {..},
+            ) => {
                 *trigger_type = RoomTriggerType::GetUpgrade {
                     get_upgrade_id: u16::MAX,
                     set_effect_id: u16::MAX,
@@ -362,7 +464,10 @@ impl RoomTriggerTypeSel {
                 };
                 true
             }
-            RoomTriggerTypeSel::GetCollectable if ! matches!(trigger_type, RoomTriggerType::GetCollectable {..}) => {
+            RoomTriggerTypeSel::GetCollectable if ! matches!(
+                trigger_type,
+                RoomTriggerType::GetCollectable {..},
+            ) => {
                 *trigger_type = RoomTriggerType::GetCollectable {
                     get_collectable_id: u16::MAX,
                     interact_prompt_id: u16::MAX,
@@ -373,7 +478,10 @@ impl RoomTriggerTypeSel {
                 };
                 true
             }
-            RoomTriggerTypeSel::GetPickup if ! matches!(trigger_type, RoomTriggerType::GetPickup {..}) => {
+            RoomTriggerTypeSel::GetPickup if ! matches!(
+                trigger_type,
+                RoomTriggerType::GetPickup {..},
+            ) => {
                 *trigger_type = RoomTriggerType::GetPickup {
                     get_pickup_id: u16::MAX,
                     respawn_delay: 0,
@@ -385,7 +493,10 @@ impl RoomTriggerTypeSel {
                 };
                 true
             }
-            RoomTriggerTypeSel::SetEffect if ! matches!(trigger_type, RoomTriggerType::SetEffect {..}) => {
+            RoomTriggerTypeSel::SetEffect if ! matches!(
+                trigger_type,
+                RoomTriggerType::SetEffect {..},
+            ) => {
                 *trigger_type = RoomTriggerType::SetEffect {
                     set_effect_id: u16::MAX,
                     on_effect_id: u16::MAX,
@@ -396,14 +507,20 @@ impl RoomTriggerTypeSel {
                 };
                 true
             }
-            RoomTriggerTypeSel::SetFlag if ! matches!(trigger_type, RoomTriggerType::SetFlag {..}) => {
+            RoomTriggerTypeSel::SetFlag if ! matches!(
+                trigger_type,
+                RoomTriggerType::SetFlag {..},
+            ) => {
                 *trigger_type = RoomTriggerType::SetFlag {
                     set_flag_id: u16::MAX,
                     on_effect_id: u16::MAX,
                 };
                 true
             }
-            RoomTriggerTypeSel::SaveGame if ! matches!(trigger_type, RoomTriggerType::SaveGame {..}) => {
+            RoomTriggerTypeSel::SaveGame if ! matches!(
+                trigger_type,
+                RoomTriggerType::SaveGame {..},
+            ) => {
                 *trigger_type = RoomTriggerType::SaveGame {
                     on_effect_id: u16::MAX,
                 };
@@ -426,10 +543,12 @@ impl RoomTriggerTypeSel {
             RoomTriggerTypeSel::WallButton => { "wall button" }
             RoomTriggerTypeSel::DetectorButton => { "detector button" }
             RoomTriggerTypeSel::UnblockTiles => { "unblock tiles" }
-            RoomTriggerTypeSel::DisableAnimation => { "disable tile animation" }
+            RoomTriggerTypeSel::DisableTileAnimation => { "disable tile animation" }
             RoomTriggerTypeSel::ChangeTiles => { "change tiles" }
-            RoomTriggerTypeSel::PlayAnimation => { "play animation" }
-            RoomTriggerTypeSel::StopAnimation => { "stop animation" }
+            RoomTriggerTypeSel::PlayOneShotAnimation => { "play one-shot animation" }
+            RoomTriggerTypeSel::StartAnimation => { "start animation" }
+            RoomTriggerTypeSel::UpdateAnimation => { "update animation" }
+            RoomTriggerTypeSel::CancelAnimation => { "cancel animation" }
             RoomTriggerTypeSel::PlayCutscene => { "play cutscene" }
             RoomTriggerTypeSel::PlaySfx => { "play sfx" }
             RoomTriggerTypeSel::StopSfx => { "stop sfx" }

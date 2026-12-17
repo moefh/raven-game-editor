@@ -267,17 +267,23 @@ fn check_room_project_table_refs(
             RoomTriggerType::UnblockTiles { on_effect_id, .. } => {
                 check_room_trigger_effect(on_effect_id, tables, trigger_index, errors);
             }
-            RoomTriggerType::DisableAnimation { on_effect_id, .. } => {
+            RoomTriggerType::DisableTileAnimation { on_effect_id, .. } => {
                 check_room_trigger_effect(on_effect_id, tables, trigger_index, errors);
             }
             RoomTriggerType::ChangeTiles { on_effect_id, .. } => {
                 check_room_trigger_effect(on_effect_id, tables, trigger_index, errors);
             }
-            RoomTriggerType::PlayAnimation { on_effect_id, set_effect_id, .. } => {
+            RoomTriggerType::PlayOneShotAnimation { on_effect_id, set_effect_id, .. } => {
                 check_room_trigger_effect(on_effect_id, tables, trigger_index, errors);
                 check_room_trigger_effect(set_effect_id, tables, trigger_index, errors);
             }
-            RoomTriggerType::StopAnimation { on_effect_id, .. } => {
+            RoomTriggerType::StartAnimation { on_effect_id, .. } => {
+                check_room_trigger_effect(on_effect_id, tables, trigger_index, errors);
+            }
+            RoomTriggerType::UpdateAnimation { on_effect_id, .. } => {
+                check_room_trigger_effect(on_effect_id, tables, trigger_index, errors);
+            }
+            RoomTriggerType::CancelAnimation { on_effect_id, .. } => {
                 check_room_trigger_effect(on_effect_id, tables, trigger_index, errors);
             }
             RoomTriggerType::PlayCutscene { cutscene_index, on_effect_id, req_flag_id, deny_flag_id } => {

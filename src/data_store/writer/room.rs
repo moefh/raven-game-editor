@@ -192,13 +192,13 @@ fn write_room_triggers(writer: &ProjectDataWriter, room: &Room, name_id: &str) -
                     on_effect_id,
                 ));
             }
-            RoomTriggerType::DisableAnimation {
+            RoomTriggerType::DisableTileAnimation {
                 width,
                 height,
                 on_effect_id,
             } => {
                 writer.write(format!(
-                    "    .disable_animation = {{ {}, {}, {} }}\n",
+                    "    .disable_tile_animation = {{ {}, {}, {} }}\n",
                     width,
                     height,
                     on_effect_id,
@@ -218,7 +218,7 @@ fn write_room_triggers(writer: &ProjectDataWriter, room: &Room, name_id: &str) -
                     on_effect_id
                 ));
             }
-            RoomTriggerType::PlayAnimation {
+            RoomTriggerType::PlayOneShotAnimation {
                 anim_id,
                 anim_num,
                 direction,
@@ -228,7 +228,7 @@ fn write_room_triggers(writer: &ProjectDataWriter, room: &Room, name_id: &str) -
             } => {
                 let anim_ident = writer.ident.get_asset_ident(DataAssetType::SpriteAnimation, anim_id)?;
                 writer.write(format!(
-                    "    .play_animation = {{ {}, {}, {}, {}, {}, {} }}\n",
+                    "    .play_one_shot_animation = {{ {}, {}, {}, {}, {}, {} }}\n",
                     anim_ident,
                     anim_num,
                     direction.value(),
@@ -237,12 +237,57 @@ fn write_room_triggers(writer: &ProjectDataWriter, room: &Room, name_id: &str) -
                     set_effect_id,
                 ));
             }
-            RoomTriggerType::StopAnimation {
+            RoomTriggerType::StartAnimation {
+                anim_id,
+                anim_num,
+                direction,
+                layer,
+                loop_index,
+                loop_frame,
+                pause,
+                on_effect_id,
+            } => {
+                let anim_ident = writer.ident.get_asset_ident(DataAssetType::SpriteAnimation, anim_id)?;
+                writer.write(format!(
+                    "    .start_animation = {{ {}, {}, {}, {}, {}, {}, {}, {} }}\n",
+                    anim_ident,
+                    anim_num,
+                    direction.value(),
+                    layer.value(),
+                    loop_index,
+                    loop_frame,
+                    if pause { 1 } else { 0 },
+                    on_effect_id,
+                ));
+            }
+            RoomTriggerType::UpdateAnimation {
+                anim_num,
+                direction,
+                layer,
+                loop_index,
+                loop_frame,
+                pause,
+                hide,
+                on_effect_id,
+            } => {
+                writer.write(format!(
+                    "    .update_animation = {{ {}, {}, {}, {}, {}, {}, {}, {} }}\n",
+                    anim_num,
+                    direction.value(),
+                    layer.value(),
+                    loop_index,
+                    loop_frame,
+                    if pause { 1 } else { 0 },
+                    if hide { 1 } else { 0 },
+                    on_effect_id,
+                ));
+            }
+            RoomTriggerType::CancelAnimation {
                 anim_num,
                 on_effect_id,
             } => {
                 writer.write(format!(
-                    "    .stop_animation = {{ {}, {} }}\n",
+                    "    .cancel_animation = {{ {}, {} }}\n",
                     anim_num,
                     on_effect_id,
                 ));
@@ -276,7 +321,7 @@ fn write_room_triggers(writer: &ProjectDataWriter, room: &Room, name_id: &str) -
                     sound_id,
                     volume,
                     pitch_shift,
-                    play_loop,
+                    if play_loop { 1 } else { 0 },
                     on_effect_id,
                 ));
             }

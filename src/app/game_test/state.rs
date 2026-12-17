@@ -289,7 +289,7 @@ impl GameState {
                         }
                 }
 
-                RoomTriggerType::DisableAnimation {
+                RoomTriggerType::DisableTileAnimation {
                     width,
                     height,
                     on_effect_id,
@@ -353,7 +353,7 @@ impl GameState {
                     }
                 }
 
-                RoomTriggerType::PlayAnimation {
+                RoomTriggerType::PlayOneShotAnimation {
                     anim_id,
                     anim_num,
                     direction,
@@ -362,7 +362,7 @@ impl GameState {
                     set_effect_id,
                 } if on_effect_id == effect_id => {
                     if ! aborting_cutscene {
-                        self.actions.push(GameAction::PlayAnimation {
+                        self.actions.push(GameAction::PlayOneShotAnimation {
                             x: trigger.x as i32,
                             y: trigger.y as i32,
                             anim_id,
@@ -374,11 +374,55 @@ impl GameState {
                     }
                 }
 
-                RoomTriggerType::StopAnimation {
+                RoomTriggerType::StartAnimation {
+                    anim_id,
+                    anim_num,
+                    direction,
+                    layer,
+                    loop_index,
+                    loop_frame,
+                    pause,
+                    on_effect_id,
+                } if on_effect_id == effect_id => {
+                    self.actions.push(GameAction::StartAnimation {
+                        x: trigger.x as i32,
+                        y: trigger.y as i32,
+                        anim_id,
+                        anim_num,
+                        direction,
+                        layer,
+                        loop_index,
+                        loop_frame,
+                        pause,
+                    });
+                }
+
+                RoomTriggerType::UpdateAnimation {
+                    anim_num,
+                    direction,
+                    layer,
+                    loop_index,
+                    loop_frame,
+                    pause,
+                    hide,
+                    on_effect_id,
+                } if on_effect_id == effect_id => {
+                    self.actions.push(GameAction::UpdateAnimation {
+                        anim_num,
+                        direction,
+                        layer,
+                        loop_index,
+                        loop_frame,
+                        pause,
+                        hide,
+                    });
+                }
+
+                RoomTriggerType::CancelAnimation {
                     anim_num,
                     on_effect_id,
                 } if on_effect_id == effect_id => {
-                    self.actions.push(GameAction::StopAnimation {
+                    self.actions.push(GameAction::CancelAnimation {
                         anim_num,
                     });
                 }

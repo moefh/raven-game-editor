@@ -196,7 +196,7 @@ pub enum GameAction {
     PlayCutscene {
         cutscene_index: u16,
     },
-    PlayAnimation {
+    PlayOneShotAnimation {
         x: i32,
         y: i32,
         anim_id: DataAssetId,
@@ -205,7 +205,27 @@ pub enum GameAction {
         layer: RoomTriggerAnimationLayer,
         set_effect_id: u16,
     },
-    StopAnimation {
+    StartAnimation {
+        x: i32,
+        y: i32,
+        anim_id: DataAssetId,
+        anim_num: u16,
+        direction: RoomEntityDirection,
+        layer: RoomTriggerAnimationLayer,
+        loop_index: u8,
+        loop_frame: u8,
+        pause: bool,
+    },
+    UpdateAnimation {
+        anim_num: u16,
+        direction: RoomEntityDirection,
+        layer: RoomTriggerAnimationLayer,
+        loop_index: u8,
+        loop_frame: u8,
+        pause: bool,
+        hide: bool,
+    },
+    CancelAnimation {
         anim_num: u16,
     },
     PlaySfx {
@@ -372,7 +392,7 @@ impl GameTest {
             GameAction::PlayCutscene { cutscene_index } => {
                 self.cutscene.load(*cutscene_index as usize);
             }
-            GameAction::PlayAnimation { anim_id, anim_num, direction, layer, x, y, set_effect_id } => {
+            GameAction::PlayOneShotAnimation { anim_id, anim_num, direction, layer, x, y, set_effect_id } => {
                 self.fx_display.push(
                     EffectDisplay::new(
                         *x,
@@ -384,7 +404,49 @@ impl GameTest {
                     ).at_end(*set_effect_id)
                 );
             }
-            GameAction::StopAnimation { anim_num } => {
+            GameAction::StartAnimation {
+                anim_id,
+                anim_num,
+                direction,
+                layer,
+                loop_index,
+                loop_frame,
+                x,
+                y,
+                pause,
+            } => {
+                self.fx_display.push(
+                    EffectDisplay::new(
+                        *x,
+                        *y,
+                        *anim_num,
+                        Direction::from_room_entity(*direction),
+                        *layer,
+                        *anim_id,
+                    ).one_shot(false).pause(*pause).at_loop_frame(*loop_index, *loop_frame)
+                );
+            }
+            GameAction::UpdateAnimation {
+                anim_num,
+                direction,
+                layer,
+                loop_index,
+                loop_frame,
+                pause,
+                hide,
+            } => {
+                for fx_display in self.fx_display.iter_mut() {
+                    if fx_display.effect_num == *anim_num {
+                        fx_display.direction = Direction::from_room_entity(*direction);
+                        fx_display.layer = *layer;
+                        fx_display.anim.aloop = *loop_index as usize;
+                        fx_display.anim.frame = (*loop_frame as u32) << 8;
+                        fx_display.pause = *pause;
+                        fx_display.hide = *hide;
+                    }
+                }
+            }
+            GameAction::CancelAnimation { anim_num } => {
                 self.fx_display.retain(|a| a.effect_num != *anim_num);
             }
             GameAction::PlaySfx { sfx_id, volume, pitch_shift, .. } => {
