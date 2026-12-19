@@ -402,7 +402,10 @@ struct $<PREFIX>_ROOM_TRIGGER_INFO {
             uint16_t on_effect_id;
         } play_mod;
         struct {
+            uint16_t volume;
             uint8_t pause;
+            uint8_t loop;
+            uint8_t suspend_on_pause;
             uint16_t on_effect_id;
         } update_mod;
         struct {
