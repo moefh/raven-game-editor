@@ -339,24 +339,32 @@ fn write_room_triggers(writer: &ProjectDataWriter, room: &Room, name_id: &str) -
                 mod_data_id,
                 volume,
                 play_loop,
+                suspend_on_pause,
                 on_effect_id,
             } => {
                 let mod_data_ident = writer.ident.get_asset_ident(DataAssetType::ModData, mod_data_id)?;
                 writer.write(format!(
-                    "    .play_mod = {{ {}, {}, {}, {} }}\n",
+                    "    .play_mod = {{ {}, {}, {}, {}, {} }}\n",
                     mod_data_ident,
                     volume,
                     if play_loop { 1 } else { 0 },
+                    if suspend_on_pause { 1 } else { 0 },
                     on_effect_id,
                 ));
             }
-            RoomTriggerType::PauseMod {
+            RoomTriggerType::UpdateMod {
+                volume,
                 pause,
+                play_loop,
+                suspend_on_pause,
                 on_effect_id,
             } => {
                 writer.write(format!(
-                    "    .pause_mod = {{ {}, {} }}\n",
+                    "    .update_mod = {{ {}, {}, {}, {}, {} }}\n",
+                    volume,
                     if pause { 1 } else { 0 },
+                    if play_loop { 1 } else { 0 },
+                    if suspend_on_pause { 1 } else { 0 },
                     on_effect_id,
                 ));
             }

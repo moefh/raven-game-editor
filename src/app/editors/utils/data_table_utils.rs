@@ -398,12 +398,16 @@ pub fn fix_after_data_table_item_removed(
                     mod_data_id: _,
                     volume: _,
                     play_loop: _,
+                    suspend_on_pause: _,
                 } => {
                     fix_removed_effect(on_effect_id, data_table_ref, index);
                 }
-                RoomTriggerType::PauseMod {
+                RoomTriggerType::UpdateMod {
                     on_effect_id,
+                    volume: _,
                     pause: _,
+                    play_loop: _,
+                    suspend_on_pause: _,
                 } => {
                     fix_removed_effect(on_effect_id, data_table_ref, index);
                 }

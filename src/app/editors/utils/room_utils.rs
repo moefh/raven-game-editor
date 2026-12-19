@@ -87,7 +87,7 @@ pub enum RoomTriggerTypeSel {
     PlaySfx,
     StopSfx,
     PlayMod,
-    PauseMod,
+    UpdateMod,
     StopMod,
     GetUpgrade,
     GetCollectable,
@@ -124,7 +124,7 @@ impl RoomTriggerTypeSel {
             RoomTriggerTypeSel::PlaySfx,
             RoomTriggerTypeSel::StopSfx,
             RoomTriggerTypeSel::PlayMod,
-            RoomTriggerTypeSel::PauseMod,
+            RoomTriggerTypeSel::UpdateMod,
             RoomTriggerTypeSel::StopMod,
             RoomTriggerTypeSel::GetUpgrade,
             RoomTriggerTypeSel::GetCollectable,
@@ -154,7 +154,7 @@ impl RoomTriggerTypeSel {
             RoomTriggerType::PlaySfx {..} => { RoomTriggerTypeSel::PlaySfx }
             RoomTriggerType::StopSfx {..} => { RoomTriggerTypeSel::StopSfx }
             RoomTriggerType::PlayMod {..} => { RoomTriggerTypeSel::PlayMod }
-            RoomTriggerType::PauseMod {..} => { RoomTriggerTypeSel::PauseMod }
+            RoomTriggerType::UpdateMod {..} => { RoomTriggerTypeSel::UpdateMod }
             RoomTriggerType::StopMod {..} => { RoomTriggerTypeSel::StopMod }
             RoomTriggerType::GetUpgrade {..} => { RoomTriggerTypeSel::GetUpgrade }
             RoomTriggerType::GetCollectable {..} => { RoomTriggerTypeSel::GetCollectable }
@@ -425,6 +425,7 @@ impl RoomTriggerTypeSel {
                         mod_data_id,
                         volume: 0x100,
                         play_loop: true,
+                        suspend_on_pause: false,
                         on_effect_id: u16::MAX,
                     };
                     true
@@ -432,12 +433,15 @@ impl RoomTriggerTypeSel {
                     false
                 }
             }
-            RoomTriggerTypeSel::PauseMod if ! matches!(
+            RoomTriggerTypeSel::UpdateMod if ! matches!(
                 trigger_type,
-                RoomTriggerType::PauseMod {..},
+                RoomTriggerType::UpdateMod {..},
             ) => {
-                *trigger_type = RoomTriggerType::PauseMod {
+                *trigger_type = RoomTriggerType::UpdateMod {
+                    volume: 1<<8,
                     pause: true,
+                    play_loop: true,
+                    suspend_on_pause: false,
                     on_effect_id: u16::MAX,
                 };
                 true
@@ -553,7 +557,7 @@ impl RoomTriggerTypeSel {
             RoomTriggerTypeSel::PlaySfx => { "play sfx" }
             RoomTriggerTypeSel::StopSfx => { "stop sfx" }
             RoomTriggerTypeSel::PlayMod => { "play mod" }
-            RoomTriggerTypeSel::PauseMod => { "pause mod" }
+            RoomTriggerTypeSel::UpdateMod => { "update mod" }
             RoomTriggerTypeSel::StopMod => { "stop mod" }
             RoomTriggerTypeSel::GetUpgrade => { "upgrade" }
             RoomTriggerTypeSel::GetCollectable => { "collectable" }

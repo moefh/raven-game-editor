@@ -254,7 +254,7 @@ impl TriggerRect {
             RoomTriggerType::PlaySfx {..} |
             RoomTriggerType::StopSfx {..} |
             RoomTriggerType::PlayMod {..} |
-            RoomTriggerType::PauseMod {..} |
+            RoomTriggerType::UpdateMod {..} |
             RoomTriggerType::StopMod {..} |
             RoomTriggerType::UpdateAnimation {..} |
             RoomTriggerType::CancelAnimation {..} |
@@ -310,7 +310,7 @@ impl TriggerRect {
             RoomTriggerType::PlaySfx {..} |
             RoomTriggerType::StopSfx {..} |
             RoomTriggerType::PlayMod {..} |
-            RoomTriggerType::PauseMod {..} |
+            RoomTriggerType::UpdateMod {..} |
             RoomTriggerType::StopMod {..} |
             RoomTriggerType::ChangeTiles {..} |
             RoomTriggerType::SetEffect {..} |

@@ -518,7 +518,7 @@ impl DataAssetCollection {
                     RoomTriggerType::UpdateAnimation {..} |
                     RoomTriggerType::CancelAnimation {..} |
                     RoomTriggerType::StopSfx {..} |
-                    RoomTriggerType::PauseMod {..} |
+                    RoomTriggerType::UpdateMod {..} |
                     RoomTriggerType::StopMod {..} |
                     RoomTriggerType::SetEffect {..} |
                     RoomTriggerType::SetFlag {..} |

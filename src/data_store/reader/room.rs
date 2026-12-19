@@ -218,11 +218,15 @@ static TRIGGER_VALUE_TYPES: LazyLock<HashMap<String,ValueDefStruct>> = LazyLock:
             (String::from("mod"), ValueDef::AssetRef),
             (String::from("volume"), ValueDef::U16),
             (String::from("loop"), ValueDef::U8),
+            (String::from("suspend_on_pause"), ValueDef::U8),
             (String::from("on_effect_id"), ValueDef::U16),
         ])),
 
-        (String::from("pause_mod"), ValueDefStruct::new(vec![
+        (String::from("update_mod"), ValueDefStruct::new(vec![
+            (String::from("volume"), ValueDef::U16),
             (String::from("pause"), ValueDef::U8),
+            (String::from("loop"), ValueDef::U8),
+            (String::from("suspend_on_pause"), ValueDef::U8),
             (String::from("on_effect_id"), ValueDef::U16),
         ])),
 
@@ -593,13 +597,17 @@ fn conv_trigger_play_mod(data: &ValueStruct, project_data: &ProjectData) -> Resu
         mod_data_id: mod_data_ref.get_asset_id(project_data)?,
         volume: data.get_u16("volume")?,
         play_loop: data.get_u8("loop")? != 0,
+        suspend_on_pause: data.get_u8("suspend_on_pause")? != 0,
         on_effect_id: data.get_u16("on_effect_id")?,
     })
 }
 
-fn conv_trigger_pause_mod(data: &ValueStruct, _project_data: &ProjectData) -> Result<RoomTriggerType> {
-    Ok(RoomTriggerType::PauseMod {
+fn conv_trigger_update_mod(data: &ValueStruct, _project_data: &ProjectData) -> Result<RoomTriggerType> {
+    Ok(RoomTriggerType::UpdateMod {
+        volume: data.get_u16("volume")?,
         pause: data.get_u8("pause")? != 0,
+        play_loop: data.get_u8("loop")? != 0,
+        suspend_on_pause: data.get_u8("suspend_on_pause")? != 0,
         on_effect_id: data.get_u16("on_effect_id")?,
     })
 }
@@ -713,8 +721,8 @@ fn conv_trigger(trigger: &ValueStruct, name: String, project_data: &ProjectData)
         conv_trigger_stop_sfx(type_data, project_data)?
     } else if RoomTriggerTypeIdent::PlayMod.matches_enum_ident(&trigger_type.name, prefix) {
         conv_trigger_play_mod(type_data, project_data)?
-    } else if RoomTriggerTypeIdent::PauseMod.matches_enum_ident(&trigger_type.name, prefix) {
-        conv_trigger_pause_mod(type_data, project_data)?
+    } else if RoomTriggerTypeIdent::UpdateMod.matches_enum_ident(&trigger_type.name, prefix) {
+        conv_trigger_update_mod(type_data, project_data)?
     } else if RoomTriggerTypeIdent::StopMod.matches_enum_ident(&trigger_type.name, prefix) {
         conv_trigger_stop_mod(type_data, project_data)?
     } else if RoomTriggerTypeIdent::GetUpgrade.matches_enum_ident(&trigger_type.name, prefix) {

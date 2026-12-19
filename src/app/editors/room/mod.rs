@@ -117,7 +117,7 @@ fn get_trigger_image(trigger: &RoomTrigger) -> egui::ImageSource<'static> {
         RoomTriggerType::PlaySfx {..} => { IMAGES.sfx }
         RoomTriggerType::StopSfx {..} => { IMAGES.sfx }
         RoomTriggerType::PlayMod {..} => { IMAGES.mod_data }
-        RoomTriggerType::PauseMod {..} => { IMAGES.mod_data }
+        RoomTriggerType::UpdateMod {..} => { IMAGES.mod_data }
         RoomTriggerType::StopMod {..} => { IMAGES.mod_data }
         RoomTriggerType::GetUpgrade {..} => { IMAGES.room_item }
         RoomTriggerType::GetCollectable {..} => { IMAGES.room_item }
@@ -1530,6 +1530,7 @@ impl Editor {
                 mod_data_id,
                 volume,
                 play_loop,
+                suspend_on_pause,
                 on_effect_id,
             } => {
                 ui.label("On Effect:");
@@ -1558,16 +1559,23 @@ impl Editor {
                 ui.label("Loop:");
                 ui.add(egui::Checkbox::without_text(play_loop));
                 ui.end_row();
+
+                ui.label("Suspend:");
+                ui.add(egui::Checkbox::without_text(suspend_on_pause)).on_hover_text("Suspend on game pause");
+                ui.end_row();
             }
 
-            RoomTriggerType::PauseMod {
+            RoomTriggerType::UpdateMod {
+                volume,
                 pause,
+                play_loop,
+                suspend_on_pause,
                 on_effect_id,
             } => {
                 ui.label("On Effect:");
                 self.data_table_editor.show_effect_id_editor(
                     ui,
-                    "pause_mod_on_effect_id",
+                    "update_mod_on_effect_id",
                     on_effect_id,
                     assets.tables,
                 );
@@ -1575,6 +1583,18 @@ impl Editor {
 
                 ui.label("Pause:");
                 ui.add(egui::Checkbox::without_text(pause));
+                ui.end_row();
+
+                ui.label("Volume:");
+                self.show_fixpoint_hex_editor(ui, volume, 1, 2, 1..=u16::MAX, "");
+                ui.end_row();
+
+                ui.label("Loop:");
+                ui.add(egui::Checkbox::without_text(play_loop));
+                ui.end_row();
+
+                ui.label("Suspend:");
+                ui.add(egui::Checkbox::without_text(suspend_on_pause)).on_hover_text("Suspend on game pause");
                 ui.end_row();
             }
 

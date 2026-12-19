@@ -303,7 +303,7 @@ fn check_room_project_table_refs(
             RoomTriggerType::PlayMod { on_effect_id, .. } => {
                 check_room_trigger_effect(on_effect_id, tables, trigger_index, errors);
             }
-            RoomTriggerType::PauseMod { on_effect_id, .. } => {
+            RoomTriggerType::UpdateMod { on_effect_id, .. } => {
                 check_room_trigger_effect(on_effect_id, tables, trigger_index, errors);
             }
             RoomTriggerType::StopMod { on_effect_id, .. } => {

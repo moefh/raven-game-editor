@@ -213,10 +213,14 @@ pub enum RoomTriggerType {
         mod_data_id: DataAssetId,
         volume: u16,
         play_loop: bool,
+        suspend_on_pause: bool,
         on_effect_id: u16,
     },
-    PauseMod {
+    UpdateMod {
+        volume: u16,
         pause: bool,
+        play_loop: bool,
+        suspend_on_pause: bool,
         on_effect_id: u16,
     },
     StopMod {
@@ -670,20 +674,28 @@ impl super::HashedData for Room {
                     mod_data_id,
                     volume,
                     play_loop,
+                    suspend_on_pause,
                     on_effect_id,
                 } => {
                     hasher.add_u8(18);
                     hasher.add_asset_id(mod_data_id);
                     hasher.add_u16(volume);
                     hasher.add_bool(play_loop);
+                    hasher.add_bool(suspend_on_pause);
                     hasher.add_u16(on_effect_id);
                 }
-                RoomTriggerType::PauseMod {
+                RoomTriggerType::UpdateMod {
                     pause,
+                    volume,
+                    play_loop,
+                    suspend_on_pause,
                     on_effect_id,
                 } => {
                     hasher.add_u8(19);
                     hasher.add_bool(pause);
+                    hasher.add_u16(volume);
+                    hasher.add_bool(play_loop);
+                    hasher.add_bool(suspend_on_pause);
                     hasher.add_u16(on_effect_id);
                 }
                 RoomTriggerType::StopMod {
@@ -837,7 +849,7 @@ pub enum RoomTriggerTypeIdent {
     PlaySfx,
     StopSfx,
     PlayMod,
-    PauseMod,
+    UpdateMod,
     StopMod,
     GetUpgrade,
     GetCollectable,
@@ -869,7 +881,7 @@ impl RoomTriggerTypeIdent {
             RoomTriggerType::PlaySfx {..} => { RoomTriggerTypeIdent::PlaySfx }
             RoomTriggerType::StopSfx {..} => { RoomTriggerTypeIdent::StopSfx }
             RoomTriggerType::PlayMod {..} => { RoomTriggerTypeIdent::PlayMod }
-            RoomTriggerType::PauseMod {..} => { RoomTriggerTypeIdent::PauseMod }
+            RoomTriggerType::UpdateMod {..} => { RoomTriggerTypeIdent::UpdateMod }
             RoomTriggerType::StopMod {..} => { RoomTriggerTypeIdent::StopMod }
             RoomTriggerType::GetUpgrade {..} => { RoomTriggerTypeIdent::GetUpgrade }
             RoomTriggerType::GetCollectable {..} => { RoomTriggerTypeIdent::GetCollectable }
@@ -901,7 +913,7 @@ impl RoomTriggerTypeIdent {
             RoomTriggerTypeIdent::PlaySfx => { "ROOM_TRIGGER_TYPE_PLAY_SFX" }
             RoomTriggerTypeIdent::StopSfx => { "ROOM_TRIGGER_TYPE_STOP_SFX" }
             RoomTriggerTypeIdent::PlayMod => { "ROOM_TRIGGER_TYPE_PLAY_MOD" }
-            RoomTriggerTypeIdent::PauseMod => { "ROOM_TRIGGER_TYPE_PAUSE_MOD" }
+            RoomTriggerTypeIdent::UpdateMod => { "ROOM_TRIGGER_TYPE_UPDATE_MOD" }
             RoomTriggerTypeIdent::StopMod => { "ROOM_TRIGGER_TYPE_STOP_MOD" }
             RoomTriggerTypeIdent::GetUpgrade => { "ROOM_TRIGGER_TYPE_GET_UPGRADE" }
             RoomTriggerTypeIdent::GetCollectable => { "ROOM_TRIGGER_TYPE_GET_COLLECTABLE" }
