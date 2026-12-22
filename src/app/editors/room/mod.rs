@@ -34,6 +34,7 @@ use crate::data_store::{
 };
 
 use super::{
+    fix_room_after_data_table_item_removed,
     AssetEditorBase,
     WindowContext,
     RoomSize,
@@ -42,6 +43,7 @@ use super::{
     EditorAction,
     MapTileFixer,
     DataTableItemEditor,
+    DataTableReference,
 };
 use super::widgets::{
     RoomDisplay,
@@ -74,6 +76,7 @@ enum EditorTab {
     Maps,
     Parallax,
     Cutscenes,
+    Effects,
 }
 
 enum TriggerTreeAction {
@@ -81,6 +84,13 @@ enum TriggerTreeAction {
     Add(Option<TreeViewFolderId>),
     Select(usize),
     Duplicate(usize),
+    Remove(usize),
+}
+
+enum EffectTreeAction {
+    None,
+    Add(Option<TreeViewFolderId>),
+    Select(usize),
     Remove(usize),
 }
 
@@ -137,6 +147,16 @@ pub struct RoomEditorAssetLists<'a> {
     pub sfxs: &'a DataAssetList<Sfx>,
     pub mods: &'a DataAssetList<ModData>,
     pub tables: &'a DataStoreTables,
+}
+
+struct RoomTriggerEditorInfo<'a> {
+    maps: &'a [RoomMap],
+    cutscenes: &'a [RoomCutscene],
+    effects: &'a [String],
+}
+
+struct RoomCutsceneActionEditorInfo<'a> {
+    effects: &'a [String],
 }
 
 #[derive(Clone, Copy, Debug)]
@@ -318,12 +338,15 @@ struct Editor {
     selected_tab: EditorTab,
     selected_cutscene: usize,
     selected_action: usize,
+    selected_effect: Option<usize>,
     room_editor: RoomEditorWidget,
     trigger_tree: TreeViewWidget,
+    effect_tree: TreeViewWidget,
     tile_picker: ImagePickerWidget,
     tile_picker_popup: TilePickerPopupWidget,
     para_editor: RoomParallaxEditorWidget,
     data_table_editor: DataTableItemEditor,
+    sorted_effect_indices: Vec<usize>,
     sorted_enemy_ids: Vec<DataAssetId>,
     sorted_animation_ids: Vec<DataAssetId>,
     sorted_room_ids: Vec<DataAssetId>,
@@ -336,6 +359,7 @@ impl Editor {
     const TRIGGER_PROPERTIES_PANEL_WIDTH: f32 = 200.0;
     const CUTSCENE_LIST_PANEL_WIDTH: f32 = 190.0;
     const CUTSCENE_TIMELINE_PANEL_WIDTH: f32 = 350.0;
+    const EFFECTS_TREE_PANEL_WIDTH: f32 = 250.0;
 
     fn new(asset_id: DataAssetId) -> Self {
         Editor {
@@ -343,8 +367,10 @@ impl Editor {
             selected_tab: EditorTab::Maps,
             selected_cutscene: 0,
             selected_action: 0,
+            selected_effect: None,
             room_editor: RoomEditorWidget::new(),
             data_table_editor: DataTableItemEditor::new(),
+            sorted_effect_indices: Vec::new(),
             sorted_enemy_ids: Vec::new(),
             sorted_animation_ids: Vec::new(),
             sorted_room_ids: Vec::new(),
@@ -354,6 +380,7 @@ impl Editor {
             tile_picker_popup: TilePickerPopupWidget::new(egui::Id::unique(format!("editor_{}_tile_picker_popup", asset_id))),
             para_editor: RoomParallaxEditorWidget::new(),
             trigger_tree: TreeViewWidget::new(format!("editor_{}_trigger_tree", asset_id), "Triggers"),
+            effect_tree: TreeViewWidget::new(format!("editor_{}_effect_tree", asset_id), "Effects"),
         }
     }
 
@@ -446,10 +473,16 @@ impl Editor {
                     }
                     EditorTab::Cutscenes => {
                     }
+                    EditorTab::Effects => {
+                    }
                 }
             });
         });
     }
+
+    // ================================================================
+    // === MAPS/TRIGGERS
+    // ================================================================
 
     fn get_new_trigger_name_id(triggers: &[RoomTrigger], base: &str) -> String {
         use std::fmt::Write;
@@ -807,6 +840,69 @@ impl Editor {
             });
     }
 
+    fn show_effect_id_editor(
+        &self,
+        ui: &mut egui::Ui,
+        combo_id: &str,
+        effect_id: &mut u16,
+        tables: &DataStoreTables,
+        effects: &[String],
+    ) {
+        let effect_table = &tables.effect;
+
+        let mut show_other = false;
+        let cur_name = if *effect_id == u16::MAX {
+            "(none)"
+        } else {
+            let name = if *effect_id >= Room::LOCAL_EFFECT_ID_START {
+                effects.get((*effect_id - Room::LOCAL_EFFECT_ID_START) as usize).map(|name| name.as_str())
+            } else {
+                effect_table.names.get(*effect_id as usize).map(|name| name.as_str())
+            };
+            name.unwrap_or_else(|| {
+                show_other = true;
+                "other..."
+            })
+        };
+        egui::ComboBox::from_id_salt(combo_id)
+            .selected_text(cur_name)
+            .show_ui(ui, |ui| {
+                ui.selectable_value(effect_id, u16::MAX, "(none)");
+                ui.separator();
+
+                // local effects
+                for &index in &self.sorted_effect_indices {
+                    if let Some(name) = effects.get(index) {
+                        ui.selectable_value(effect_id, index as u16 + Room::LOCAL_EFFECT_ID_START, name);
+                    }
+                }
+
+                ui.separator();
+
+                // global effects
+                for &index in self.data_table_editor.get_sorted_table_indices(DataTableReference::Effects) {
+                    if let Some(name) = effect_table.names.get(index) {
+                        ui.selectable_value(effect_id, index as u16, name);
+                    }
+                }
+
+                ui.separator();
+                ui.selectable_value(effect_id, effect_table.names.len() as u16, "other...");
+            });
+
+        if *effect_id != u16::MAX &&
+            ((*effect_id as usize >= effects.len() + Room::LOCAL_EFFECT_ID_START as usize) ||
+             (*effect_id as usize >= effect_table.names.len() && *effect_id < Room::LOCAL_EFFECT_ID_START)) {
+                 show_other = true;
+             }
+
+        if show_other {
+            ui.end_row();
+            ui.label("   other:");
+            ui.add(egui::DragValue::new(effect_id).speed(1.0).range(0..=u16::MAX));
+        }
+    }
+
     fn show_asset_id_editor<A: GenericAsset>(
         &self,
         ui: &mut egui::Ui,
@@ -836,8 +932,7 @@ impl Editor {
         trigger: &mut RoomTrigger,
         asset_ids: &DataAssetIdCollection,
         assets: &RoomEditorAssetLists,
-        room_maps: &[RoomMap],
-        room_cutscenes: &[RoomCutscene],
+        room_info: &RoomTriggerEditorInfo,
     ) {
         ui.label("Trigger id:");
         ui.horizontal(|ui| {
@@ -848,7 +943,7 @@ impl Editor {
         ui.end_row();
 
         ui.label("Name:");
-        ui.add(egui::TextEdit::singleline(&mut trigger.name_id).desired_width(150.0));
+        ui.add(egui::TextEdit::singleline(&mut trigger.name_id));
         ui.end_row();
 
         ui.label("Type:");
@@ -901,11 +996,12 @@ impl Editor {
                 deny_flag_id,
             } => {
                 ui.label("On Effect:");
-                self.data_table_editor.show_effect_id_editor(
+                self.show_effect_id_editor(
                     ui,
                     "enemy_spawn_on_effect_id",
                     on_effect_id,
                     assets.tables,
+                    room_info.effects,
                 );
                 ui.end_row();
 
@@ -953,11 +1049,12 @@ impl Editor {
                 on_effect_id,
             } => {
                 ui.label("On Effect:");
-                self.data_table_editor.show_effect_id_editor(
+                self.show_effect_id_editor(
                     ui,
                     "set_enemy_state_on_effect_id",
                     on_effect_id,
                     assets.tables,
+                    room_info.effects,
                 );
                 ui.end_row();
 
@@ -979,11 +1076,12 @@ impl Editor {
                 on_effect_id,
             } => {
                 ui.label("On Effect:");
-                self.data_table_editor.show_effect_id_editor(
+                self.show_effect_id_editor(
                     ui,
                     "remove_enemy_on_effect_id",
                     on_effect_id,
                     assets.tables,
+                    room_info.effects,
                 );
                 ui.end_row();
 
@@ -1066,11 +1164,12 @@ impl Editor {
                 ui.end_row();
 
                 ui.label("Req Effect:");
-                self.data_table_editor.show_effect_id_editor(
+                self.show_effect_id_editor(
                     ui,
                     "wall_button_req_effect_id",
                     req_effect_id,
                     assets.tables,
+                    room_info.effects,
                 );
                 ui.end_row();
 
@@ -1093,11 +1192,12 @@ impl Editor {
                 ui.end_row();
 
                 ui.label("Set Effect:");
-                self.data_table_editor.show_effect_id_editor(
+                self.show_effect_id_editor(
                     ui,
                     "wall_button_set_effect_id",
                     set_effect_id,
                     assets.tables,
+                    room_info.effects,
                 );
                 ui.end_row();
 
@@ -1119,20 +1219,22 @@ impl Editor {
                 deny_flag_id,
             } => {
                 ui.label("Set Effect:");
-                self.data_table_editor.show_effect_id_editor(
+                self.show_effect_id_editor(
                     ui,
                     "detector_button_on_effect_id",
                     set_effect_id,
                     assets.tables,
+                    room_info.effects,
                 );
                 ui.end_row();
 
                 ui.label("Req Effect:");
-                self.data_table_editor.show_effect_id_editor(
+                self.show_effect_id_editor(
                     ui,
                     "detector_button_req_effect_id",
                     req_effect_id,
                     assets.tables,
+                    room_info.effects,
                 );
                 ui.end_row();
 
@@ -1169,11 +1271,12 @@ impl Editor {
                 on_effect_id,
             } => {
                 ui.label("On Effect:");
-                self.data_table_editor.show_effect_id_editor(
+                self.show_effect_id_editor(
                     ui,
                     "unblock_tiles_on_effect_id",
                     on_effect_id,
                     assets.tables,
+                    room_info.effects,
                 );
                 ui.end_row();
 
@@ -1192,11 +1295,12 @@ impl Editor {
                 on_effect_id,
             } => {
                 ui.label("On Effect:");
-                self.data_table_editor.show_effect_id_editor(
+                self.show_effect_id_editor(
                     ui,
                     "disable_tile_animation_on_effect_id",
                     on_effect_id,
                     assets.tables,
+                    room_info.effects,
                 );
                 ui.end_row();
 
@@ -1216,11 +1320,12 @@ impl Editor {
                 on_effect_id,
             } => {
                 ui.label("On Effect:");
-                self.data_table_editor.show_effect_id_editor(
+                self.show_effect_id_editor(
                     ui,
                     "change_tiles_on_effect_id",
                     on_effect_id,
                     assets.tables,
+                    room_info.effects,
                 );
                 ui.end_row();
 
@@ -1229,12 +1334,12 @@ impl Editor {
                     "change_tiles_map_index",
                     map_index,
                     assets.maps,
-                    room_maps,
+                    room_info.maps,
                 );
                 ui.end_row();
 
                 ui.label("New tiles:");
-                if let Some(map_data) = room_maps.get(*map_index as usize).and_then(|room_map| {
+                if let Some(map_data) = room_info.maps.get(*map_index as usize).and_then(|room_map| {
                     assets.maps.get(&room_map.map_id)
                 }) {
                     self.show_trigger_tile_change_index_editor(
@@ -1262,11 +1367,12 @@ impl Editor {
                 set_effect_id,
             } => {
                 ui.label("On Effect:");
-                self.data_table_editor.show_effect_id_editor(
+                self.show_effect_id_editor(
                     ui,
                     "play_one_shot_animation_on_effect_id",
                     on_effect_id,
                     assets.tables,
+                    room_info.effects,
                 );
                 ui.end_row();
 
@@ -1293,11 +1399,12 @@ impl Editor {
                 ui.end_row();
 
                 ui.label("Set Effect:");
-                self.data_table_editor.show_effect_id_editor(
+                self.show_effect_id_editor(
                     ui,
                     "play_one_shot_animation_set_effect_id",
                     set_effect_id,
                     assets.tables,
+                    room_info.effects,
                 );
                 ui.end_row();
             }
@@ -1313,11 +1420,12 @@ impl Editor {
                 on_effect_id,
             } => {
                 ui.label("On Effect:");
-                self.data_table_editor.show_effect_id_editor(
+                self.show_effect_id_editor(
                     ui,
                     "start_animation_on_effect_id",
                     on_effect_id,
                     assets.tables,
+                    room_info.effects,
                 );
                 ui.end_row();
 
@@ -1367,11 +1475,12 @@ impl Editor {
                 on_effect_id,
             } => {
                 ui.label("On Effect:");
-                self.data_table_editor.show_effect_id_editor(
+                self.show_effect_id_editor(
                     ui,
                     "update_animation_on_effect_id",
                     on_effect_id,
                     assets.tables,
+                    room_info.effects,
                 );
                 ui.end_row();
 
@@ -1409,10 +1518,11 @@ impl Editor {
                 on_effect_id,
             } => {
                 ui.label("On Effect:");
-                self.data_table_editor.show_effect_id_editor(ui,
+                self.show_effect_id_editor(ui,
                     "cancel_animation_on_effect_id",
                     on_effect_id,
                     assets.tables,
+                    room_info.effects,
                 );
                 ui.end_row();
 
@@ -1428,11 +1538,12 @@ impl Editor {
                 deny_flag_id,
             } => {
                 ui.label("On Effect:");
-                self.data_table_editor.show_effect_id_editor(
+                self.show_effect_id_editor(
                     ui,
                     "play_cutscene_on_effect_id",
                     on_effect_id,
                     assets.tables,
+                    room_info.effects,
                 );
                 ui.end_row();
 
@@ -1440,7 +1551,7 @@ impl Editor {
                 self.show_cutscene_index_editor(
                     ui,
                     "play_cutscene_asset_id",
-                    room_cutscenes,
+                    room_info.cutscenes,
                     cutscene_index,
                 );
                 ui.end_row();
@@ -1473,11 +1584,12 @@ impl Editor {
                 on_effect_id,
             } => {
                 ui.label("On Effect:");
-                self.data_table_editor.show_effect_id_editor(
+                self.show_effect_id_editor(
                     ui,
                     "play_sfx_on_effect_id",
                     on_effect_id,
                     assets.tables,
+                    room_info.effects,
                 );
                 ui.end_row();
 
@@ -1513,11 +1625,12 @@ impl Editor {
                 on_effect_id,
             } => {
                 ui.label("On Effect:");
-                self.data_table_editor.show_effect_id_editor(
+                self.show_effect_id_editor(
                     ui,
                     "stop_sfx_on_effect_id",
                     on_effect_id,
                     assets.tables,
+                    room_info.effects,
                 );
                 ui.end_row();
 
@@ -1534,11 +1647,12 @@ impl Editor {
                 on_effect_id,
             } => {
                 ui.label("On Effect:");
-                self.data_table_editor.show_effect_id_editor(
+                self.show_effect_id_editor(
                     ui,
                     "play_mod_on_effect_id",
                     on_effect_id,
                     assets.tables,
+                    room_info.effects,
                 );
                 ui.end_row();
 
@@ -1573,11 +1687,12 @@ impl Editor {
                 on_effect_id,
             } => {
                 ui.label("On Effect:");
-                self.data_table_editor.show_effect_id_editor(
+                self.show_effect_id_editor(
                     ui,
                     "update_mod_on_effect_id",
                     on_effect_id,
                     assets.tables,
+                    room_info.effects,
                 );
                 ui.end_row();
 
@@ -1602,11 +1717,12 @@ impl Editor {
                 on_effect_id,
             } => {
                 ui.label("On Effect:");
-                self.data_table_editor.show_effect_id_editor(
+                self.show_effect_id_editor(
                     ui,
                     "stop_mod_on_effect_id",
                     on_effect_id,
                     assets.tables,
+                    room_info.effects,
                 );
                 ui.end_row();
             }
@@ -1628,20 +1744,22 @@ impl Editor {
                 ui.end_row();
 
                 ui.label("Set Effect:");
-                self.data_table_editor.show_effect_id_editor(
+                self.show_effect_id_editor(
                     ui,
                     "get_upgrade_set_effect_id",
                     set_effect_id,
                     assets.tables,
+                    room_info.effects,
                 );
                 ui.end_row();
 
                 ui.label("Req Effect:");
-                self.data_table_editor.show_effect_id_editor(
+                self.show_effect_id_editor(
                     ui,
                     "get_upgrade_req_effect_id",
                     req_effect_id,
                     assets.tables,
+                    room_info.effects,
                 );
                 ui.end_row();
 
@@ -1691,20 +1809,22 @@ impl Editor {
                 ui.end_row();
 
                 ui.label("Set Effect:");
-                self.data_table_editor.show_effect_id_editor(
+                self.show_effect_id_editor(
                     ui,
                     "get_collectable_set_effect_id",
                     set_effect_id,
                     assets.tables,
+                    room_info.effects,
                 );
                 ui.end_row();
 
                 ui.label("Req Effect:");
-                self.data_table_editor.show_effect_id_editor(
+                self.show_effect_id_editor(
                     ui,
                     "get_collectable_req_effect_id",
                     req_effect_id,
                     assets.tables,
+                    room_info.effects,
                 );
                 ui.end_row();
 
@@ -1754,20 +1874,22 @@ impl Editor {
                 ui.end_row();
 
                 ui.label("Set Effect:");
-                self.data_table_editor.show_effect_id_editor(
+                self.show_effect_id_editor(
                     ui,
                     "get_pickup_set_effect_id",
                     set_effect_id,
                     assets.tables,
+                    room_info.effects,
                 );
                 ui.end_row();
 
                 ui.label("Req Effect:");
-                self.data_table_editor.show_effect_id_editor(
+                self.show_effect_id_editor(
                     ui,
                     "get_pickup_req_effect_id",
                     req_effect_id,
                     assets.tables,
+                    room_info.effects,
                 );
                 ui.end_row();
 
@@ -1799,20 +1921,22 @@ impl Editor {
                 req_collectable_id,
             } => {
                 ui.label("On Effect:");
-                self.data_table_editor.show_effect_id_editor(
+                self.show_effect_id_editor(
                     ui,
                     "set_effect_on_effect_id",
                     on_effect_id,
                     assets.tables,
+                    room_info.effects,
                 );
                 ui.end_row();
 
                 ui.label("Set Effect:");
-                self.data_table_editor.show_effect_id_editor(
+                self.show_effect_id_editor(
                     ui,
                     "set_effect_id",
                     set_effect_id,
                     assets.tables,
+                    room_info.effects,
                 );
                 ui.end_row();
 
@@ -1858,11 +1982,12 @@ impl Editor {
                 on_effect_id,
             } => {
                 ui.label("On Effect:");
-                self.data_table_editor.show_effect_id_editor(
+                self.show_effect_id_editor(
                     ui,
                     "set_flag_on_effect_id",
                     on_effect_id,
                     assets.tables,
+                    room_info.effects,
                 );
                 ui.end_row();
 
@@ -1880,11 +2005,12 @@ impl Editor {
                 on_effect_id,
             } => {
                 ui.label("On Effect:");
-                self.data_table_editor.show_effect_id_editor(
+                self.show_effect_id_editor(
                     ui,
                     "save_game_on_effect_id",
                     on_effect_id,
                     assets.tables,
+                    room_info.effects,
                 );
                 ui.end_row();
             }
@@ -1909,7 +2035,12 @@ impl Editor {
                 .num_columns(2)
                 .spacing([8.0, 2.0])
                 .show(ui, |ui| {
-                    self.show_trigger_properties_grid(ui, trigger, asset_ids, assets, &room.maps, &room.cutscenes);
+                    let room_info = RoomTriggerEditorInfo {
+                        maps: &room.maps,
+                        cutscenes: &room.cutscenes,
+                        effects: &room.effects,
+                    };
+                    self.show_trigger_properties_grid(ui, trigger, asset_ids, assets, &room_info);
                 });
             ui.add_space(8.0);
         });
@@ -2115,6 +2246,10 @@ impl Editor {
         });
     }
 
+    // ================================================================
+    // === PARALLAX
+    // ================================================================
+
     fn show_parallax_toolbar(&mut self, ui: &mut egui::Ui) {
         egui::Panel::top(format!("editor_panel_{}_parallax_toolbar", self.asset_id)).show(ui, |ui| {
             ui.add_space(2.0);
@@ -2228,6 +2363,10 @@ impl Editor {
         }
     }
 
+    // ================================================================
+    // === CUTSCENES
+    // ================================================================
+
     fn show_cutscene_action_properties(
         &self,
         ui: &mut egui::Ui,
@@ -2235,7 +2374,7 @@ impl Editor {
         action: &mut RoomCutsceneAction,
         asset_ids: &DataAssetIdCollection,
         assets: &RoomEditorAssetLists,
-        _room_maps: &[RoomMap],
+        room_info: &RoomCutsceneActionEditorInfo,
     ) {
         ui.label("Type:");
         let mut type_sel = RoomCutsceneActionTypeSel::from_action_type(&action.action_type);
@@ -2326,7 +2465,13 @@ impl Editor {
 
             RoomCutsceneActionType::ActivateEffect { set_effect_id } => {
                 ui.label("Set Effect:");
-                self.data_table_editor.show_effect_id_editor(ui, "cutscene_action_effect_id", set_effect_id, assets.tables);
+                self.show_effect_id_editor(
+                    ui,
+                    "cutscene_action_effect_id",
+                    set_effect_id,
+                    assets.tables,
+                    room_info.effects,
+                );
                 ui.end_row();
             }
 
@@ -2511,11 +2656,16 @@ impl Editor {
 
                                     RoomCutsceneActionType::ActivateEffect { set_effect_id } => {
                                         let mut num_buf = NumBuffer::new();
-                                        let name = assets.tables.effect.names.get(set_effect_id as usize)
-                                            .map(|name| name.as_str())
-                                            .unwrap_or_else(|| {
-                                                set_effect_id.format_into(&mut num_buf)
-                                            });
+                                        let maybe_name = if set_effect_id >= Room::LOCAL_EFFECT_ID_START {
+                                            room.effects.get((set_effect_id - Room::LOCAL_EFFECT_ID_START) as usize)
+                                                .map(|name| name.as_str())
+                                        } else {
+                                            assets.tables.effect.names.get(set_effect_id as usize)
+                                                .map(|name| name.as_str())
+                                        };
+                                        let name = maybe_name.unwrap_or_else(|| {
+                                            set_effect_id.format_into(&mut num_buf)
+                                        });
                                         ui.label(name);
                                     }
 
@@ -2601,10 +2751,140 @@ impl Editor {
                             .num_columns(2)
                             .spacing([8.0, 2.0])
                             .show(ui, |ui| {
-                                self.show_cutscene_action_properties(ui, wc, action, asset_ids, assets, &room.maps);
+                                let room_info = RoomCutsceneActionEditorInfo {
+                                    effects: &room.effects,
+                                };
+                                self.show_cutscene_action_properties(ui, wc, action, asset_ids, assets, &room_info);
                             });
                     }
             });
+        });
+    }
+
+    // ================================================================
+    // === EFFECTS
+    // ================================================================
+
+    fn get_new_effect_name_id(effects: &[String], base: &str) -> String {
+        use std::fmt::Write;
+
+        let mut num: usize = 1;
+        let mut new_name_id = String::new();
+        loop {
+            new_name_id.replace_range(.., base);
+            if write!(new_name_id, "{}", num).is_err() { break; }
+            if effects.iter().find(|&eff| eff == &new_name_id).is_none() { break; }
+            num += 1;
+        }
+        new_name_id
+    }
+
+    fn add_effect(&mut self, room: &mut Room, folder_id: Option<TreeViewFolderId>) {
+        self.selected_effect = Some(room.effects.len());
+        let def_name = if let Some(folder_name) = folder_id.and_then(|folder_id| self.effect_tree.get_node_name(folder_id)) {
+            &format!("{}/new_effect", folder_name)
+        } else {
+            "new_effect"
+        };
+        room.effects.push(Self::get_new_effect_name_id(&room.effects, def_name));
+    }
+
+    fn remove_effect(&mut self, room: &mut Room, effect_index: usize) {
+        if effect_index < room.effects.len() {
+            room.effects.remove(effect_index);
+        }
+        fix_room_after_data_table_item_removed(
+            room,
+            DataTableReference::Effects,
+            effect_index + Room::LOCAL_EFFECT_ID_START as usize,
+        );
+    }
+
+    fn show_effect_tree(&mut self, ui: &mut egui::Ui, room: &Room) -> EffectTreeAction {
+        self.effect_tree.update_items(&room.effects);
+
+        let is_folder_open = |folder: &TreeViewFolder| { folder.level == 0 };
+        let mut folder_action = EffectTreeAction::None;
+        let mut show_folder = |ui: &mut egui::Ui, folder: &TreeViewFolder| -> egui::Response {
+            let resp = ui.add(egui::Label::new(&folder.display_name).selectable(false).sense(egui::Sense::click()));
+            egui::Popup::context_menu(&resp).show(|ui| {
+                if ui.add(menu_item(IMAGES.room_effect, " Add effect")).clicked() {
+                    folder_action = EffectTreeAction::Add(Some(folder.node_id));
+                }
+            });
+            resp
+        };
+        let mut item_action = EffectTreeAction::None;
+        let mut show_item = |ui: &mut egui::Ui, _folder: &TreeViewFolder, item: &TreeViewItem, _scroll_to_expanded: bool| {
+            let mut selected = self.selected_effect.is_some_and(|index| index == item.item_id);
+            let button = egui::Button::new(&item.display_name)
+                .frame_when_inactive(selected)
+                .selected(selected)
+                .frame(true);
+            let resp = ui.add(button);
+            if resp.clicked() {
+                selected = ! selected;
+                item_action = EffectTreeAction::Select(item.item_id);
+            }
+            egui::Popup::context_menu(&resp).show(|ui| {
+                if ui.add(menu_item(IMAGES.trash, " Remove effect")).clicked() {
+                    item_action = EffectTreeAction::Remove(item.item_id);
+                }
+            });
+        };
+        self.effect_tree.show(ui, &is_folder_open, &mut show_folder, &mut show_item);
+        if ! matches!(item_action, EffectTreeAction::None) {
+            item_action
+        } else {
+            folder_action
+        }
+    }
+
+    fn show_effects_tab(
+        &mut self,
+        ui: &mut egui::Ui,
+        _wc: &mut WindowContext,
+        _dialogs: &mut Dialogs,
+        room: &mut Room,
+        _asset_ids: &DataAssetIdCollection,
+        _assets: &RoomEditorAssetLists
+    ) {
+        egui::Panel::left(format!("editor_panel_{}_effects_tree", self.asset_id))
+            .resizable(true)
+            .default_size(Self::EFFECTS_TREE_PANEL_WIDTH)
+            .show(ui, |ui| {
+                ui.add_space(5.0);
+                egui::ScrollArea::both().auto_shrink([false, false]).show(ui, |ui| {
+                    match self.show_effect_tree(ui, room) {
+                        EffectTreeAction::Add(folder_id) => { self.add_effect(room, folder_id); }
+                        EffectTreeAction::Select(eff_index) => { self.selected_effect = Some(eff_index); }
+                        EffectTreeAction::Remove(eff_index) => { self.remove_effect(room, eff_index); }
+                        EffectTreeAction::None => {}
+                    }
+                });
+            });
+
+        egui::CentralPanel::default().show(ui, |ui| {
+            if let Some(effect_index) = self.selected_effect {
+                egui::Grid::new(format!("editor_{}_effect_prop_grid", self.asset_id))
+                    .num_columns(2)
+                    .spacing([8.0, 2.0])
+                    .show(ui, |ui| {
+                        ui.label("effect_id:");
+                        ui.label(format!(
+                            "{} ({})",
+                            effect_index + Room::LOCAL_EFFECT_ID_START as usize,
+                            effect_index,
+                        ));
+                        ui.end_row();
+
+                        if let Some(effect) = room.effects.get_mut(effect_index) {
+                            ui.label("Name:");
+                            ui.add(egui::TextEdit::singleline(effect));
+                            ui.end_row();
+                        }
+                    });
+            }
         });
     }
 
@@ -2624,6 +2904,12 @@ impl Editor {
                     self.selected_tab = EditorTab::Cutscenes;
                 }
                 if ui.add_enabled(
+                    true,
+                    egui::Button::selectable(matches!(self.selected_tab, EditorTab::Effects), "Effects")
+                ).clicked() {
+                    self.selected_tab = EditorTab::Effects;
+                }
+                if ui.add_enabled(
                     room.parallax.tileset_id.is_some(),
                     egui::Button::selectable(matches!(self.selected_tab, EditorTab::Parallax), "Parallax")
                 ).clicked() {
@@ -2634,6 +2920,7 @@ impl Editor {
     }
 
     fn clear_sorted_ids(&mut self) {
+        self.sorted_effect_indices.clear();
         self.sorted_room_ids.clear();
         self.sorted_animation_ids.clear();
         self.sorted_enemy_ids.clear();
@@ -2641,8 +2928,14 @@ impl Editor {
         self.sorted_mod_ids.clear();
     }
 
-    fn sort_ids(&mut self, asset_ids: &DataAssetIdCollection, assets: &RoomEditorAssetLists) {
+    fn sort_effect_indices(&mut self, room: &Room) {
+        self.sorted_effect_indices.splice(.., 0..room.effects.len());
+        self.sorted_effect_indices.sort_by_key(|&index| &room.effects[index]);
+    }
+
+    fn sort_ids(&mut self, room: &Room, asset_ids: &DataAssetIdCollection, assets: &RoomEditorAssetLists) {
         self.data_table_editor.sort_indices(assets.tables);
+        self.sort_effect_indices(room);
 
         if self.sorted_animation_ids.len() != asset_ids.animations.len() ||
             self.sorted_enemy_ids.len() != asset_ids.enemies.len() ||
@@ -2697,7 +2990,7 @@ impl Editor {
         asset_ids: &DataAssetIdCollection,
         assets: &RoomEditorAssetLists
     ) {
-        self.sort_ids(asset_ids, assets);
+        self.sort_ids(room, asset_ids, assets);
         if room.parallax.tileset_id.is_none() && matches!(self.selected_tab, EditorTab::Parallax) {
             self.selected_tab = EditorTab::Maps;
         }
@@ -2709,6 +3002,7 @@ impl Editor {
             EditorTab::Maps => { self.show_maps_tab(ui, wc, dialogs, room, asset_ids, assets); }
             EditorTab::Parallax => { self.show_parallax_tab(ui, wc, dialogs, room, asset_ids, assets); }
             EditorTab::Cutscenes => { self.show_cutscenes_tab(ui, wc, dialogs, room, asset_ids, assets); }
+            EditorTab::Effects => { self.show_effects_tab(ui, wc, dialogs, room, asset_ids, assets); }
         }
     }
 }

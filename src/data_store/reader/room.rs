@@ -920,18 +920,26 @@ pub fn create(asset_id: DataAssetId, asset_struct: &ValueStruct, project_data: &
     let cutscenes = cutscenes_array.get_struct_array(project_data)?;
 
     let maps: Vec<_> = maps.values.iter().map(|m| conv_map(m, project_data)).collect::<Result<Vec<_>>>()?;
+
     let triggers: Vec<_> = triggers.values.iter().enumerate().map(|(index, trigger)| {
         let name = project_data
             .get_asset_data_name(index, "ROOM", name, "TRG")
             .unwrap_or_else(|| format!("trigger_{}", index));
         conv_trigger(trigger, name, project_data)
     }).collect::<Result<Vec<_>>>()?;
+
     let cutscenes: Vec<_> = cutscenes.values.iter().enumerate().map(|(index, cutscene)| {
         let name = project_data
             .get_asset_data_name(index, "ROOM", name, "CUTSCENE")
             .unwrap_or_else(|| format!("cutscene_{}", index));
         conv_cutscene(cutscene, name, project_data)
     }).collect::<Result<Vec<_>>>()?;
+
+    let effects = project_data.get_asset_data_enum_names("ROOM", name, "EFFECT").into_iter().map(|name| {
+        let mut effect = name.replace("__", "/");
+        effect.make_ascii_lowercase();
+        effect
+    }).collect::<Vec<_>>();
 
     if num_maps as usize != maps.len() {
         return error(
@@ -958,6 +966,7 @@ pub fn create(asset_id: DataAssetId, asset_struct: &ValueStruct, project_data: &
         maps,
         triggers,
         cutscenes,
+        effects,
         has_script,
         parallax: conv_parallax(parallax, project_data)?,
     })

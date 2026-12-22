@@ -126,7 +126,7 @@ struct Editor {
 
 impl Editor {
     pub const TABLES_PANEL_WIDTH: f32 = 180.0;
-    pub const PROPERTIES_PANEL_WIDTH: f32 = 250.0;
+    pub const PROPERTIES_PANEL_WIDTH: f32 = 300.0;
 
     fn new() -> Self {
         Editor {
@@ -370,6 +370,10 @@ impl Editor {
                 .num_columns(2)
                 .spacing([8.0, 2.0])
                 .show(ui, |ui| {
+                    ui.label(format!("{}:", self.sel_table.id_name()));
+                    ui.label(format!("{}", sel_item));
+                    ui.end_row();
+
                     ui.label("Name:");
                     ui.text_edit_singleline(&mut item.name);
                     ui.end_row();
@@ -407,6 +411,10 @@ impl Editor {
                 .num_columns(2)
                 .spacing([8.0, 2.0])
                 .show(ui, |ui| {
+                    ui.label(format!("{}:", self.sel_table.id_name()));
+                    ui.label(format!("{}", sel_item));
+                    ui.end_row();
+
                     ui.label("Name:");
                     ui.text_edit_singleline(name);
                     ui.end_row();
@@ -427,6 +435,10 @@ impl Editor {
                 .num_columns(2)
                 .spacing([8.0, 2.0])
                 .show(ui, |ui| {
+                    ui.label(format!("{}:", self.sel_table.id_name()));
+                    ui.label(format!("{}", sel_item));
+                    ui.end_row();
+
                     ui.label("Name:");
                     ui.text_edit_singleline(&mut item.name);
                     ui.end_row();

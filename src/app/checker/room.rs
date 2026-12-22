@@ -47,7 +47,12 @@ fn check_room_maps(room: &Room, maps: &DataAssetList<MapData>, errors: &mut Vec<
     }
 }
 
-fn check_room_size(room: &Room, maps: &DataAssetList<MapData>, errors: &mut Vec<AssetError>, _warnings: &mut Vec<AssetWarning>) {
+fn check_room_size(
+    room: &Room,
+    maps: &DataAssetList<MapData>,
+    errors: &mut Vec<AssetError>,
+    _warnings: &mut Vec<AssetWarning>,
+) {
     let room_size = room.maps.iter().fold((0, 0), |max, room_map| {
         match maps.get(&room_map.map_id) {
             Some(map_data) => { (
@@ -107,7 +112,12 @@ fn is_valid_door(room_id: DataAssetId, trigger_id: u16, rooms: &DataAssetList<Ro
         }
 }
 
-fn check_room_door_destinations(room: &Room, rooms: &DataAssetList<Room>, errors: &mut Vec<AssetError>, _warn: &mut Vec<AssetWarning>) {
+fn check_room_door_destinations(
+    room: &Room,
+    rooms: &DataAssetList<Room>,
+    errors: &mut Vec<AssetError>,
+    _warn: &mut Vec<AssetWarning>,
+) {
     for (trigger_index, trigger) in room.triggers.iter().enumerate() {
         if let RoomTriggerType::Door { dest_room_id, dest_trigger_id, .. } = trigger.trigger_type &&
             ! is_valid_door(dest_room_id, dest_trigger_id, rooms) {
@@ -125,7 +135,11 @@ fn is_valid_enemy_num(room: &Room, check_enemy_num: u16) -> bool {
     false
 }
 
-fn check_room_enemies(room: &Room, _errors: &mut Vec<AssetError>, warn: &mut Vec<AssetWarning>) {
+fn check_room_enemies(
+    room: &Room,
+    _errors: &mut Vec<AssetError>,
+    warn: &mut Vec<AssetWarning>,
+) {
     for (trigger_index, trigger) in room.triggers.iter().enumerate() {
         if let RoomTriggerType::SetEnemyState { enemy_num, .. } = trigger.trigger_type && ! is_valid_enemy_num(room, enemy_num) {
             warn.push(AssetWarning::RoomSetEnemyStateWithInvalidEnemy { trigger_index });
@@ -136,7 +150,12 @@ fn check_room_enemies(room: &Room, _errors: &mut Vec<AssetError>, warn: &mut Vec
     }
 }
 
-fn check_room_tile_chages(room: &Room, maps: &DataAssetList<MapData>, errors: &mut Vec<AssetError>, _warn: &mut Vec<AssetWarning>) {
+fn check_room_tile_chages(
+    room: &Room,
+    maps: &DataAssetList<MapData>,
+    errors: &mut Vec<AssetError>,
+    _warn: &mut Vec<AssetWarning>,
+) {
     for (trigger_index, trigger) in room.triggers.iter().enumerate() {
         if let RoomTriggerType::ChangeTiles { map_index, tile_change_index, .. } = trigger.trigger_type {
             if let Some(room_map) = room.maps.get(map_index as usize) && let Some(map_data) = maps.get(&room_map.map_id) {
@@ -150,37 +169,73 @@ fn check_room_tile_chages(room: &Room, maps: &DataAssetList<MapData>, errors: &m
     }
 }
 
-fn check_room_trigger_effect(effect_id: u16, tables: &DataStoreTables, trigger_index: usize, errors: &mut Vec<AssetError>) {
-    if effect_id != u16::MAX && effect_id as usize >= tables.effect.names.len() {
+fn check_room_trigger_effect(
+    effect_id: u16,
+    tables: &DataStoreTables,
+    room: &Room,
+    trigger_index: usize,
+    errors: &mut Vec<AssetError>,
+) {
+    if effect_id == u16::MAX { return; }
+    if effect_id < Room::LOCAL_EFFECT_ID_START {
+        if effect_id as usize >= tables.effect.names.len() {
+            errors.push(AssetError::RoomTriggerWithInvalidEffect { trigger_index });
+        }
+    } else if (effect_id - Room::LOCAL_EFFECT_ID_START) as usize >= room.effects.len() {
         errors.push(AssetError::RoomTriggerWithInvalidEffect { trigger_index });
     }
 }
 
-fn check_room_trigger_flag(flag_id: u16, tables: &DataStoreTables, trigger_index: usize, errors: &mut Vec<AssetError>) {
+fn check_room_trigger_flag(
+    flag_id: u16,
+    tables: &DataStoreTables,
+    trigger_index: usize,
+    errors: &mut Vec<AssetError>,
+) {
     if flag_id != u16::MAX && flag_id as usize >= tables.flag.names.len() {
         errors.push(AssetError::RoomTriggerWithInvalidFlag { trigger_index });
     }
 }
 
-fn check_room_trigger_upgrade(upgrade_id: u16, tables: &DataStoreTables, trigger_index: usize, errors: &mut Vec<AssetError>) {
+fn check_room_trigger_upgrade(
+    upgrade_id: u16,
+    tables: &DataStoreTables,
+    trigger_index: usize,
+    errors: &mut Vec<AssetError>,
+) {
     if upgrade_id != u16::MAX && upgrade_id as usize >= tables.upgrade.items.len() {
         errors.push(AssetError::RoomTriggerWithInvalidUpgrade { trigger_index });
     }
 }
 
-fn check_room_trigger_collectable(collectable_id: u16, tables: &DataStoreTables, trigger_index: usize, errors: &mut Vec<AssetError>) {
+fn check_room_trigger_collectable(
+    collectable_id: u16,
+    tables: &DataStoreTables,
+    trigger_index: usize,
+    errors: &mut Vec<AssetError>,
+) {
     if collectable_id != u16::MAX && collectable_id as usize >= tables.collectable.items.len() {
         errors.push(AssetError::RoomTriggerWithInvalidCollectable { trigger_index });
     }
 }
 
-fn check_room_trigger_pickup(pickup_id: u16, tables: &DataStoreTables, trigger_index: usize, errors: &mut Vec<AssetError>) {
+fn check_room_trigger_pickup(
+    pickup_id: u16,
+    tables: &DataStoreTables,
+    trigger_index: usize,
+    errors: &mut Vec<AssetError>,
+) {
     if pickup_id != u16::MAX && pickup_id as usize >= tables.pickup.items.len() {
         errors.push(AssetError::RoomTriggerWithInvalidPickup { trigger_index });
     }
 }
 
-fn check_room_trigger_interact_prompt_id(prompt_id: u16, tables: &DataStoreTables, trigger_index: usize, errors: &mut Vec<AssetError>) {
+fn check_room_trigger_interact_prompt_id(
+    prompt_id: u16,
+    tables: &DataStoreTables,
+    trigger_index: usize,
+    errors: &mut Vec<AssetError>,
+) {
     if prompt_id != u16::MAX && prompt_id as usize >= tables.interact_prompt.items.len() {
         errors.push(AssetError::RoomTriggerWithInvalidInteractPrompt { trigger_index });
     }
@@ -189,11 +244,17 @@ fn check_room_trigger_interact_prompt_id(prompt_id: u16, tables: &DataStoreTable
 fn check_room_action_effect(
     effect_id: u16,
     tables: &DataStoreTables,
+    room: &Room,
     cutscene_index: usize,
     action_index: usize,
     errors: &mut Vec<AssetError>
 ) {
-    if effect_id != u16::MAX && effect_id as usize >= tables.effect.names.len() {
+    if effect_id == u16::MAX { return; }
+    if effect_id < Room::LOCAL_EFFECT_ID_START {
+        if effect_id as usize >= tables.effect.names.len() {
+            errors.push(AssetError::RoomCutsceneActionWithInvalidEffect { cutscene_index, action_index });
+        }
+    } else if (effect_id - Room::LOCAL_EFFECT_ID_START) as usize >= room.effects.len() {
         errors.push(AssetError::RoomCutsceneActionWithInvalidEffect { cutscene_index, action_index });
     }
 }
@@ -216,7 +277,7 @@ fn check_room_project_table_refs(
                 RoomCutsceneActionType::ResizeDarkness {..} => {}
                 RoomCutsceneActionType::SetPlayerState {..} => {}
                 RoomCutsceneActionType::ActivateEffect { set_effect_id } => {
-                    check_room_action_effect(set_effect_id, tables, cutscene_index, action_index, errors);
+                    check_room_action_effect(set_effect_id, tables, room, cutscene_index, action_index, errors);
                 }
             }
         }
@@ -227,15 +288,15 @@ fn check_room_project_table_refs(
             RoomTriggerType::Unknown {..} => {}
             RoomTriggerType::PlayerSpawn {..} => {}
             RoomTriggerType::EnemySpawn { on_effect_id, req_flag_id, deny_flag_id, .. } => {
-                check_room_trigger_effect(on_effect_id, tables, trigger_index, errors);
+                check_room_trigger_effect(on_effect_id, tables, room, trigger_index, errors);
                 check_room_trigger_flag(req_flag_id, tables, trigger_index, errors);
                 check_room_trigger_flag(deny_flag_id, tables, trigger_index, errors);
             }
             RoomTriggerType::SetEnemyState { on_effect_id, .. } => {
-                check_room_trigger_effect(on_effect_id, tables, trigger_index, errors);
+                check_room_trigger_effect(on_effect_id, tables, room, trigger_index, errors);
             }
             RoomTriggerType::RemoveEnemy { on_effect_id, .. } => {
-                check_room_trigger_effect(on_effect_id, tables, trigger_index, errors);
+                check_room_trigger_effect(on_effect_id, tables, room, trigger_index, errors);
             }
             RoomTriggerType::Door { req_flag_id, .. } => {
                 check_room_trigger_flag(req_flag_id, tables, trigger_index, errors);
@@ -250,7 +311,7 @@ fn check_room_project_table_refs(
             } => {
                 check_room_trigger_interact_prompt_id(interact_prompt_id, tables, trigger_index, errors);
                 check_room_trigger_interact_prompt_id(deny_prompt_id, tables, trigger_index, errors);
-                check_room_trigger_effect(set_effect_id, tables, trigger_index, errors);
+                check_room_trigger_effect(set_effect_id, tables, room, trigger_index, errors);
                 check_room_trigger_flag(req_flag_id, tables, trigger_index, errors);
                 check_room_trigger_flag(deny_flag_id, tables, trigger_index, errors);
             }
@@ -260,54 +321,54 @@ fn check_room_project_table_refs(
                 deny_flag_id,
                 ..
             } => {
-                check_room_trigger_effect(set_effect_id, tables, trigger_index, errors);
+                check_room_trigger_effect(set_effect_id, tables, room, trigger_index, errors);
                 check_room_trigger_flag(req_flag_id, tables, trigger_index, errors);
                 check_room_trigger_flag(deny_flag_id, tables, trigger_index, errors);
             }
             RoomTriggerType::UnblockTiles { on_effect_id, .. } => {
-                check_room_trigger_effect(on_effect_id, tables, trigger_index, errors);
+                check_room_trigger_effect(on_effect_id, tables, room, trigger_index, errors);
             }
             RoomTriggerType::DisableTileAnimation { on_effect_id, .. } => {
-                check_room_trigger_effect(on_effect_id, tables, trigger_index, errors);
+                check_room_trigger_effect(on_effect_id, tables, room, trigger_index, errors);
             }
             RoomTriggerType::ChangeTiles { on_effect_id, .. } => {
-                check_room_trigger_effect(on_effect_id, tables, trigger_index, errors);
+                check_room_trigger_effect(on_effect_id, tables, room, trigger_index, errors);
             }
             RoomTriggerType::PlayOneShotAnimation { on_effect_id, set_effect_id, .. } => {
-                check_room_trigger_effect(on_effect_id, tables, trigger_index, errors);
-                check_room_trigger_effect(set_effect_id, tables, trigger_index, errors);
+                check_room_trigger_effect(on_effect_id, tables, room, trigger_index, errors);
+                check_room_trigger_effect(set_effect_id, tables, room, trigger_index, errors);
             }
             RoomTriggerType::StartAnimation { on_effect_id, .. } => {
-                check_room_trigger_effect(on_effect_id, tables, trigger_index, errors);
+                check_room_trigger_effect(on_effect_id, tables, room, trigger_index, errors);
             }
             RoomTriggerType::UpdateAnimation { on_effect_id, .. } => {
-                check_room_trigger_effect(on_effect_id, tables, trigger_index, errors);
+                check_room_trigger_effect(on_effect_id, tables, room, trigger_index, errors);
             }
             RoomTriggerType::CancelAnimation { on_effect_id, .. } => {
-                check_room_trigger_effect(on_effect_id, tables, trigger_index, errors);
+                check_room_trigger_effect(on_effect_id, tables, room, trigger_index, errors);
             }
             RoomTriggerType::PlayCutscene { cutscene_index, on_effect_id, req_flag_id, deny_flag_id } => {
                 if cutscene_index as usize >= room.cutscenes.len() {
                     errors.push(AssetError::RoomTriggerWithInvalidCutscene { trigger_index });
                 }
-                check_room_trigger_effect(on_effect_id, tables, trigger_index, errors);
+                check_room_trigger_effect(on_effect_id, tables, room, trigger_index, errors);
                 check_room_trigger_flag(req_flag_id, tables, trigger_index, errors);
                 check_room_trigger_flag(deny_flag_id, tables, trigger_index, errors);
             }
             RoomTriggerType::PlaySfx { on_effect_id, .. } => {
-                check_room_trigger_effect(on_effect_id, tables, trigger_index, errors);
+                check_room_trigger_effect(on_effect_id, tables, room, trigger_index, errors);
             }
             RoomTriggerType::StopSfx { on_effect_id, .. } => {
-                check_room_trigger_effect(on_effect_id, tables, trigger_index, errors);
+                check_room_trigger_effect(on_effect_id, tables, room, trigger_index, errors);
             }
             RoomTriggerType::PlayMod { on_effect_id, .. } => {
-                check_room_trigger_effect(on_effect_id, tables, trigger_index, errors);
+                check_room_trigger_effect(on_effect_id, tables, room, trigger_index, errors);
             }
             RoomTriggerType::UpdateMod { on_effect_id, .. } => {
-                check_room_trigger_effect(on_effect_id, tables, trigger_index, errors);
+                check_room_trigger_effect(on_effect_id, tables, room, trigger_index, errors);
             }
             RoomTriggerType::StopMod { on_effect_id, .. } => {
-                check_room_trigger_effect(on_effect_id, tables, trigger_index, errors);
+                check_room_trigger_effect(on_effect_id, tables, room, trigger_index, errors);
             }
             RoomTriggerType::GetUpgrade {
                 get_upgrade_id,
@@ -317,8 +378,8 @@ fn check_room_project_table_refs(
                 deny_flag_id,
             } => {
                 check_room_trigger_upgrade(get_upgrade_id, tables, trigger_index, errors);
-                check_room_trigger_effect(set_effect_id, tables, trigger_index, errors);
-                check_room_trigger_effect(req_effect_id, tables, trigger_index, errors);
+                check_room_trigger_effect(set_effect_id, tables, room, trigger_index, errors);
+                check_room_trigger_effect(req_effect_id, tables, room, trigger_index, errors);
                 check_room_trigger_flag(req_flag_id, tables, trigger_index, errors);
                 check_room_trigger_flag(deny_flag_id, tables, trigger_index, errors);
             }
@@ -332,8 +393,8 @@ fn check_room_project_table_refs(
             } => {
                 check_room_trigger_collectable(get_collectable_id, tables, trigger_index, errors);
                 check_room_trigger_interact_prompt_id(interact_prompt_id, tables, trigger_index, errors);
-                check_room_trigger_effect(set_effect_id, tables, trigger_index, errors);
-                check_room_trigger_effect(req_effect_id, tables, trigger_index, errors);
+                check_room_trigger_effect(set_effect_id, tables, room, trigger_index, errors);
+                check_room_trigger_effect(req_effect_id, tables, room, trigger_index, errors);
                 check_room_trigger_flag(req_flag_id, tables, trigger_index, errors);
                 check_room_trigger_flag(deny_flag_id, tables, trigger_index, errors);
             }
@@ -346,8 +407,8 @@ fn check_room_project_table_refs(
                 ..
             } => {
                 check_room_trigger_pickup(get_pickup_id, tables, trigger_index, errors);
-                check_room_trigger_effect(set_effect_id, tables, trigger_index, errors);
-                check_room_trigger_effect(req_effect_id, tables, trigger_index, errors);
+                check_room_trigger_effect(set_effect_id, tables, room, trigger_index, errors);
+                check_room_trigger_effect(req_effect_id, tables, room, trigger_index, errors);
                 check_room_trigger_flag(req_flag_id, tables, trigger_index, errors);
                 check_room_trigger_flag(deny_flag_id, tables, trigger_index, errors);
             }
@@ -359,8 +420,8 @@ fn check_room_project_table_refs(
                 req_upgrade_id,
                 req_collectable_id,
             } => {
-                check_room_trigger_effect(set_effect_id, tables, trigger_index, errors);
-                check_room_trigger_effect(on_effect_id, tables, trigger_index, errors);
+                check_room_trigger_effect(set_effect_id, tables, room, trigger_index, errors);
+                check_room_trigger_effect(on_effect_id, tables, room, trigger_index, errors);
                 check_room_trigger_flag(req_flag_id, tables, trigger_index, errors);
                 check_room_trigger_flag(deny_flag_id, tables, trigger_index, errors);
                 check_room_trigger_upgrade(req_upgrade_id, tables, trigger_index, errors);
@@ -371,12 +432,12 @@ fn check_room_project_table_refs(
                 on_effect_id,
             } => {
                 check_room_trigger_flag(set_flag_id, tables, trigger_index, errors);
-                check_room_trigger_effect(on_effect_id, tables, trigger_index, errors);
+                check_room_trigger_effect(on_effect_id, tables, room, trigger_index, errors);
             }
             RoomTriggerType::SaveGame {
                 on_effect_id,
             } => {
-                check_room_trigger_effect(on_effect_id, tables, trigger_index, errors);
+                check_room_trigger_effect(on_effect_id, tables, room, trigger_index, errors);
             }
         }
     }

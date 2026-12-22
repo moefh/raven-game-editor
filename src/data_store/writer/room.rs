@@ -709,6 +709,30 @@ fn write_room_cutscene_names(writer: &ProjectDataWriter, room: &Room, name_id_up
     Ok(())
 }
 
+fn write_room_effect_names(writer: &ProjectDataWriter, room: &Room, name_id_upper: &str) -> Result<()> {
+    let mut index_to_name_id = HashMap::new();
+
+    writer.write(format!("enum {}_ROOM_{}_EFFECT_NAMES {{\n", writer.ident.prefix_upper, name_id_upper));
+    for (index, effect) in room.effects.iter().enumerate() {
+        let effect_name_id = effect.replace("/", "__");
+        IdentStore::add_unique_name_id(index, &effect_name_id, &mut index_to_name_id);
+        let effect_name_id = index_to_name_id.get(&index).ok_or_else(|| {
+            Error::other(format!("error reading name of effect {} room {}", index, room.asset.id))
+        })?;
+        writer.write(format!(
+            "  {}_ROOM_{}_EFFECT_{},\n",
+            writer.ident.prefix_upper,
+            name_id_upper,
+            effect_name_id.to_ascii_uppercase()
+        ));
+    }
+    writer.write(format!("  {}_ROOM_{}_NUM_EFFECTS,\n", writer.ident.prefix_upper, name_id_upper));
+    writer.write("};\n");
+    writer.write("\n");
+
+    Ok(())
+}
+
 pub fn write_room_item_names(writer: &ProjectDataWriter, room_ids: &[DataAssetId]) -> Result<()> {
     writer.write("// ================================================================\n");
     writer.write("// === ROOM ITEM NAMES\n");
@@ -721,6 +745,7 @@ pub fn write_room_item_names(writer: &ProjectDataWriter, room_ids: &[DataAssetId
             let name_id_upper = name_id.to_ascii_uppercase();
             write_room_trigger_names(writer, room, &name_id_upper)?;
             write_room_cutscene_names(writer, room, &name_id_upper)?;
+            write_room_effect_names(writer, room, &name_id_upper)?;
         }
     }
 

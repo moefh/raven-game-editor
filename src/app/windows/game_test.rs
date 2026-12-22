@@ -132,7 +132,7 @@ impl GameTestDisplay {
 
                 let snd_vol_resp = ui.add(
                     egui::Button::image(if game_test.sfx_volume == 0.0 { IMAGES.sfx_disabled } else { IMAGES.sfx })
-                ).on_hover_text("Sound volume");
+                ).on_hover_text("Audio volume");
                 self.volume_popup.show(&snd_vol_resp, &mut game_test.sfx_volume);
 
                 ui.separator();

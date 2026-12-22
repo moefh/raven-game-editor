@@ -328,17 +328,21 @@ pub struct Room {
     pub maps: Vec<RoomMap>,
     pub triggers: Vec<RoomTrigger>,
     pub cutscenes: Vec<RoomCutscene>,
+    pub effects: Vec<String>,
     pub has_script: bool,
     pub parallax: RoomParallax,
 }
 
 impl Room {
+    pub const LOCAL_EFFECT_ID_START: u16 = 256;
+
     pub fn new(id: DataAssetId, name: String) -> Self {
         Room {
             asset: super::DataAsset::new(super::DataAssetType::Room, id, name),
             maps: Vec::new(),
             triggers: Vec::new(),
             cutscenes: Vec::new(),
+            effects: Vec::new(),
             has_script: false,
             parallax: RoomParallax {
                 tileset_id: None,
@@ -366,6 +370,9 @@ impl super::HashedData for Room {
             hasher.add_asset_id(map.map_id);
             hasher.add_u16(map.x);
             hasher.add_u16(map.y);
+        }
+        for effect in &self.effects {
+            hasher.add_str(effect);
         }
         for cutscene in &self.cutscenes {
             hasher.add_str(&cutscene.name_id);
@@ -795,6 +802,7 @@ impl super::DuplicableAsset<Room> for Room {
             maps: self.maps.clone(),
             triggers: self.triggers.clone(),
             cutscenes: self.cutscenes.clone(),
+            effects: self.effects.clone(),
             has_script: self.has_script,
             parallax: self.parallax.clone(),
         }

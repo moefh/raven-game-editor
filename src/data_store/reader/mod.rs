@@ -451,6 +451,34 @@ impl ProjectData {
         None
     }
 
+    // look for enum with tag
+    //    <prefix><asset_type>_<asset_name>_<type_name>_NAMES
+    // and get all the items' <X> part if it's in the form
+    //    <prefix><asset_type>_<asset_name>_<type_name>_<X>
+    pub fn get_asset_data_enum_names<'a>(
+        &'a self,
+        asset_type: &str,
+        asset_name: &str,
+        type_name: &str,
+    ) -> Vec<&'a str> {
+        let enum_tag_parts = &[ &self.prefix_upper, asset_type, "_", asset_name, "_", type_name, "_NAMES" ];
+        let enum_item_prefix = &[ &self.prefix_upper, asset_type, "_", asset_name, "_", type_name, "_" ];
+        let enum_item_prefix_len = enum_item_prefix.iter().fold(0, |len, p| len + p.len());
+        for (name, enum_items) in self.enums.iter() {
+            if Self::check_name_match(name, enum_tag_parts) {
+                let mut names = Vec::new();
+                for item_name in enum_items {
+                    if item_name.len() > enum_item_prefix_len &&
+                        Self::check_name_match(&item_name[..enum_item_prefix_len], enum_item_prefix) {
+                            names.push(&item_name[enum_item_prefix_len..]);
+                        }
+                }
+                return names;
+            }
+        }
+        Vec::new()
+    }
+
     pub fn get_enum_item_name(&self, index: usize, enum_name: &str) -> Option<String> {
         let enum_tag_parts = &[ &self.prefix_upper, enum_name, "S" ];
         let enum_item_prefix = &[ &self.prefix_upper, enum_name, "_" ];
@@ -474,8 +502,8 @@ impl ProjectData {
         let enum_item_prefix = &[ &self.prefix_upper, enum_name, "_" ];
         let enum_item_prefix_len = enum_item_prefix.iter().fold(0, |len, p| len + p.len());
         for (name, enum_items) in self.enums.iter() {
-            let mut names = Vec::new();
             if Self::check_name_match(name, enum_tag_parts) {
+                let mut names = Vec::new();
                 for item_name in enum_items {
                     if item_name.len() > enum_item_prefix_len &&
                         Self::check_name_match(&item_name[..enum_item_prefix_len], enum_item_prefix) {
