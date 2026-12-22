@@ -148,6 +148,7 @@ struct ProjectComparerDisplay {
     asset_display: Option<ProjectComparerAssetDiffRef>,
     tileset_diff: tileset::TilesetDiffWidget,
     sprite_diff: sprite::SpriteDiffWidget,
+    map_diff: map_data::MapDiffWidget,
 }
 
 impl ProjectComparerDisplay {
@@ -163,6 +164,7 @@ impl ProjectComparerDisplay {
             asset_display: None,
             tileset_diff: tileset::TilesetDiffWidget::new(),
             sprite_diff: sprite::SpriteDiffWidget::new(),
+            map_diff: map_data::MapDiffWidget::new(),
         }
     }
 
@@ -175,6 +177,7 @@ impl ProjectComparerDisplay {
     pub fn reset_asset_widgets(&mut self) {
         self.tileset_diff.reset();
         self.sprite_diff.reset();
+        self.map_diff.reset();
     }
 
     fn read_project_file(&mut self, file: SysDialogOpenFile, wc: &mut WindowContext) {
@@ -222,20 +225,48 @@ impl ProjectComparerDisplay {
         asset_type: DataAssetType
     ) -> DiffState {
         let diff_state = match asset_type {
-            DataAssetType::Tileset => { tileset::show_tilesets(ui, wc, &self.comparer, self.asset_display, store, other_store) }
-            DataAssetType::TileAnimation => { tile_animation::show_tile_anims(ui, wc, &self.comparer, store, other_store) }
-            DataAssetType::MapData => { map_data::show_maps(ui, wc, &self.comparer, store, other_store) }
-            DataAssetType::Room => { room::show_rooms(ui, wc, &self.comparer, store, other_store) }
-            DataAssetType::World => { world::show_worlds(ui, wc, &self.comparer, store, other_store) }
-            DataAssetType::Sprite => { sprite::show_sprites(ui, wc, &self.comparer, self.asset_display, store, other_store) }
-            DataAssetType::PalSprite => { pal_sprite::show_pal_sprites(ui, wc, &self.comparer, store, other_store) }
-            DataAssetType::SpriteAnimation => { sprite_animation::show_animations(ui, wc, &self.comparer, store, other_store) }
-            DataAssetType::ModData => { mod_data::show_mods(ui, wc, &self.comparer, store, other_store) }
-            DataAssetType::Sfx => { sfx::show_sfxs(ui, wc, &self.comparer, store, other_store) }
-            DataAssetType::Font => { font::show_fonts(ui, wc, &self.comparer, store, other_store) }
-            DataAssetType::PropFont => { prop_font::show_prop_fonts(ui, wc, &self.comparer, store, other_store) }
-            DataAssetType::PlayerChar => { player_char::show_player_chars(ui, wc, &self.comparer, store, other_store) }
-            DataAssetType::Enemy => { enemy::show_enemies(ui, wc, &self.comparer, store, other_store) }
+            DataAssetType::Tileset => {
+                tileset::show_tilesets(ui, wc, &self.comparer, self.asset_display, store, other_store)
+            }
+            DataAssetType::TileAnimation => {
+                tile_animation::show_tile_anims(ui, wc, &self.comparer, store, other_store)
+            }
+            DataAssetType::MapData => {
+                map_data::show_maps(ui, wc, &self.comparer, self.asset_display, store, other_store)
+            }
+            DataAssetType::Room => {
+                room::show_rooms(ui, wc, &self.comparer, store, other_store)
+            }
+            DataAssetType::World => {
+                world::show_worlds(ui, wc, &self.comparer, store, other_store)
+            }
+            DataAssetType::Sprite => {
+                sprite::show_sprites(ui, wc, &self.comparer, self.asset_display, store, other_store)
+            }
+            DataAssetType::PalSprite => {
+                pal_sprite::show_pal_sprites(ui, wc, &self.comparer, store, other_store)
+            }
+            DataAssetType::SpriteAnimation => {
+                sprite_animation::show_animations(ui, wc, &self.comparer, store, other_store)
+            }
+            DataAssetType::ModData => {
+                mod_data::show_mods(ui, wc, &self.comparer, store, other_store)
+            }
+            DataAssetType::Sfx => {
+                sfx::show_sfxs(ui, wc, &self.comparer, store, other_store)
+            }
+            DataAssetType::Font => {
+                font::show_fonts(ui, wc, &self.comparer, store, other_store)
+            }
+            DataAssetType::PropFont => {
+                prop_font::show_prop_fonts(ui, wc, &self.comparer, store, other_store)
+            }
+            DataAssetType::PlayerChar => {
+                player_char::show_player_chars(ui, wc, &self.comparer, store, other_store)
+            }
+            DataAssetType::Enemy => {
+                enemy::show_enemies(ui, wc, &self.comparer, store, other_store)
+            }
         };
 
         if ! diff_state.has_differences {
@@ -290,7 +321,7 @@ impl ProjectComparerDisplay {
                 if ui.add_enabled(
                     self.other_store.is_some(),
                     egui::Button::image_and_text(IMAGES.compare, "Compare").frame_when_inactive(false).gap(8.0)
-                ).on_hover_text("Compare project").clicked() {
+                ).on_hover_text("Compare projects").clicked() {
                     self.run_compare(store);
                 }
             });
@@ -333,10 +364,22 @@ impl ProjectComparerDisplay {
         if let DiffDisplay::AssetType(asset_type) = self.diff_display &&
             let Some(diff_ref) = self.asset_display &&
             let Some(other_store) = &self.other_store {
-                egui::Panel::right("project_compare_asset_diff").resizable(false).exact_size(350.0).show(ui, |ui| {
+                let right_panel = egui::Panel::right("project_compare_asset_diff")
+                    .resizable(true)
+                    .min_size(350.0)
+                    .max_size(600.0)
+                    .default_size(350.0);
+                right_panel.show(ui, |ui| {
                     let asset_diff_state = match asset_type {
-                        DataAssetType::Tileset => { self.tileset_diff.show(ui, wc, &self.comparer, diff_ref, store, other_store) }
-                        DataAssetType::Sprite => { self.sprite_diff.show(ui, wc, &self.comparer, diff_ref, store, other_store) }
+                        DataAssetType::Tileset => {
+                            self.tileset_diff.show(ui, wc, &self.comparer, diff_ref, store, other_store)
+                        }
+                        DataAssetType::Sprite => {
+                            self.sprite_diff.show(ui, wc, &self.comparer, diff_ref, store, other_store)
+                        }
+                        DataAssetType::MapData => {
+                            self.map_diff.show(ui, wc, &self.comparer, diff_ref, store, other_store)
+                        }
                         _ => { DiffState::EMPTY }
                     };
                     diff_state.merge(asset_diff_state);

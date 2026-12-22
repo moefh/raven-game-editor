@@ -129,13 +129,15 @@ impl TilesetDiffWidget {
         cur_store: &DataStore,
         other_store: &DataStore
     ) {
-        let available_height = ui.available_height();
-        let table_cell_size = egui::Vec2::splat(self.zoom * Tileset::TILE_SIZE as f32 + 2.0);
         if let Some(cur_tileset) = cur_store.assets.tilesets.get(&diff.cur_id) &&
             let Some(other_tileset) = other_store.assets.tilesets.get(&diff.other_id) {
-                let other_image = ImageCollectionAltId::new(self.other_texture_name_id, other_tileset);
                 let old_item_spacing = ui.style().spacing.item_spacing;
                 ui.style_mut().spacing.item_spacing = egui::Vec2::ZERO;
+
+                let table_cell_size = egui::Vec2::splat(self.zoom * Tileset::TILE_SIZE as f32 + 2.0);
+                let available_height = ui.available_height();
+                let other_image = ImageCollectionAltId::new(self.other_texture_name_id, other_tileset);
+
                 let mut table = TableBuilder::new(ui)
                     .cell_layout(egui::Layout::bottom_up(egui::Align::Center))
                     .column(Column::exact(table_cell_size.x).clip(false))
@@ -147,11 +149,10 @@ impl TilesetDiffWidget {
 
                 if self.scroll_to_top {
                     self.scroll_to_top = false;
-                    //table = table.scroll_to_row(0, Some(egui::Align::TOP));
                     table = table.vertical_scroll_offset(0.0);
                 }
 
-                table.auto_shrink(true)
+                table.auto_shrink(false)
                     .striped(true)
                     .scroll_bar_visibility(egui::scroll_area::ScrollBarVisibility::AlwaysVisible)
                     .min_scrolled_height(0.0)
@@ -204,6 +205,7 @@ impl TilesetDiffWidget {
                             row.col(|_ui| {});
                         });
                     });
+
                 ui.style_mut().spacing.item_spacing = old_item_spacing;
                 ui.add_space(10.0);
             }
@@ -218,15 +220,28 @@ impl TilesetDiffWidget {
         cur_store: &DataStore,
         other_store: &DataStore
     ) -> DiffState {
+        let mut diff_state = DiffState::EMPTY;
         ui.add_space(4.0);
         match asset_ref {
             ProjectComparerAssetDiffRef::Changed(index) => {
                 if let Some(diff) = comparer.tilesets.diffs.get(index) &&
                     let Some(cur_tileset) = cur_store.assets.tilesets.get(&diff.cur_id) &&
                     let Some(other_tileset) = other_store.assets.tilesets.get(&diff.other_id) {
-                        ui.label(format!("current: {} tiles", cur_tileset.num_tiles));
-                        ui.label(format!("other:   {} tiles", other_tileset.num_tiles));
-                        ui.add_space(8.0);
+                        ui.horizontal(|ui| {
+                            ui.label(format!(
+                                "Current: {} tiles",
+                                cur_tileset.num_tiles,
+                            ));
+                            if ui.button("Edit").clicked() {
+                                diff_state.open_editor = Some(cur_tileset.asset.id);
+                            }
+                        });
+                        ui.label(format!(
+                            "Other:   {} tiles",
+                            other_tileset.num_tiles,
+                        ));
+                        ui.add_space(5.0);
+                        ui.separator();
                         self.show_diff(ui, wc, diff, cur_store, other_store);
                     }
             }
@@ -244,6 +259,6 @@ impl TilesetDiffWidget {
             }
         }
         self.image_changed = false;
-        DiffState::EMPTY
+        diff_state
     }
 }

@@ -132,11 +132,13 @@ impl SpriteDiffWidget {
     ) {
         if let Some(cur_sprite) = cur_store.assets.sprites.get(&diff.cur_id) &&
             let Some(other_sprite) = other_store.assets.sprites.get(&diff.other_id) {
+                let old_item_spacing = ui.style().spacing.item_spacing;
+                ui.style_mut().spacing.item_spacing = egui::Vec2::ZERO;
+
                 let table_cell_size = self.adjust_zoom(cur_sprite, other_sprite);
                 let available_height = ui.available_height();
                 let other_image = ImageCollectionAltId::new(self.other_texture_name_id, other_sprite);
-                let old_item_spacing = ui.style().spacing.item_spacing;
-                ui.style_mut().spacing.item_spacing = egui::Vec2::ZERO;
+
                 let mut table = TableBuilder::new(ui)
                     .cell_layout(egui::Layout::bottom_up(egui::Align::Center))
                     .column(Column::exact(table_cell_size.x).clip(false))
@@ -220,15 +222,32 @@ impl SpriteDiffWidget {
         cur_store: &DataStore,
         other_store: &DataStore
     ) -> DiffState {
+        let mut diff_state = DiffState::EMPTY;
         ui.add_space(4.0);
         match asset_ref {
             ProjectComparerAssetDiffRef::Changed(index) => {
                 if let Some(diff) = comparer.sprites.diffs.get(index) &&
                     let Some(cur_sprite) = cur_store.assets.sprites.get(&diff.cur_id) &&
                     let Some(other_sprite) = other_store.assets.sprites.get(&diff.other_id) {
-                        ui.label(format!("current: {}x{}, {} frames", cur_sprite.width, cur_sprite.height, cur_sprite.num_frames));
-                        ui.label(format!("other:   {}x{}, {} frames", other_sprite.width, other_sprite.height, other_sprite.num_frames));
-                        ui.add_space(8.0);
+                        ui.horizontal(|ui| {
+                            ui.label(format!(
+                                "Current: {}x{}, {} frames",
+                                cur_sprite.width,
+                                cur_sprite.height,
+                                cur_sprite.num_frames,
+                            ));
+                            if ui.button("Edit").clicked() {
+                                diff_state.open_editor = Some(cur_sprite.asset.id);
+                            }
+                        });
+                        ui.label(format!(
+                            "Other:   {}x{}, {} frames",
+                            other_sprite.width,
+                            other_sprite.height,
+                            other_sprite.num_frames,
+                        ));
+                        ui.add_space(5.0);
+                        ui.separator();
                         self.show_diff(ui, wc, diff, cur_store, other_store);
                     }
             }
@@ -246,6 +265,6 @@ impl SpriteDiffWidget {
             }
         }
         self.image_changed = false;
-        DiffState::EMPTY
+        diff_state
     }
 }
