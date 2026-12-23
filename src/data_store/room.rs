@@ -105,6 +105,7 @@ pub enum RoomTriggerType {
         enemy_id: DataAssetId,
         enemy_num: u16,
         direction: RoomEntityDirection,
+        effect_id_on_death: u16,
         on_effect_id: u16,
         req_flag_id: u16,
         deny_flag_id: u16,
@@ -249,6 +250,11 @@ pub enum RoomTriggerType {
         req_effect_id: u16,
         req_flag_id: u16,
         deny_flag_id: u16,
+    },
+    DelayEffect {
+        set_effect_id: u16,
+        delay_frames: u16,
+        on_effect_id: u16,
     },
     SetEffect {
         set_effect_id: u16,
@@ -465,6 +471,7 @@ impl super::HashedData for Room {
                     enemy_id,
                     enemy_num,
                     direction,
+                    effect_id_on_death,
                     on_effect_id,
                     req_flag_id,
                     deny_flag_id,
@@ -473,6 +480,7 @@ impl super::HashedData for Room {
                     hasher.add_asset_id(enemy_id);
                     hasher.add_u16(enemy_num);
                     hasher.add_u8(direction.value());
+                    hasher.add_u16(effect_id_on_death);
                     hasher.add_u16(on_effect_id);
                     hasher.add_u16(req_flag_id);
                     hasher.add_u16(deny_flag_id);
@@ -759,6 +767,16 @@ impl super::HashedData for Room {
                     hasher.add_u16(req_flag_id);
                     hasher.add_u16(deny_flag_id);
                 }
+                RoomTriggerType::DelayEffect {
+                    set_effect_id,
+                    delay_frames,
+                    on_effect_id,
+                } => {
+                    hasher.add_u8(24);
+                    hasher.add_u16(set_effect_id);
+                    hasher.add_u16(delay_frames);
+                    hasher.add_u16(on_effect_id);
+                }
                 RoomTriggerType::SetEffect {
                     set_effect_id,
                     on_effect_id,
@@ -767,7 +785,7 @@ impl super::HashedData for Room {
                     req_upgrade_id,
                     req_collectable_id,
                 } => {
-                    hasher.add_u8(24);
+                    hasher.add_u8(25);
                     hasher.add_u16(set_effect_id);
                     hasher.add_u16(on_effect_id);
                     hasher.add_u16(req_flag_id);
@@ -779,14 +797,14 @@ impl super::HashedData for Room {
                     set_flag_id,
                     on_effect_id,
                 } => {
-                    hasher.add_u8(25);
+                    hasher.add_u8(26);
                     hasher.add_u16(set_flag_id);
                     hasher.add_u16(on_effect_id);
                 }
                 RoomTriggerType::SaveGame {
                     on_effect_id,
                 } => {
-                    hasher.add_u8(26);
+                    hasher.add_u8(27);
                     hasher.add_u16(on_effect_id);
                 }
             }
@@ -862,6 +880,7 @@ pub enum RoomTriggerTypeIdent {
     GetUpgrade,
     GetCollectable,
     GetPickup,
+    DelayEffect,
     SetEffect,
     SetFlag,
     SaveGame,
@@ -894,6 +913,7 @@ impl RoomTriggerTypeIdent {
             RoomTriggerType::GetUpgrade {..} => { RoomTriggerTypeIdent::GetUpgrade }
             RoomTriggerType::GetCollectable {..} => { RoomTriggerTypeIdent::GetCollectable }
             RoomTriggerType::GetPickup {..} => { RoomTriggerTypeIdent::GetPickup }
+            RoomTriggerType::DelayEffect {..} => { RoomTriggerTypeIdent::DelayEffect }
             RoomTriggerType::SetEffect {..} => { RoomTriggerTypeIdent::SetEffect }
             RoomTriggerType::SetFlag {..} => { RoomTriggerTypeIdent::SetFlag }
             RoomTriggerType::SaveGame {..} => { RoomTriggerTypeIdent::SaveGame }
@@ -926,6 +946,7 @@ impl RoomTriggerTypeIdent {
             RoomTriggerTypeIdent::GetUpgrade => { "ROOM_TRIGGER_TYPE_GET_UPGRADE" }
             RoomTriggerTypeIdent::GetCollectable => { "ROOM_TRIGGER_TYPE_GET_COLLECTABLE" }
             RoomTriggerTypeIdent::GetPickup => { "ROOM_TRIGGER_TYPE_GET_PICKUP" }
+            RoomTriggerTypeIdent::DelayEffect => { "ROOM_TRIGGER_TYPE_DELAY_EFFECT" }
             RoomTriggerTypeIdent::SetEffect => { "ROOM_TRIGGER_TYPE_SET_EFFECT" }
             RoomTriggerTypeIdent::SetFlag => { "ROOM_TRIGGER_TYPE_SET_FLAG" }
             RoomTriggerTypeIdent::SaveGame => { "ROOM_TRIGGER_TYPE_SAVE_GAME" }

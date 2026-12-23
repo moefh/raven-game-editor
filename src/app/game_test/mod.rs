@@ -29,7 +29,6 @@ use crate::data_store::{
     RoomTrigger,
     RoomTriggerType,
     RoomTriggerAnimationLayer,
-    RoomEntityDirection,
     Tileset,
     PlayerChar,
     Font,
@@ -180,60 +179,6 @@ impl<'a> GameAssets<'a> {
 
 struct RoomChangeInfo {
     src_door_index: usize,
-}
-
-pub enum GameAction {
-    DamagePlayer {
-        damage: u16,
-    },
-    ActivateEffect {
-        effect_id: u16,
-    },
-    ActivateEffectForCutscene {
-        effect_id: u16,
-        aborting: bool,
-    },
-    PlayCutscene {
-        cutscene_index: u16,
-    },
-    PlayOneShotAnimation {
-        x: i32,
-        y: i32,
-        anim_id: DataAssetId,
-        anim_num: u16,
-        direction: RoomEntityDirection,
-        layer: RoomTriggerAnimationLayer,
-        set_effect_id: u16,
-    },
-    StartAnimation {
-        x: i32,
-        y: i32,
-        anim_id: DataAssetId,
-        anim_num: u16,
-        direction: RoomEntityDirection,
-        layer: RoomTriggerAnimationLayer,
-        loop_index: u8,
-        loop_frame: u8,
-        pause: bool,
-    },
-    UpdateAnimation {
-        anim_num: u16,
-        direction: RoomEntityDirection,
-        layer: RoomTriggerAnimationLayer,
-        loop_index: u8,
-        loop_frame: u8,
-        pause: bool,
-        hide: bool,
-    },
-    CancelAnimation {
-        anim_num: u16,
-    },
-    PlaySfx {
-        sfx_id: DataAssetId,
-        volume: u16,
-        pitch_shift: u16,
-    },
-    StopSfx,
 }
 
 pub struct GameTest {
@@ -540,6 +485,14 @@ impl GameTest {
         });
         let room_change = self.process_room_triggers(game_assets);
 
+        for timer in self.state.timers.iter_mut() {
+            timer.frames_left = timer.frames_left.saturating_sub(1);
+            if timer.frames_left == 0 {
+                self.state.actions.push(GameAction::ActivateEffect { effect_id: timer.set_effect_id });
+            }
+        }
+        self.state.timers.retain(|timer| timer.frames_left > 0);
+
         while ! self.state.actions.is_empty() {
             let action = self.state.actions.remove(0);
             self.run_game_action(wc, &action, game_assets);
@@ -576,16 +529,26 @@ impl GameTest {
                 enemy_id,
                 enemy_num,
                 direction,
+                effect_id_on_death,
                 on_effect_id,
                 req_flag_id,
                 deny_flag_id,
             } = trigger.trigger_type {
                 let reqs_ok = on_effect_id == u16::MAX &&
                     self.state.meets_flag_reqs(req_flag_id, deny_flag_id);
-                if reqs_ok &&
-                    let Some(enemy) = Enemy::new(enemy_num, (trigger.x, trigger.y), enemy_id, direction, game_assets) {
+                if reqs_ok {
+                    let pos = (trigger.x, trigger.y);
+                    if let Some(enemy) = Enemy::new(
+                        enemy_num,
+                        pos,
+                        enemy_id,
+                        direction,
+                        effect_id_on_death,
+                        game_assets,
+                    ) {
                         self.enemies.push(enemy);
                     }
+                }
             }
         }
     }

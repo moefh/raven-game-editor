@@ -99,6 +99,7 @@ fn write_room_triggers(writer: &ProjectDataWriter, room: &Room, name_id: &str) -
                 enemy_id,
                 enemy_num,
                 direction,
+                effect_id_on_death,
                 on_effect_id,
                 req_flag_id,
                 deny_flag_id,
@@ -106,10 +107,11 @@ fn write_room_triggers(writer: &ProjectDataWriter, room: &Room, name_id: &str) -
                 let enemy_ident = writer.ident.get_asset_ident(DataAssetType::Enemy, enemy_id)?;
                 writer.write(
                     format!(
-                        "    .enemy_spawn = {{ {}, {}, {}, {}, {}, {} }}\n",
+                        "    .enemy_spawn = {{ {}, {}, {}, {}, {}, {}, {} }}\n",
                         enemy_num,
                         enemy_ident,
                         direction.value(),
+                        effect_id_on_death,
                         on_effect_id,
                         req_flag_id,
                         deny_flag_id,
@@ -428,6 +430,18 @@ fn write_room_triggers(writer: &ProjectDataWriter, room: &Room, name_id: &str) -
                     req_effect_id,
                     req_flag_id,
                     deny_flag_id,
+                ));
+            }
+            RoomTriggerType::DelayEffect {
+                set_effect_id,
+                delay_frames,
+                on_effect_id,
+            } => {
+                writer.write(format!(
+                    "    .delay_effect = {{ {}, {}, {} }}\n",
+                    set_effect_id,
+                    delay_frames,
+                    on_effect_id,
                 ));
             }
             RoomTriggerType::SetEffect {

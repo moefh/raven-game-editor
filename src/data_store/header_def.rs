@@ -205,6 +205,7 @@ enum $<PREFIX>_ROOM_TRIGGER_TYPE {
    $<PREFIX>_ROOM_TRIGGER_TYPE_GET_UPGRADE,
    $<PREFIX>_ROOM_TRIGGER_TYPE_GET_COLLECTABLE,
    $<PREFIX>_ROOM_TRIGGER_TYPE_GET_PICKUP,
+   $<PREFIX>_ROOM_TRIGGER_TYPE_DELAY_EFFECT,
    $<PREFIX>_ROOM_TRIGGER_TYPE_SET_EFFECT,
    $<PREFIX>_ROOM_TRIGGER_TYPE_SET_FLAG,
    $<PREFIX>_ROOM_TRIGGER_TYPE_SAVE_GAME,
@@ -296,6 +297,7 @@ struct $<PREFIX>_ROOM_TRIGGER_INFO {
             uint16_t enemy_num;
             uint16_t enemy_index;  // $<prefix>_enemies[]
             uint8_t direction;
+            uint16_t effect_id_on_death;
             uint16_t on_effect_id;
             uint16_t req_flag_id;
             uint16_t deny_flag_id;
@@ -440,6 +442,11 @@ struct $<PREFIX>_ROOM_TRIGGER_INFO {
             uint16_t req_flag_id;
             uint16_t deny_flag_id;
         } on_load_room;
+        struct {
+            uint16_t set_effect_id;
+            uint16_t delay_frames;
+            uint16_t on_effect_id;
+        } delay_effect;
         struct {
             uint16_t set_effect_id;
             uint16_t on_effect_id;

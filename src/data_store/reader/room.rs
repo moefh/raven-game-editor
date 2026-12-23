@@ -101,6 +101,7 @@ static TRIGGER_VALUE_TYPES: LazyLock<HashMap<String,ValueDefStruct>> = LazyLock:
             (String::from("enemy_num"), ValueDef::U16),
             (String::from("enemy"), ValueDef::AssetRef),
             (String::from("direction"), ValueDef::U8),
+            (String::from("effect_id_on_death"), ValueDef::U16),
             (String::from("on_effect_id"), ValueDef::U16),
             (String::from("req_flag_id"), ValueDef::U16),
             (String::from("deny_flag_id"), ValueDef::U16),
@@ -259,6 +260,12 @@ static TRIGGER_VALUE_TYPES: LazyLock<HashMap<String,ValueDefStruct>> = LazyLock:
             (String::from("req_effect_id"), ValueDef::U16),
             (String::from("req_flag_id"), ValueDef::U16),
             (String::from("deny_flag_id"), ValueDef::U16),
+        ])),
+
+        (String::from("delay_effect"), ValueDefStruct::new(vec![
+            (String::from("set_effect_id"), ValueDef::U16),
+            (String::from("delay_frames"), ValueDef::U16),
+            (String::from("on_effect_id"), ValueDef::U16),
         ])),
 
         (String::from("set_effect"), ValueDefStruct::new(vec![
@@ -437,6 +444,7 @@ fn conv_trigger_enemy_spawn(data: &ValueStruct, project_data: &ProjectData) -> R
         enemy_id: enemy_ref.get_asset_id(project_data)?,
         direction: RoomEntityDirection::from(direction),
         enemy_num: data.get_u16("enemy_num")?,
+        effect_id_on_death: data.get_u16("effect_id_on_death")?,
         on_effect_id: data.get_u16("on_effect_id")?,
         req_flag_id: data.get_u16("req_flag_id")?,
         deny_flag_id: data.get_u16("deny_flag_id")?,
@@ -651,6 +659,14 @@ fn conv_trigger_get_pickup(data: &ValueStruct, _project_data: &ProjectData) -> R
     })
 }
 
+fn conv_trigger_delay_effect(data: &ValueStruct, _project_data: &ProjectData) -> Result<RoomTriggerType> {
+    Ok(RoomTriggerType::DelayEffect {
+        set_effect_id: data.get_u16("set_effect_id")?,
+        delay_frames: data.get_u16("delay_frames")?,
+        on_effect_id: data.get_u16("on_effect_id")?,
+    })
+}
+
 fn conv_trigger_set_effect(data: &ValueStruct, _project_data: &ProjectData) -> Result<RoomTriggerType> {
     Ok(RoomTriggerType::SetEffect {
         set_effect_id: data.get_u16("set_effect_id")?,
@@ -731,6 +747,8 @@ fn conv_trigger(trigger: &ValueStruct, name: String, project_data: &ProjectData)
         conv_trigger_get_collectable(type_data, project_data)?
     } else if RoomTriggerTypeIdent::GetPickup.matches_enum_ident(&trigger_type.name, prefix) {
         conv_trigger_get_pickup(type_data, project_data)?
+    } else if RoomTriggerTypeIdent::DelayEffect.matches_enum_ident(&trigger_type.name, prefix) {
+        conv_trigger_delay_effect(type_data, project_data)?
     } else if RoomTriggerTypeIdent::SetEffect.matches_enum_ident(&trigger_type.name, prefix) {
         conv_trigger_set_effect(type_data, project_data)?
     } else if RoomTriggerTypeIdent::SetFlag.matches_enum_ident(&trigger_type.name, prefix) {

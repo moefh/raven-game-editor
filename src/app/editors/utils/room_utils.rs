@@ -77,6 +77,7 @@ pub enum RoomTriggerTypeSel {
     SaveGame,
     SetFlag,
     SetEffect,
+    DelayEffect,
     UnblockTiles,
     DisableTileAnimation,
     ChangeTiles,
@@ -106,6 +107,7 @@ impl RoomTriggerTypeSel {
             RoomTriggerTypeSel::Unknown,
             RoomTriggerTypeSel::Door,
             RoomTriggerTypeSel::SetEffect,
+            RoomTriggerTypeSel::DelayEffect,
             RoomTriggerTypeSel::SetFlag,
             RoomTriggerTypeSel::PlayerSpawn,
             RoomTriggerTypeSel::EnemySpawn,
@@ -159,6 +161,7 @@ impl RoomTriggerTypeSel {
             RoomTriggerType::GetUpgrade {..} => { RoomTriggerTypeSel::GetUpgrade }
             RoomTriggerType::GetCollectable {..} => { RoomTriggerTypeSel::GetCollectable }
             RoomTriggerType::GetPickup {..} => { RoomTriggerTypeSel::GetPickup }
+            RoomTriggerType::DelayEffect {..} => { RoomTriggerTypeSel::DelayEffect }
             RoomTriggerType::SetEffect {..} => { RoomTriggerTypeSel::SetEffect }
             RoomTriggerType::SetFlag {..} => { RoomTriggerTypeSel::SetFlag }
             RoomTriggerType::SaveGame {..} => { RoomTriggerTypeSel::SaveGame }
@@ -201,6 +204,7 @@ impl RoomTriggerTypeSel {
                         enemy_num: 0,
                         enemy_id,
                         direction: RoomEntityDirection::Right,
+                        effect_id_on_death: u16::MAX,
                         on_effect_id: u16::MAX,
                         req_flag_id: u16::MAX,
                         deny_flag_id: u16::MAX,
@@ -497,6 +501,17 @@ impl RoomTriggerTypeSel {
                 };
                 true
             }
+            RoomTriggerTypeSel::DelayEffect if ! matches!(
+                trigger_type,
+                RoomTriggerType::DelayEffect {..},
+            ) => {
+                *trigger_type = RoomTriggerType::DelayEffect {
+                    set_effect_id: u16::MAX,
+                    delay_frames: 60,
+                    on_effect_id: u16::MAX,
+                };
+                true
+            }
             RoomTriggerTypeSel::SetEffect if ! matches!(
                 trigger_type,
                 RoomTriggerType::SetEffect {..},
@@ -538,6 +553,7 @@ impl RoomTriggerTypeSel {
         match self {
             RoomTriggerTypeSel::Unknown => { "any" }
             RoomTriggerTypeSel::Door => { "door" }
+            RoomTriggerTypeSel::DelayEffect => { "delay effect" }
             RoomTriggerTypeSel::SetEffect => { "set effect" }
             RoomTriggerTypeSel::SetFlag => { "set flag" }
             RoomTriggerTypeSel::PlayerSpawn => { "player spawn" }

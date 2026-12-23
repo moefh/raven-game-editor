@@ -115,6 +115,7 @@ fn get_trigger_image(trigger: &RoomTrigger) -> egui::ImageSource<'static> {
         RoomTriggerType::DetectorButton {..} => { IMAGES.switch }
         RoomTriggerType::SetFlag {..} => { IMAGES.room_effect }
         RoomTriggerType::SetEffect {..} => { IMAGES.room_effect }
+        RoomTriggerType::DelayEffect {..} => { IMAGES.room_effect }
         RoomTriggerType::UnblockTiles {..} => { IMAGES.layer_fx }
         RoomTriggerType::DisableTileAnimation {..} => { IMAGES.tile_anim }
         RoomTriggerType::ChangeTiles {..} => { IMAGES.tileset }
@@ -991,6 +992,7 @@ impl Editor {
                 enemy_id,
                 enemy_num,
                 direction,
+                effect_id_on_death,
                 on_effect_id,
                 req_flag_id,
                 deny_flag_id,
@@ -1021,6 +1023,16 @@ impl Editor {
 
                 ui.label("Enemy Num:");
                 ui.add(egui::DragValue::new(enemy_num).speed(1.0).range(0..=u16::MAX));
+                ui.end_row();
+
+                ui.label("Effect on Death:");
+                self.show_effect_id_editor(
+                    ui,
+                    "enemy_spawn_effect_id_on_death",
+                    effect_id_on_death,
+                    assets.tables,
+                    room_info.effects,
+                );
                 ui.end_row();
 
                 ui.label("Req Flag:");
@@ -1909,6 +1921,36 @@ impl Editor {
                     deny_flag_id,
                     assets.tables,
                 );
+                ui.end_row();
+            }
+
+            RoomTriggerType::DelayEffect {
+                set_effect_id,
+                delay_frames,
+                on_effect_id,
+            } => {
+                ui.label("On Effect:");
+                self.show_effect_id_editor(
+                    ui,
+                    "delay_effect_on_effect_id",
+                    on_effect_id,
+                    assets.tables,
+                    room_info.effects,
+                );
+                ui.end_row();
+
+                ui.label("Set Effect:");
+                self.show_effect_id_editor(
+                    ui,
+                    "delay_effect_set_effect_id",
+                    set_effect_id,
+                    assets.tables,
+                    room_info.effects,
+                );
+                ui.end_row();
+
+                ui.label("Delay Frames:");
+                ui.add(egui::DragValue::new(delay_frames).speed(1.0).range(1..=u16::MAX));
                 ui.end_row();
             }
 

@@ -258,10 +258,11 @@ impl TriggerRect {
             RoomTriggerType::StopMod {..} |
             RoomTriggerType::UpdateAnimation {..} |
             RoomTriggerType::CancelAnimation {..} |
+            RoomTriggerType::DelayEffect {..} |
             RoomTriggerType::SetEffect {..} |
             RoomTriggerType::SetFlag {..} |
             RoomTriggerType::SaveGame {..} => {
-                None
+                None  // trigger is not visible
             }
 
         }
@@ -313,6 +314,7 @@ impl TriggerRect {
             RoomTriggerType::UpdateMod {..} |
             RoomTriggerType::StopMod {..} |
             RoomTriggerType::ChangeTiles {..} |
+            RoomTriggerType::DelayEffect {..} |
             RoomTriggerType::SetEffect {..} |
             RoomTriggerType::SetFlag {..} |
             RoomTriggerType::SaveGame {..} |

@@ -412,6 +412,14 @@ fn check_room_project_table_refs(
                 check_room_trigger_flag(req_flag_id, tables, trigger_index, errors);
                 check_room_trigger_flag(deny_flag_id, tables, trigger_index, errors);
             }
+            RoomTriggerType::DelayEffect {
+                set_effect_id,
+                on_effect_id,
+                delay_frames: _,
+            } => {
+                check_room_trigger_effect(set_effect_id, tables, room, trigger_index, errors);
+                check_room_trigger_effect(on_effect_id, tables, room, trigger_index, errors);
+            }
             RoomTriggerType::SetEffect {
                 set_effect_id,
                 on_effect_id,

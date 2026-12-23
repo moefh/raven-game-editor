@@ -5,16 +5,18 @@ use std::collections::{
 
 use crate::data_store::{
     DataStore,
+    DataAssetId,
     RoomMap,
     RoomTriggerType,
     RoomTriggerMapLayer,
+    RoomEntityDirection,
+    RoomTriggerAnimationLayer,
     MapData,
     Tileset,
 };
 
 use super::{
     GameAssets,
-    GameAction,
     Enemy,
 };
 use super::super::editors::{
@@ -22,6 +24,65 @@ use super::super::editors::{
     MapLayer,
     DrawMapLayerData,
 };
+
+pub struct GameTimer {
+    pub set_effect_id: u16,
+    pub frames_left: u16,
+}
+
+pub enum GameAction {
+    DamagePlayer {
+        damage: u16,
+    },
+    ActivateEffect {
+        effect_id: u16,
+    },
+    ActivateEffectForCutscene {
+        effect_id: u16,
+        aborting: bool,
+    },
+    PlayCutscene {
+        cutscene_index: u16,
+    },
+    PlayOneShotAnimation {
+        x: i32,
+        y: i32,
+        anim_id: DataAssetId,
+        anim_num: u16,
+        direction: RoomEntityDirection,
+        layer: RoomTriggerAnimationLayer,
+        set_effect_id: u16,
+    },
+    StartAnimation {
+        x: i32,
+        y: i32,
+        anim_id: DataAssetId,
+        anim_num: u16,
+        direction: RoomEntityDirection,
+        layer: RoomTriggerAnimationLayer,
+        loop_index: u8,
+        loop_frame: u8,
+        pause: bool,
+    },
+    UpdateAnimation {
+        anim_num: u16,
+        direction: RoomEntityDirection,
+        layer: RoomTriggerAnimationLayer,
+        loop_index: u8,
+        loop_frame: u8,
+        pause: bool,
+        hide: bool,
+    },
+    CancelAnimation {
+        anim_num: u16,
+    },
+    PlaySfx {
+        sfx_id: DataAssetId,
+        volume: u16,
+        pitch_shift: u16,
+    },
+    StopSfx,
+}
 
 pub struct GameRoomState {
     pub width: u32,
@@ -133,6 +194,7 @@ pub struct GameState {
     pub acquired_flag_ids: BTreeSet<u16>,
     pub acquired_pickups: BTreeMap<u16,u16>,   // trigger_id -> respawn_delay
     pub actions: Vec<GameAction>,
+    pub timers: Vec<GameTimer>,
 }
 
 impl GameState {
@@ -147,6 +209,7 @@ impl GameState {
             acquired_flag_ids: BTreeSet::new(),
             acquired_pickups: BTreeMap::new(),
             actions: Vec::new(),
+            timers: Vec::new(),
             room: GameRoomState::new(),
         }
     }
@@ -159,6 +222,7 @@ impl GameState {
         self.acquired_flag_ids.clear();
         self.acquired_pickups.clear();
         self.actions.clear();
+        self.timers.clear();
     }
 
     pub fn clear(&mut self) {
@@ -166,6 +230,7 @@ impl GameState {
         self.activated_effect_ids.clear();
         self.acquired_pickups.clear();
         self.actions.clear();
+        self.timers.clear();
     }
 
     pub fn is_upgrade_set(&self, upgrade_id: u16) -> bool {
@@ -310,13 +375,21 @@ impl GameState {
                     enemy_id,
                     enemy_num,
                     direction,
+                    effect_id_on_death,
                     on_effect_id,
                     req_flag_id,
                     deny_flag_id,
                 } if on_effect_id == effect_id => {
                     if self.meets_flag_reqs(req_flag_id, deny_flag_id) {
                         let pos = (trigger.x, trigger.y);
-                        if let Some(enemy) = Enemy::new(enemy_num, pos, enemy_id, direction, game_assets) {
+                        if let Some(enemy) = Enemy::new(
+                            enemy_num,
+                            pos,
+                            enemy_id,
+                            direction,
+                            effect_id_on_death,
+                            game_assets,
+                        ) {
                             enemies.push(enemy);
                         }
                     }
@@ -455,6 +528,14 @@ impl GameState {
                     on_effect_id,
                 } if on_effect_id == effect_id && set_flag_id != u16::MAX => {
                     self.set_flag(set_flag_id, game_assets);
+                }
+
+                RoomTriggerType::DelayEffect {
+                    set_effect_id,
+                    delay_frames,
+                    on_effect_id,
+                } if on_effect_id == effect_id && set_effect_id != u16::MAX => {
+                    self.timers.push(GameTimer { set_effect_id, frames_left: delay_frames });
                 }
 
                 RoomTriggerType::SetEffect {

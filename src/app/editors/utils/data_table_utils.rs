@@ -477,6 +477,7 @@ pub fn fix_room_after_data_table_item_removed(room: &mut Room, data_table_ref: D
             }
             RoomTriggerType::EnemySpawn {
                 on_effect_id,
+                effect_id_on_death,
                 req_flag_id,
                 deny_flag_id,
                 enemy_id: _,
@@ -484,6 +485,7 @@ pub fn fix_room_after_data_table_item_removed(room: &mut Room, data_table_ref: D
                 direction: _,
             } => {
                 fix_room_removed_effect(on_effect_id, data_table_ref, index);
+                fix_room_removed_effect(effect_id_on_death, data_table_ref, index);
                 fix_removed_flag(req_flag_id, data_table_ref, index);
                 fix_removed_flag(deny_flag_id, data_table_ref, index);
             }
@@ -499,6 +501,14 @@ pub fn fix_room_after_data_table_item_removed(room: &mut Room, data_table_ref: D
                 on_effect_id,
                 enemy_num: _,
             } => {
+                fix_room_removed_effect(on_effect_id, data_table_ref, index);
+            }
+            RoomTriggerType::DelayEffect {
+                set_effect_id,
+                on_effect_id,
+                delay_frames: _,
+            } => {
+                fix_room_removed_effect(set_effect_id, data_table_ref, index);
                 fix_room_removed_effect(on_effect_id, data_table_ref, index);
             }
             RoomTriggerType::SetEffect {

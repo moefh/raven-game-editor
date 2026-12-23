@@ -22,6 +22,7 @@ use super::{
     Direction,
     Player,
     GameState,
+    GameAction,
     GameAssets,
     Animation,
     AnimationDrawInfo,
@@ -361,6 +362,8 @@ pub struct Enemy {
     pub enemy_num: u16,
     pub enemy_id: DataAssetId,
     pub info: EnemyInfo,
+    effect_id_on_death: u16,
+    died: bool,
     behavior: EnemyBehavior,
 }
 
@@ -370,6 +373,7 @@ impl Enemy {
         pos: (i16, i16),
         enemy_id: DataAssetId,
         direction: RoomEntityDirection,
+        effect_id_on_death: u16,
         game_assets: &GameAssets,
     ) -> Option<Self> {
         let enemy_data = game_assets.store.assets.enemies.get(&enemy_id)?;
@@ -380,6 +384,8 @@ impl Enemy {
             enemy_num,
             enemy_id,
             info,
+            effect_id_on_death,
+            died: false,
             behavior,
         })
     }
@@ -388,6 +394,7 @@ impl Enemy {
         if self.info.health != 0 {
             self.info.health = self.info.health.saturating_sub(damage);
             if self.info.health == 0 {
+                self.died = true;
                 self.info.damage_frames_left = 120;
             } else {
                 self.info.damage_frames_left = 12;
@@ -411,6 +418,14 @@ impl Enemy {
         game_state: &mut GameState,
         game_assets: &GameAssets,
     ) {
+        if self.died {
+            self.died = false;
+            if self.effect_id_on_death != u16::MAX {
+                game_state.actions.push(GameAction::ActivateEffect {
+                    effect_id: self.effect_id_on_death,
+                });
+            }
+        }
         if self.info.damage_frames_left != 0 {
             self.info.damage_frames_left -= 1;
         }

@@ -520,6 +520,7 @@ impl DataAssetCollection {
                     RoomTriggerType::StopSfx {..} |
                     RoomTriggerType::UpdateMod {..} |
                     RoomTriggerType::StopMod {..} |
+                    RoomTriggerType::DelayEffect {..} |
                     RoomTriggerType::SetEffect {..} |
                     RoomTriggerType::SetFlag {..} |
                     RoomTriggerType::SaveGame {..} => { false }
