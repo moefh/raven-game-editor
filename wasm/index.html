@@ -101,11 +101,116 @@
     <canvas id="main_canvas"></canvas>
 
 <script>
-document.addEventListener('dragstart', (event) => { event.preventDefault(); });
+const ravenAudioWorkerBlob = new Blob(
+    [`
+class RavenAudioWorker extends AudioWorkletProcessor {
+    constructor(...args) {
+        super(...args);
+        this.buffers = [];
+        this.sample_num = 0;
+        this.scratch = [];
+        this.port.onmessage = (e) => {
+            if (e.data.type == 'BUFFER') {
+                this.buffers.push(e.data.buffer);
+                this.send_num_buffers();
+            }
+        };
+    }
+
+    send_num_buffers() {
+        this.port.postMessage({ type: 'NUM_BUFFERS', numBuffers: this.buffers.length });
+    }
+
+    process(inputs, outputs, parameters) {
+        // get required output length
+        const output = outputs[0];
+        const output_len = output.reduce((len, chan) => { if (len < chan.length) { len = chan.length; } return len; }, 0);
+
+        // fill scratch buffer with output from buffers
+        const start_num_buffers = this.buffers.length;
+        let scratch = this.scratch;
+        if (this.buffers.length == 0) {
+            // no buffers, write silence
+            scratch[output_len-1] = 0;
+            scratch.fill(0, 0, output_len);
+        } else {
+            let cur_buf = this.buffers[0];
+            let cur_sample_num = this.sample_num;
+            for (let i = 0; i < output_len; i++) {
+                if (cur_sample_num >= cur_buf.length) {
+                    cur_sample_num = 0;
+                    this.buffers.shift();
+                    if (this.buffers.length == 0) {
+                        // no buffers left, use silence for the rest of the output
+                        scratch[output_len-1] = 0;
+                        scratch.fill(0, i, output_len);
+                        break;
+                    }
+                    cur_buf = this.buffers[0];
+                }
+                scratch[i] = cur_buf[cur_sample_num++];
+            }
+            this.sample_num = cur_sample_num;
+        }
+
+        // send message with number of buffers left to main thread
+        if (start_num_buffers != this.buffers.length) {
+            this.send_num_buffers();
+        }
+
+        // write output samples
+        output.forEach((channel) => {
+            for (let i = 0; i < channel.length; i++) {
+                channel[i] = scratch[i];
+            }
+        });
+        return true;
+    }
+}
+
+registerProcessor("raven-audio-worker", RavenAudioWorker);
+    `],
+    { type: 'application/javascript' }
+);
 
 let audioContext = null;
-async function play_sound(samples, freq, volume) {
-    if (audioContext == null) { audioContext = new AudioContext(); }
+let audioMasterGainNode = null;
+let ravenAudioNode = null;
+let numAudioBuffers = 0;
+
+audio_init();
+document.addEventListener('dragstart', (event) => { event.preventDefault(); });
+
+async function audio_init() {
+    audioContext = new AudioContext();
+    audioMasterGainNode = audioContext.createGain();
+    audioMasterGainNode.gain.value = 0.7;
+    audioMasterGainNode.connect(audioContext.destination);
+
+    await audioContext.audioWorklet.addModule(URL.createObjectURL(ravenAudioWorkerBlob));
+    ravenAudioNode = new AudioWorkletNode(audioContext, "raven-audio-worker");
+    ravenAudioNode.port.onmessage = (e) => { numAudioBuffers = e.data.numBuffers; };
+    sound_add_source_node(ravenAudioNode, 1);
+}
+
+function sound_add_source_node(node, gain) {
+    const gainNode = audioContext.createGain();
+    gainNode.gain.value = gain;
+    node.connect(gainNode);
+    gainNode.connect(audioMasterGainNode);
+}
+
+function sound_add_buffer(buffer, volume) {
+    if (numAudioBuffers < 3) {
+        const data = Array(buffer.length).fill(0);
+        for (let i = 0; i < buffer.length; i++) data[i] = volume * buffer[i] / 32768;
+        ravenAudioNode.port.postMessage({ type: 'BUFFER', buffer: data });
+        return true;
+    }
+    return false;
+}
+
+async function sound_play(samples, freq, volume) {
     if (audioContext.state === "suspended") { await audioContext.resume(); }
     const audioBuffer = audioContext.createBuffer(1, samples.length, freq);
     const data = audioBuffer.getChannelData(0);
@@ -114,7 +219,7 @@ async function play_sound(samples, freq, volume) {
     }
     const sourceNode = audioContext.createBufferSource();
     sourceNode.buffer = audioBuffer;
-    sourceNode.connect(audioContext.destination);
+    sound_add_source_node(sourceNode, 1);
     sourceNode.start();
 }
 </script>

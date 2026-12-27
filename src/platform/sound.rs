@@ -31,4 +31,13 @@ impl SoundPlayer {
             player.play_s16(samples, freq, volume);
         }
     }
+
+    pub fn play_buffer_s16(&mut self, samples: &[i16], volume: f32) -> bool {
+        if ! self.enabled { return false; }
+        if let Ok(player) = &mut self.player {
+            player.play_buffer_s16(samples, volume)
+        } else {
+            false
+        }
+    }
 }

@@ -149,4 +149,9 @@ impl SoundPlayerImpl {
         }
         self.stream.play().unwrap_or(());
     }
+
+    pub fn play_buffer_s16(&mut self, _samples: &[i16], _volume: f32) -> bool {
+        // TODO
+        false
+    }
 }

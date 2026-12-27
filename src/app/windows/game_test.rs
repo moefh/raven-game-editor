@@ -57,14 +57,16 @@ impl GameTestWindow {
 }
 
 struct GameTestDisplay {
-    volume_popup: SoundVolumePopupWidget,
+    sfx_volume_popup: SoundVolumePopupWidget,
+    mod_volume_popup: SoundVolumePopupWidget,
     sorted_room_ids: Vec<DataAssetId>,
 }
 
 impl GameTestDisplay {
     fn new() -> Self {
         GameTestDisplay {
-            volume_popup: SoundVolumePopupWidget::new(egui::Id::unique("game_test_sound_volume")),
+            sfx_volume_popup: SoundVolumePopupWidget::new(egui::Id::unique("game_test_sfx_volume")),
+            mod_volume_popup: SoundVolumePopupWidget::new(egui::Id::unique("game_test_mod_volume")),
             sorted_room_ids: Vec::new(),
         }
     }
@@ -130,10 +132,15 @@ impl GameTestDisplay {
                     wc.editor_actions.push(EditorAction::OpenGameRunnerState{});
                 }
 
-                let snd_vol_resp = ui.add(
+                let sfx_vol_resp = ui.add(
                     egui::Button::image(if game_test.sfx_volume == 0.0 { IMAGES.sfx_disabled } else { IMAGES.sfx })
-                ).on_hover_text("Audio volume");
-                self.volume_popup.show(&snd_vol_resp, &mut game_test.sfx_volume);
+                ).on_hover_text("Sfx volume");
+                self.sfx_volume_popup.show(&sfx_vol_resp, &mut game_test.sfx_volume);
+
+                let mod_vol_resp = ui.add(
+                    egui::Button::image(IMAGES.mod_data)
+                ).on_hover_text("MOD volume");
+                self.mod_volume_popup.show(&mod_vol_resp, &mut game_test.mod_volume);
 
                 ui.separator();
 

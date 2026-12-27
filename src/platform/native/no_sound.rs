@@ -11,4 +11,8 @@ impl SoundPlayerImpl {
 
     pub fn play_s16(&mut self, _samples: &[i16], _freq: f32, _volume: f32) {
     }
+
+    pub fn play_buffer_s16(&mut self, _samples: &[i16], _volume: f32) -> bool {
+        false
+    }
 }

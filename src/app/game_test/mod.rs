@@ -36,6 +36,9 @@ use crate::data_store::{
 use crate::image::{
     TextureSlot,
 };
+use crate::misc::mod_player::{
+    ModPlayer,
+};
 
 use super::{
     get_font_by_name,
@@ -184,6 +187,7 @@ struct RoomChangeInfo {
 pub struct GameTest {
     pub room_id: Option<DataAssetId>,
     pub sfx_volume: f32,
+    pub mod_volume: f32,
     pub state: GameState,
     pub player: Player,
     pub darkness: DarknessState,
@@ -193,6 +197,8 @@ pub struct GameTest {
     pub fx_display: Vec<EffectDisplay>,
     pub controller: Controller,
     pub gamepad_type: GameTestGamepadType,
+    mod_player: ModPlayer,
+    mod_sound_buffer: Vec<i16>,
     frame_counter: u32,
     hud: Hud,
     map_animation_step: u32,
@@ -211,6 +217,7 @@ impl GameTest {
         GameTest {
             room_id: None,
             sfx_volume: 1.0,
+            mod_volume: 1.0,
             state: GameState::new(),
             darkness: DarknessState::new(),
             cutscene: CutsceneState::new(),
@@ -221,6 +228,8 @@ impl GameTest {
             controller: Controller::new(),
             gamepad_type: GameTestGamepadType::Keyboard,
 
+            mod_player: ModPlayer::new(),
+            mod_sound_buffer: vec![0; 2048],
             required_assets_message: None,
             frame_counter: 0,
             hud: Hud::new(),
@@ -231,8 +240,14 @@ impl GameTest {
     }
 
     fn load_asset_ids(&mut self, room_id: DataAssetId, store: &DataStore) -> Result<(), String> {
-        let game_assets = GameAssets::load(room_id, self.player.suit_index, self.gamepad_type, store)
-            .ok_or_else(|| String::from("error loading player character assets"))?;
+        let game_assets = GameAssets::load(
+            room_id,
+            self.player.suit_index,
+            self.gamepad_type,
+            store,
+        ).ok_or_else(|| {
+            String::from("error loading player character assets")
+        })?;
         self.hud.load_asset_ids(&game_assets);
         self.load_room(&game_assets);
         self.player.load(&game_assets);
@@ -261,6 +276,7 @@ impl GameTest {
         self.enemies.clear();
         self.bullets.clear();
         self.fx_display.clear();
+        self.mod_player.reset();
         self.room_id = None;
     }
 
@@ -394,6 +410,33 @@ impl GameTest {
             GameAction::CancelAnimation { anim_num } => {
                 self.fx_display.retain(|a| a.effect_num != *anim_num);
             }
+            GameAction::PlayMod {
+                mod_data_id,
+                volume,
+                play_loop,
+                suspend_on_pause,
+            } => {
+                if let Some(mod_data) = game_assets.store.assets.mods.get(mod_data_id) {
+                    self.mod_sound_buffer.fill(0);
+                    self.mod_player.start(mod_data, *play_loop);
+                    self.state.mod_data_id = Some(*mod_data_id);
+                    self.state.mod_volume = *volume;
+                    self.state.mod_suspend_on_pause = *suspend_on_pause;
+                }
+            }
+            GameAction::UpdateMod {
+                volume,
+                pause,
+                play_loop,
+                suspend_on_pause,
+            } => {
+                self.state.mod_volume = *volume;
+                self.state.mod_suspend_on_pause = *suspend_on_pause;
+                self.mod_player.set_state(*play_loop, *pause);
+            }
+            GameAction::StopMod => {
+                self.state.mod_data_id = None;
+            }
             GameAction::PlaySfx { sfx_id, volume, pitch_shift, .. } => {
                 if let Some(sfx) = game_assets.store.assets.sfxs.get(sfx_id) {
                     wc.sound_player.play_s16(
@@ -436,6 +479,19 @@ impl GameTest {
         wc: &mut WindowContext,
         game_assets: &mut GameAssets,
     ) -> Option<RoomChangeInfo> {
+        if let Some(mod_data) = self.state.mod_data_id.and_then(|id| game_assets.store.assets.mods.get(&id)) {
+            let volume = self.state.mod_volume as f32 * self.mod_volume / 256.0;
+             if wc.sound_player.play_buffer_s16(&self.mod_sound_buffer, volume) {
+                 self.mod_player.step(mod_data, &mut self.mod_sound_buffer);
+                 for event in self.mod_player.get_callback_events() {
+                     if let Some(effect_id) = game_assets.store.game_info.mod_event_effect_ids.get(event.event as usize) &&
+                         *effect_id != u16::MAX {
+                             self.state.actions.push(GameAction::ActivateEffect { effect_id: *effect_id });
+                         }
+                 }
+            }
+        }
+
         if self.cutscene.is_enabled() &&
             self.cutscene.tick_engine(game_assets, &mut self.state, &mut self.player, &mut self.enemies, &mut self.darkness) {
                 self.stop_cutscene(false);
@@ -826,7 +882,12 @@ impl GameTest {
             Some(room_id) => { room_id }
         };
 
-        let mut game_assets = match GameAssets::load(room_id, self.player.suit_index, self.gamepad_type, store) {
+        let mut game_assets = match GameAssets::load(
+            room_id,
+            self.player.suit_index,
+            self.gamepad_type,
+            store,
+        ) {
             Some(assets) => { assets }
             None => {
                 let message = self.required_assets_message.as_deref().unwrap_or("Required assets not found");
