@@ -63,17 +63,20 @@ impl ModPlayer {
     const MAX_CHANNELS: usize     = 4;
     const NUM_ROWS: u32           = 64;
     const MAX_VOLUME: u32         = 256;
-    const OUTPUT_SAMPLE_RATE: u32 = 44100;
 
     const DEFAULT_TICKS_PER_ROW: u32 = 6;
     const DEFAULT_BPM: u32           = 125;
     const DEFAULT_NOTE_PERIOD: u32   = 428;
 
-    pub fn new() -> Self {
+    pub fn new(out_frequency: u32) -> Self {
+        // MOD_REF_CLOCK/(2*out_frequency) in 20.12 fixed point:
+        let sample_advance_factor = ((((Self::MOD_REF_CLOCK)/2)<<10) / out_frequency)<<2;
+
         ModPlayer {
+            out_frequency,
+            sample_advance_factor,
+
             channels: [PlayerChannel::DEFAULT; 4],
-            out_frequency: 0,
-            sample_advance_factor: 0,
 
             loop_enabled: false,
             jump_enabled: false,
@@ -421,12 +424,8 @@ impl ModPlayer {
     pub fn start(&mut self, mod_data: &ModData, loop_enabled: bool) {
         if mod_data.num_channels as usize > Self::MAX_CHANNELS { return; }
 
-        self.out_frequency = Self::OUTPUT_SAMPLE_RATE;
         self.paused = false;
         self.playing = true;
-
-        // MOD_REF_CLOCK/(2*out_frequency) in 20.12 fixed point:
-        self.sample_advance_factor = ((((Self::MOD_REF_CLOCK)/2)<<10) / self.out_frequency)<<2;
 
         self.samples_per_tick = self.get_samples_per_tick(Self::DEFAULT_BPM);
         self.ticks_per_row = Self::DEFAULT_TICKS_PER_ROW;

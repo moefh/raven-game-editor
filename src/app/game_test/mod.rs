@@ -208,6 +208,7 @@ pub struct GameTest {
 }
 
 impl GameTest {
+    pub const SOUND_SAMPLE_RATE: f32 = 44100.0;
     pub const WIDTH: i32 = 320;
     pub const HEIGHT: i32 = 240;
     pub const SCREEN_SIZE: Vec2 = Vec2 { x: Self::WIDTH as f32, y: Self::HEIGHT as f32 };
@@ -228,7 +229,7 @@ impl GameTest {
             controller: Controller::new(),
             gamepad_type: GameTestGamepadType::Keyboard,
 
-            mod_player: ModPlayer::new(),
+            mod_player: ModPlayer::new(Self::SOUND_SAMPLE_RATE as u32),
             mod_sound_buffer: vec![0; 2048],
             required_assets_message: None,
             frame_counter: 0,
@@ -441,7 +442,7 @@ impl GameTest {
                 if let Some(sfx) = game_assets.store.assets.sfxs.get(sfx_id) {
                     wc.sound_player.play_s16(
                         &sfx.samples,
-                        44100.0 * *pitch_shift as f32 / (1<<12) as f32,
+                        Self::SOUND_SAMPLE_RATE * *pitch_shift as f32 / (1<<12) as f32,
                         *volume as f32 * self.sfx_volume / 256.0,
                     );
                 }
@@ -529,7 +530,7 @@ impl GameTest {
                     let Some(sfx) = weapon.bullet.hit_sfx_id.and_then(|sfx_id| game_assets.store.assets.sfxs.get(&sfx_id)) {
                         wc.sound_player.play_s16(
                             &sfx.samples,
-                            44100.0 * weapon.bullet.hit_sfx_pitch_shift as f32 / (1<<12) as f32,
+                            Self::SOUND_SAMPLE_RATE * weapon.bullet.hit_sfx_pitch_shift as f32 / (1<<12) as f32,
                             weapon.bullet.hit_sfx_volume as f32 * self.sfx_volume / 256.0,
                         );
                     }
@@ -927,6 +928,7 @@ impl GameTest {
             // don't draw on the same frame we loaded the room to avoid
             // showing the screen before the cutscene (if any) can kick in
             self.loaded_this_frame = false;
+            wc.sound_player.play_s16(&[0], Self::SOUND_SAMPLE_RATE, 1.0);  // wake up firefox webaudio
         } else {
             self.draw_screen(ui, wc, &game_assets);
         }
