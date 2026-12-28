@@ -178,7 +178,7 @@ let audioMasterGainNode = null;
 let ravenAudioNode = null;
 let numAudioBuffers = 0;
 
-audio_init();
+window.addEventListener('load', async () => { await audio_init(); });
 document.addEventListener('dragstart', (event) => { event.preventDefault(); });
 
 async function audio_init() {
@@ -187,10 +187,16 @@ async function audio_init() {
     audioMasterGainNode.gain.value = 0.7;
     audioMasterGainNode.connect(audioContext.destination);
 
-    await audioContext.audioWorklet.addModule(URL.createObjectURL(ravenAudioWorkerBlob));
-    ravenAudioNode = new AudioWorkletNode(audioContext, "raven-audio-worker");
-    ravenAudioNode.port.onmessage = (e) => { numAudioBuffers = e.data.numBuffers; };
-    sound_add_source_node(ravenAudioNode, 1);
+    try {
+        await audioContext.audioWorklet.addModule(URL.createObjectURL(ravenAudioWorkerBlob));
+        ravenAudioNode = new AudioWorkletNode(audioContext, "raven-audio-worker");
+        ravenAudioNode.port.onmessage = (e) => { numAudioBuffers = e.data.numBuffers; };
+        sound_add_source_node(ravenAudioNode, 1);
+    } catch (e) {
+        console.log("Warning: error setting up MOD playing:", e);
+    }
+
+    console.log("Audio inialized");
 }
 
 function sound_add_source_node(node, gain) {
@@ -201,7 +207,7 @@ function sound_add_source_node(node, gain) {
 }
 
 function sound_add_buffer(buffer, volume) {
-    if (numAudioBuffers < 3) {
+    if (numAudioBuffers < 3 && ravenAudioNode != null) {
         const data = Array(buffer.length).fill(0);
         for (let i = 0; i < buffer.length; i++) data[i] = volume * buffer[i] / 32768;
         ravenAudioNode.port.postMessage({ type: 'BUFFER', buffer: data });
