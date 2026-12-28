@@ -1,5 +1,4 @@
 use crate::data_store::{
-    DataStore,
     Tileset,
     SpriteAnimation,
     RoomTriggerType,
@@ -7,14 +6,11 @@ use crate::data_store::{
 
 use super::{
     Direction,
-    WindowContext,
     GameAssets,
     GameState,
     Enemy,
     Bullet,
     Animation,
-    AnimationDrawInfo,
-    DrawInfo,
 };
 use super::controller::{*};
 use super::collision::{*};
@@ -90,11 +86,12 @@ pub struct Player {
     pub last_shot_frame: u32,
     pub char_anim: Animation,
     pub weapon_anim: Animation,
+    pub draw_weapon: bool,
 }
 
 impl Player {
-    const NUM_DAMAGE_FRAMES_TOTAL: u32 = 120;
-    const NUM_DAMAGE_FRAMES_BLINK: u32 = 114;
+    pub const NUM_DAMAGE_FRAMES_TOTAL: u32 = 120;
+    pub const NUM_DAMAGE_FRAMES_BLINK: u32 = 114;
 
     pub fn new() -> Self {
         Player {
@@ -118,6 +115,7 @@ impl Player {
             last_shot_frame: 0,
             char_anim: Animation::new(),
             weapon_anim: Animation::new(),
+            draw_weapon: false,
         }
     }
 
@@ -141,6 +139,7 @@ impl Player {
         self.shoot_wait = 0;
         self.shoot = false;
         self.last_shot_frame = 0;
+        self.draw_weapon = false;
     }
 
     pub fn load(&mut self, assets: &GameAssets) {
@@ -654,54 +653,14 @@ impl Player {
         }
     }
 
-    pub fn draw(
-        &mut self,
-        ui: &mut egui::Ui,
-        wc: &mut WindowContext,
-        store: &DataStore,
-        draw_info: &DrawInfo,
-    ) {
-        let draw_anim_info = AnimationDrawInfo {
-            x: self.x,
-            y: self.y,
-            direction: self.direction,
-        };
-        if self.damage_frames_left > Self::NUM_DAMAGE_FRAMES_BLINK {
-            let tint = if self.damage_frames_left != 0 && ! (self.damage_frames_left/8).is_multiple_of(4) {
-                Some(egui::Color32::RED)
-            } else {
-                None
-            };
-            self.char_anim.draw_tinted(ui, wc, &draw_anim_info, store, draw_info, tint);
-        } else if self.damage_frames_left == 0 || self.damage_frames_left.is_multiple_of(2) {
-            self.char_anim.draw(ui, wc, &draw_anim_info, store, draw_info);
-        }
-    }
-
-    pub fn draw_weapon(
-        &mut self,
-        ui: &mut egui::Ui,
-        wc: &mut WindowContext,
-        assets: &GameAssets,
-        draw_info: &DrawInfo,
-    ) {
-        let draw_anim_info = AnimationDrawInfo {
-            x: self.x,
-            y: self.y,
-            direction: self.direction,
-        };
+    pub fn update_draw_info(&mut self, assets: &GameAssets) {
+        self.char_anim.update_draw_info(assets.store);
         if let Some(weapon) = self.weapon.and_then(|index| assets.player_char.weapons.get(index)) {
             self.weapon_anim.sprite_anim_id = Some(weapon.shoot.anim_id);
-            if self.damage_frames_left > Self::NUM_DAMAGE_FRAMES_BLINK {
-                let tint = if self.damage_frames_left != 0 && ! (self.damage_frames_left/8).is_multiple_of(4) {
-                    Some(egui::Color32::RED)
-                } else {
-                    None
-                };
-                self.weapon_anim.draw_tinted(ui, wc, &draw_anim_info, assets.store, draw_info, tint);
-            } else if self.damage_frames_left == 0 || self.damage_frames_left.is_multiple_of(2) {
-                self.weapon_anim.draw(ui, wc, &draw_anim_info, assets.store, draw_info);
-            }
+            self.weapon_anim.update_draw_info(assets.store);
+            self.draw_weapon = true;
+        } else {
+            self.draw_weapon = false;
         }
     }
 }

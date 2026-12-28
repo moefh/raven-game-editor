@@ -4,14 +4,11 @@ use std::collections::{
 };
 
 use crate::data_store::{
-    DataStore,
     DataAssetId,
-    RoomMap,
     RoomTriggerType,
     RoomTriggerMapLayer,
     RoomEntityDirection,
     RoomTriggerAnimationLayer,
-    MapData,
     Tileset,
 };
 
@@ -21,8 +18,6 @@ use super::{
 };
 use super::super::editors::{
     RoomSize,
-    MapLayer,
-    DrawMapLayerData,
 };
 
 pub struct GameTimer {
@@ -147,52 +142,6 @@ impl GameRoomState {
                 }
             }
         }
-    }
-
-    pub fn get_draw_layer_data<'a>(
-        &'a self,
-        room_map: &RoomMap,
-        map_data: &MapData,
-        layer: MapLayer,
-        store: &'a DataStore
-    ) -> Option<DrawMapLayerData<'a>> {
-        let tileset = store.assets.tilesets.get(&map_data.tileset_id)?;
-        let (tile_anim, anim_tileset) = if
-            let Some(tile_anim) = map_data.tile_anim_id.as_ref().and_then(|tile_anim_id| store.assets.tile_anims.get(tile_anim_id)) &&
-            let Some(anim_tileset) = store.assets.tilesets.get(&tile_anim.anim_tileset_id) {
-                (Some(tile_anim), Some(anim_tileset))
-            } else {
-                (None, None)
-            };
-
-        let start = (room_map.y as u32 * self.width + room_map.x as u32) as usize;
-        let (width, height, tiles) = match layer {
-            MapLayer::Foreground => {
-                (map_data.width, map_data.height, &self.fg[start..])
-            }
-            MapLayer::Background => {
-                (map_data.width, map_data.height, &self.bg[start..])
-            }
-            MapLayer::Background2 => {
-                (map_data.width, map_data.height, &self.bb[start..])
-            }
-            _ => { return None; }
-        };
-
-        Some(DrawMapLayerData {
-            tileset,
-            anim_tileset,
-            tile_anim,
-            layer,
-            width,
-            height,
-            stride: self.width,
-            tiles,
-            fx_width: map_data.width,
-            fx_height: map_data.height,
-            fx_stride: self.width,
-            fx_tiles: &self.fx[start..],
-        })
     }
 }
 

@@ -5,15 +5,11 @@ use crate::data_store::{
 
 use super::{
     room_tiles_block_point,
-    Direction,
-    WindowContext,
     GameState,
     GameAssets,
-    AnimationDrawInfo,
     Animation,
     Enemy,
     CollisionRect,
-    DrawInfo,
 };
 
 pub struct Bullet {
@@ -68,18 +64,7 @@ impl Bullet {
         }
     }
 
-    pub fn draw(
-        &mut self,
-        ui: &mut egui::Ui,
-        wc: &mut WindowContext,
-        store: &DataStore,
-        draw_info: &DrawInfo,
-    ) {
-        let draw_anim_info = AnimationDrawInfo {
-            x: self.x >> 8,
-            y: self.y >> 8,
-            direction: Direction::from_dx(self.dx),
-        };
-        self.anim.draw(ui, wc, &draw_anim_info, store, draw_info);
+    pub fn update_draw_info(&mut self, store: &DataStore) {
+        self.anim.update_draw_info(store);
     }
 }

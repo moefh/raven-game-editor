@@ -5,11 +5,8 @@ use crate::data_store::{
 };
 
 use super::{
-    WindowContext,
-    AnimationDrawInfo,
     Animation,
     Direction,
-    DrawInfo,
     GameAssets,
     GameState,
     GameAction,
@@ -90,20 +87,7 @@ impl EffectDisplay {
         if self.one_shot { ended } else { false }
     }
 
-    pub fn draw(
-        &mut self,
-        ui: &mut egui::Ui,
-        wc: &mut WindowContext,
-        store: &DataStore,
-        draw_info: &DrawInfo,
-    ) {
-        if self.hide { return; }
-
-        let draw_anim_info = AnimationDrawInfo {
-            x: self.x,
-            y: self.y,
-            direction: self.direction,
-        };
-        self.anim.draw(ui, wc, &draw_anim_info, store, draw_info);
+    pub fn update_draw_info(&mut self, store: &DataStore) {
+        self.anim.update_draw_info(store);
     }
 }

@@ -5,24 +5,22 @@ use crate::data_store::{
     RoomTriggerType,
     RoomEntityDirection,
     Tileset,
-    Sprite,
-};
-use crate::image::{
-    ImageCollection,
-    TextureSlot,
 };
 
-use super::{
-    DrawInfo,
-};
-use super::super::{
-    WindowContext,
-};
 use super::super::editors::{
     RoomSize,
 };
 
-pub const TILE_SIZE: f32 = Tileset::TILE_SIZE as f32;
+pub struct RoomPosition {
+    pub x: i32,
+    pub y: i32,
+}
+
+impl RoomPosition {
+    pub fn new(x: i32, y: i32) -> Self {
+        RoomPosition { x, y }
+    }
+}
 
 #[derive(Clone, Copy, PartialEq, Debug)]
 pub enum Direction {
@@ -89,23 +87,22 @@ pub fn get_room_size(room: &Room, store: &DataStore) -> RoomSize {
     RoomSize::new(room_size_in_tiles.width * Tileset::TILE_SIZE, room_size_in_tiles.height * Tileset::TILE_SIZE)
 }
 
-pub fn draw_sprite(
-    ui: &mut egui::Ui,
-    wc: &mut WindowContext,
-    sprite: &Sprite,
-    frame: u32,
-    x: i16,
-    y: i16,
-    draw_info: &DrawInfo,
-) {
-    let sprite_pos = egui::Vec2::new(x as f32, y as f32);
-    let sprite_size = egui::Vec2::new(sprite.width as f32, sprite.height as f32);
-    let sprite_uv = sprite.get_item_uv(frame);
-
-    let draw_rect = egui::Rect::from_min_size(
-        draw_info.pos + draw_info.zoom * sprite_pos,
-        draw_info.zoom * sprite_size
-    );
-    let texture = sprite.texture(wc.tex_man, wc.egui.ctx, TextureSlot::Transparent);
-    egui::Image::from_texture((texture.id(), sprite_size)).uv(sprite_uv).paint_at(ui, draw_rect);
+pub fn get_trigger_prompt_button(prompt: &str) -> (Option<u32>, &str) {
+    let mut bytes = prompt.bytes();
+    if let Some(prefix) = bytes.next() && prefix == b'!' && let Some(button) = bytes.next() && button < 128 {
+        let btn = match button {
+            b'B' | b'b' => { 0 }
+            b'A' | b'a' => { 1 }
+            b'Y' | b'y' => { 2 }
+            b'X' | b'x' => { 3 }
+            _ => { 0 }
+        };
+        if let Some(space) = bytes.next() && space == b' ' {
+            (Some(btn), &prompt[3..])
+        } else {
+            (Some(btn), &prompt[2..])
+        }
+    } else {
+        (None, prompt)
+    }
 }

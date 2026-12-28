@@ -6,10 +6,10 @@ mod animation;
 mod effect_display;
 mod darkness;
 mod cutscene;
-mod prompt;
 mod hud;
 mod util;
 mod font;
+mod screen;
 pub mod controller;
 pub mod collision;
 
@@ -35,6 +35,7 @@ use crate::data_store::{
 };
 use crate::image::{
     TextureSlot,
+    ImageCollection,
 };
 use crate::misc::mod_player::{
     ModPlayer,
@@ -47,20 +48,20 @@ use super::{
 use super::editors::{
     get_animation_step,
     get_game_runner_step,
-    draw_layer,
-    draw_room_layer,
     RoomSize,
     MapLayer,
-    DrawMapInfo,
-    DrawRoomLayerInfo,
-    DrawRoomLayerData,
 };
 
+use util::{*};
 use font::{*};
 use animation::{*};
 use controller::{*};
 use collision::{*};
 use state::{*};
+use screen::{
+    RenderInfo,
+    GameScreen,
+};
 use player::{
     Player,
     PlayerState,
@@ -76,17 +77,14 @@ use effect_display::{
 };
 use darkness::{
     DarknessState,
+    DarknessShape,
 };
 use cutscene::{
     CutsceneState,
 };
-use prompt::{
-    draw_room_trigger_prompts,
-};
 use hud::{
     Hud,
 };
-use util::{*};
 
 pub const EMPTY_ANIMATION_LOOP: SpriteAnimationLoop = SpriteAnimationLoop {
     name_id: String::new(),
@@ -131,12 +129,6 @@ impl GameTestGamepadType {
         };
         store.assets.sprites.get(&sprite_id)
     }
-}
-
-pub struct DrawInfo {
-    room_pos: (i32, i32),
-    pos: Pos2,
-    zoom: f32,
 }
 
 #[allow(unused)]
@@ -197,6 +189,7 @@ pub struct GameTest {
     pub fx_display: Vec<EffectDisplay>,
     pub controller: Controller,
     pub gamepad_type: GameTestGamepadType,
+    screen: GameScreen,
     mod_player: ModPlayer,
     mod_sound_buffer: Vec<i16>,
     frame_counter: u32,
@@ -229,6 +222,7 @@ impl GameTest {
             controller: Controller::new(),
             gamepad_type: GameTestGamepadType::Keyboard,
 
+            screen: GameScreen::new(Self::WIDTH as u32, Self::HEIGHT as u32),
             mod_player: ModPlayer::new(Self::SOUND_SAMPLE_RATE as u32),
             mod_sound_buffer: vec![0; 2048],
             required_assets_message: None,
@@ -640,236 +634,23 @@ impl GameTest {
         }
     }
 
-    fn draw_room_triggers(
-        &self,
-        ui: &mut egui::Ui,
-        wc: &mut WindowContext,
-        game_assets: &GameAssets,
-        draw_info: &DrawInfo,
-    ) {
-        for trigger in &game_assets.room.triggers {
-            match trigger.trigger_type {
-                RoomTriggerType::GetUpgrade {
-                    get_upgrade_id,
-                    req_effect_id,
-                    req_flag_id,
-                    deny_flag_id,
-                    ..
-                } => {
-                    let reqs_ok = self.state.meets_flag_reqs(req_flag_id, deny_flag_id) &&
-                        self.state.meets_effect_req(req_effect_id);
-                    if reqs_ok &&
-                        ! self.state.is_upgrade_set(get_upgrade_id) &&
-                        let Some(item) = game_assets.store.tables.upgrade.items.get(get_upgrade_id as usize) &&
-                        let Some(sprite) = game_assets.store.assets.sprites.get(&item.sprite_id) {
-                            draw_sprite(ui, wc, sprite, 0, trigger.x, trigger.y, draw_info);
-                        }
-                }
-
-                RoomTriggerType::GetCollectable {
-                    get_collectable_id,
-                    req_effect_id,
-                    req_flag_id,
-                    deny_flag_id,
-                    ..
-                } => {
-                    let reqs_ok = self.state.meets_flag_reqs(req_flag_id, deny_flag_id) &&
-                        self.state.meets_effect_req(req_effect_id);
-                    if reqs_ok &&
-                        ! self.state.is_collectable_set(get_collectable_id) &&
-                        let Some(item) = game_assets.store.tables.collectable.items.get(get_collectable_id as usize) &&
-                        let Some(sprite) = game_assets.store.assets.sprites.get(&item.sprite_id) {
-                            draw_sprite(ui, wc, sprite, 0, trigger.x, trigger.y, draw_info);
-                        }
-                }
-
-                RoomTriggerType::GetPickup {
-                    get_pickup_id,
-                    req_effect_id,
-                    req_flag_id,
-                    deny_flag_id,
-                    ..
-                } => {
-                    let reqs_ok = self.state.meets_flag_reqs(req_flag_id, deny_flag_id) &&
-                        self.state.meets_effect_req(req_effect_id);
-                    if reqs_ok &&
-                        self.state.acquired_pickups.get(&trigger.trigger_id).unwrap_or(&u16::MAX) == &0 &&
-                        let Some(item) = game_assets.store.tables.pickup.items.get(get_pickup_id as usize) &&
-                        let Some(sprite) = game_assets.store.assets.sprites.get(&item.sprite_id) {
-                            draw_sprite(ui, wc, sprite, 0, trigger.x, trigger.y, draw_info);
-                        }
-                }
-
-                _ => {}
-            }
-        }
-    }
-
-    fn draw_room_bg(
-        &self,
-        ui: &mut egui::Ui,
-        wc: &mut WindowContext,
-        game_assets: &GameAssets,
-        draw_map_info: &DrawMapInfo,
-        draw_room_info: &DrawRoomLayerInfo
-    ) {
-        if let Some(tileset_id) = game_assets.room.parallax.tileset_id &&
-            let Some(tileset) = game_assets.store.assets.tilesets.get(&tileset_id) {
-                let draw_room_layer_data = DrawRoomLayerData {
-                    tileset,
-                    slot: TextureSlot::Opaque,
-                    width: game_assets.room.parallax.width,
-                    height: game_assets.room.parallax.height,
-                    stride: game_assets.room.parallax.width,
-                    tiles: &game_assets.room.parallax.tiles,
-                };
-                draw_room_layer(ui, wc, draw_room_info, &draw_room_layer_data, None);
-            }
-
-        for room_map in game_assets.room.maps.iter() {
-            if let Some(map_data) = game_assets.store.assets.maps.get(&room_map.map_id) {
-                let map_pos = draw_map_info.zoom * TILE_SIZE * Pos2::new(room_map.x as f32, room_map.y as f32);
-                let draw_info = draw_map_info.add_pos(map_pos);
-                if let Some(draw_data) = self.state.room.get_draw_layer_data(
-                    room_map,
-                    map_data,
-                    MapLayer::Background2,
-                    game_assets.store,
-                ) {
-                    draw_layer(ui, wc, &draw_info, &draw_data, None);
-                }
-                if let Some(draw_data) = self.state.room.get_draw_layer_data(
-                    room_map,
-                    map_data,
-                    MapLayer::Background,
-                    game_assets.store,
-                ) {
-                    draw_layer(ui, wc, &draw_info, &draw_data, None);
-                }
-            }
-        }
-    }
-
-    fn draw_room_fg(
-        &self,
-        ui: &mut egui::Ui,
-        wc: &mut WindowContext,
-        game_assets: &GameAssets,
-        draw_map_info: &DrawMapInfo
-    ) {
-        for room_map in game_assets.room.maps.iter() {
-            if let Some(map_data) = game_assets.store.assets.maps.get(&room_map.map_id) {
-                let map_pos = draw_map_info.zoom * TILE_SIZE * Pos2::new(room_map.x as f32, room_map.y as f32);
-                let draw_info = draw_map_info.add_pos(map_pos);
-                if let Some(draw_data) = self.state.room.get_draw_layer_data(
-                    room_map,
-                    map_data,
-                    MapLayer::Foreground,
-                    game_assets.store,
-                ) {
-                    draw_layer(ui, wc, &draw_info, &draw_data, None);
-                }
-            }
-        }
-    }
-
-    fn calc_parallax_pos(&self, room_x: i32, room_y: i32, room_size: RoomSize, game_assets: &GameAssets) -> egui::Vec2 {
-        if game_assets.room.parallax.width == 0 || game_assets.room.parallax.height == 0 {
-            return egui::Vec2::ZERO;
-        }
-        let self_height = Self::HEIGHT - Self::HUD_HEIGHT;
-        let room_w = room_size.width as i32 - Self::WIDTH;
-        let room_h = room_size.height as i32 - self_height;
-        let para_x = if room_w <= 0 { 0 } else {
-            room_x * (game_assets.room.parallax.width as i32 * Tileset::TILE_SIZE as i32 - Self::WIDTH) / room_w
-        };
-        let para_y = if room_h <= 0 { 0 } else {
-            room_y * (game_assets.room.parallax.height as i32 * Tileset::TILE_SIZE as i32 - self_height) / room_h
-        };
-        egui::Vec2::new(para_x as f32, para_y as f32)
-    }
-
     fn draw_screen(
         &mut self,
         ui: &mut egui::Ui,
         wc: &mut WindowContext,
-        game_assets: &GameAssets,
     ) {
         let min_size = Self::SCREEN_SIZE.max(ui.available_size());
         let response = ui.allocate_response(min_size, egui::Sense::click());
         let canvas_rect = response.rect;
 
-        let room_size = get_room_size(game_assets.room, game_assets.store);
         let zoom = (canvas_rect.width() / Self::SCREEN_SIZE.x).min(canvas_rect.height() / Self::SCREEN_SIZE.y);
         let screen_size = zoom * Self::SCREEN_SIZE;
-        let full_draw_info = DrawInfo {
-            room_pos: (self.state.room_x, self.state.room_y),
-            pos: canvas_rect.min + 0.5 * (canvas_rect.size() - screen_size),
-            zoom,
-        };
-        let screen_rect = Rect::from_min_size(full_draw_info.pos, screen_size);
-        ui.shrink_clip_rect(screen_rect);
+        let screen_pos = canvas_rect.min + 0.5 * (canvas_rect.size() - screen_size);
+        let screen_rect = Rect::from_min_size(screen_pos, screen_size);
+        let screen_uv = Rect::from_min_size(Pos2::ZERO, Vec2::splat(1.0));
 
-        self.follow_action(game_assets);
-        self.clip_scroll(room_size);
-
-        // room
-        let room_top = zoom * Self::HUD_HEIGHT as f32;
-        let room_rect = Rect::from_min_max(
-            Pos2::new(screen_rect.min.x, screen_rect.min.y + room_top),
-            screen_rect.max
-        );
-        let room_pos = full_draw_info.pos + Vec2::new(0.0, room_top);
-        let draw_map_info = DrawMapInfo {
-            zoom,
-            pos: room_pos - zoom * Vec2::new(self.state.room_x as f32, self.state.room_y as f32),
-            screen_rect: room_rect,
-            animation_step: Some(self.map_animation_step),
-        };
-        let draw_room_info = DrawRoomLayerInfo {
-            zoom,
-            pos: room_pos - zoom * self.calc_parallax_pos(self.state.room_x, self.state.room_y, room_size, game_assets),
-            screen_rect: room_rect,
-        };
-        let draw_info = DrawInfo {
-            zoom,
-            pos: draw_map_info.pos,
-            room_pos: (self.state.room_x, self.state.room_y),
-        };
-
-        self.draw_room_bg(ui, wc, game_assets, &draw_map_info, &draw_room_info);
-        self.player.draw(ui, wc, game_assets.store, &draw_info);
-        self.draw_room_triggers(ui, wc, game_assets, &draw_info);
-        for bullet in self.bullets.iter_mut() {
-            bullet.draw(ui, wc, game_assets.store, &draw_info);
-        }
-        for fx_display in self.fx_display.iter_mut() {
-            if fx_display.layer == RoomTriggerAnimationLayer::Background {
-                fx_display.draw(ui, wc, game_assets.store, &draw_info);
-            }
-        }
-        self.player.draw_weapon(ui, wc, game_assets, &draw_info);
-        for enemy in self.enemies.iter_mut() {
-            enemy.draw(ui, wc, game_assets.store, &draw_info);
-        }
-        self.draw_room_fg(ui, wc, game_assets, &draw_map_info);
-        for fx_display in self.fx_display.iter_mut() {
-            if fx_display.layer == RoomTriggerAnimationLayer::Foreground {
-                fx_display.draw(ui, wc, game_assets.store, &draw_info);
-            }
-        }
-        if self.darkness.enabled {
-            self.darkness.draw(ui, wc, game_assets, &self.player, &self.enemies, &draw_info);
-        }
-        for fx_display in self.fx_display.iter_mut() {
-            if fx_display.layer == RoomTriggerAnimationLayer::Darkness {
-                fx_display.draw(ui, wc, game_assets.store, &draw_info);
-            }
-        }
-
-        draw_room_trigger_prompts(ui, wc, &self.state, game_assets, &self.player, &draw_info);
-
-        self.hud.draw(ui, wc, &self.state, game_assets, &self.player, &full_draw_info);
+        let texture = self.screen.framebuffer.load_texture(wc.tex_man, wc.egui.ctx, TextureSlot::Opaque, true);
+        egui::Image::from_texture((texture.id(), screen_size)).uv(screen_uv).paint_at(ui, screen_rect);
     }
 
     fn check_room_size(&self, game_assets: &GameAssets) -> bool {
@@ -930,7 +711,30 @@ impl GameTest {
             self.loaded_this_frame = false;
             wc.sound_player.play_s16(&[0], Self::SOUND_SAMPLE_RATE, 1.0);  // wake up firefox webaudio
         } else {
-            self.draw_screen(ui, wc, &game_assets);
+            self.player.update_draw_info(&game_assets);
+            for enemy in self.enemies.iter_mut() { enemy.update_draw_info(store); }
+            for bullet in self.bullets.iter_mut() { bullet.update_draw_info(store); }
+            for fx_display in self.fx_display.iter_mut() { fx_display.update_draw_info(store); }
+
+            let room_size = get_room_size(game_assets.room, game_assets.store);
+            self.follow_action(&game_assets);
+            self.clip_scroll(room_size);
+
+            let info = RenderInfo {
+                room_size,
+                hud_height: Self::HUD_HEIGHT,
+                map_animation_step: self.map_animation_step,
+                assets: &game_assets,
+                state: &self.state,
+                player: &self.player,
+                darkness: &self.darkness,
+                enemies: &self.enemies,
+                bullets: &self.bullets,
+                fx_display: &self.fx_display,
+                hud: &self.hud,
+            };
+            self.screen.render(&info);
+            self.draw_screen(ui, wc);
         }
         wc.request_game_run_repaint();
     }

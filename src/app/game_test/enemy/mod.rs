@@ -18,15 +18,12 @@ use crate::data_store::{
 };
 
 use super::{
-    WindowContext,
     Direction,
     Player,
     GameState,
     GameAction,
     GameAssets,
     Animation,
-    AnimationDrawInfo,
-    DrawInfo,
 };
 use super::collision::{*};
 
@@ -397,7 +394,7 @@ impl Enemy {
                 self.died = true;
                 self.info.damage_frames_left = 120;
             } else {
-                self.info.damage_frames_left = 12;
+                self.info.damage_frames_left = 6;
             }
         }
     }
@@ -440,23 +437,7 @@ impl Enemy {
         }
     }
 
-    pub fn draw(
-        &mut self,
-        ui: &mut egui::Ui,
-        wc: &mut WindowContext,
-        store: &DataStore,
-        draw_info: &DrawInfo,
-    ) {
-        let draw_anim_info = AnimationDrawInfo {
-            x: self.info.x + self.info.draw_off_x,
-            y: self.info.y + self.info.draw_off_y,
-            direction: self.info.direction,
-        };
-        let tint = if self.info.health != 0 && self.info.damage_frames_left != 0 {
-            Some(egui::Color32::RED)
-        } else {
-            None
-        };
-        self.info.anim.draw_tinted(ui, wc, &draw_anim_info, store, draw_info, tint);
+    pub fn update_draw_info(&mut self, store: &DataStore) {
+        self.info.anim.update_draw_info(store);
     }
 }
