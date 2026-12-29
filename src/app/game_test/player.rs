@@ -7,7 +7,7 @@ use crate::data_store::{
 use super::{
     Direction,
     GameAssets,
-    GameState,
+    GameRunState,
     Enemy,
     Bullet,
     Animation,
@@ -17,7 +17,7 @@ use super::collision::{*};
 use super::util::{*};
 
 #[allow(dead_code)]
-#[derive(Clone, Copy, PartialEq)]
+#[derive(Clone, Copy, PartialEq, Debug)]
 pub enum PlayerState {
     Stand,
     Walk,
@@ -178,7 +178,7 @@ impl Player {
         self.char_anim.frame = 0;
     }
 
-    fn cycle_suit(&mut self, assets: &mut GameAssets, game_state: &GameState) {
+    fn cycle_suit(&mut self, assets: &mut GameAssets, game_state: &GameRunState) {
         if assets.player_char.suits.is_empty() { return; }
         let orig_suit_index = self.suit_index;
         loop {
@@ -204,7 +204,7 @@ impl Player {
         }
     }
 
-    fn cycle_weapon(&mut self, assets: &GameAssets, game_state: &GameState) {
+    fn cycle_weapon(&mut self, assets: &GameAssets, game_state: &GameRunState) {
         if let Some(suit) = assets.player_char.suits.get(self.suit_index) {
             if suit.weapon_indices.is_empty() { return; }
             let orig_weapon_index = self.suit_weapon_index;
@@ -220,7 +220,7 @@ impl Player {
         }
     }
 
-    fn get_weapon_index(&self, assets: &GameAssets, game_state: &GameState) -> Option<usize> {
+    fn get_weapon_index(&self, assets: &GameAssets, game_state: &GameRunState) -> Option<usize> {
         if let Some(suit) = assets.player_char.suits.get(self.suit_index) &&
             let Some(weapon_index) = suit.weapon_indices.get(self.suit_weapon_index) &&
             *weapon_index != 0xff &&
@@ -232,7 +232,7 @@ impl Player {
             }
     }
 
-    pub fn control(&mut self, pad: &Controller, frame_counter: u32, assets: &GameAssets, game_state: &GameState) {
+    pub fn control(&mut self, pad: &Controller, frame_counter: u32, assets: &GameAssets, game_state: &GameRunState) {
         let moveset = if let Some(suit) = assets.player_char.suits.get(self.suit_index) &&
              let Some(moveset) = assets.player_char.movesets.get(suit.moveset1_index as usize) {
                  moveset
@@ -335,7 +335,7 @@ impl Player {
         &mut self,
         game_assets: &GameAssets,
         pad: &Controller,
-        game_state: &mut GameState,
+        game_state: &mut GameRunState,
         enemies: &mut Vec<Enemy>
     ) {
         let player_anim = game_assets.char_anim;
@@ -553,7 +553,7 @@ impl Player {
         &mut self,
         assets: &mut GameAssets,
         pad: &Controller,
-        game_state: &mut GameState,
+        game_state: &mut GameRunState,
         enemies: &mut Vec<Enemy>,
         bullets: &mut Vec<Bullet>,
     ) {

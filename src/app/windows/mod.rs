@@ -145,7 +145,7 @@ impl AppWindowBase {
             AppWindowResize::FixedSize => { window.resizable(false) }
             AppWindowResize::MinSize(min_size) => { window.min_size(min_size) }
         };
-        let action = window.show(wc.egui.ctx, |ui| {
+        let action = window.show(&wc.egui.ctx.clone(), |ui| {
             show_fn(ui, wc, self)
         }).map(|r| r.inner).unwrap_or(Some(AppWindowAction::None)).unwrap_or(AppWindowAction::None);
         self.open = open;
@@ -162,7 +162,7 @@ impl AppWindowBase {
         let frame = egui::Frame::popup(&wc.egui.ctx.global_style())
             .inner_margin(egui::Margin::ZERO)
             .fill(wc.egui.ctx.global_style().visuals.widgets.open.weak_bg_fill);
-        egui::Modal::new(id).frame(frame).show(wc.egui.ctx, |ui| {
+        egui::Modal::new(id).frame(frame).show(&wc.egui.ctx.clone(), |ui| {
             wc.sys_dialogs.block_ui(ui);
             ui.set_width(width);
             ui.with_layout(egui::Layout::top_down_justified(egui::Align::Center), |ui| {

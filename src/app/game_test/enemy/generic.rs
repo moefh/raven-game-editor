@@ -9,7 +9,9 @@ use super::{
     EnemyAnimLoop,
     GameAssets,
 };
-use super::super::GameState;
+use super::super::{
+    GameRunState,
+};
 
 pub struct Generic {}
 
@@ -24,7 +26,7 @@ impl Generic {
         enemy: &mut EnemyInfo,
         _dir: RoomEntityDirection,
         state: u8,
-        _game_state: &mut GameState,
+        _game_state: &mut GameRunState,
         _game_assets: &GameAssets,
     ) {
         // just set the animation loop to the current state;
@@ -36,7 +38,7 @@ impl Generic {
         &mut self,
         _enemy: &mut EnemyInfo,
         _player: &Player,
-        _game_state: &GameState,
+        _game_state: &GameRunState,
         _game_assets: &GameAssets,
         _anim: &SpriteAnimation,
     ) {

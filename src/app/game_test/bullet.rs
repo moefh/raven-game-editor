@@ -5,7 +5,7 @@ use crate::data_store::{
 
 use super::{
     room_tiles_block_point,
-    GameState,
+    GameRunState,
     GameAssets,
     Animation,
     Enemy,
@@ -28,7 +28,7 @@ impl Bullet {
         &mut self,
         game_assets: &GameAssets,
         enemies: &mut [Enemy],
-        game_state: &mut GameState
+        game_state: &mut GameRunState
     ) -> bool {
         self.x += self.dx;
         self.y += self.dy;

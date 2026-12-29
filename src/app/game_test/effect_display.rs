@@ -8,7 +8,7 @@ use super::{
     Animation,
     Direction,
     GameAssets,
-    GameState,
+    GameRunState,
     GameAction,
 };
 
@@ -71,7 +71,7 @@ impl EffectDisplay {
 
     pub fn tick_engine(
         &mut self,
-        game_state: &mut GameState,
+        game_state: &mut GameRunState,
         game_assets: &GameAssets,
     ) -> bool {
         if self.pause { return false; }

@@ -75,10 +75,12 @@ struct Editor {
     mod_effect_combo_ids: [String; 16],
     selected_tab: EditorTab,
     data_table_item_editor: DataTableItemEditor,
+    sorted_pal_sprite_ids: Vec<DataAssetId>,
     sorted_mod_data_ids: Vec<DataAssetId>,
     sorted_player_char_ids: Vec<DataAssetId>,
     sorted_world_ids: Vec<DataAssetId>,
     sorted_room_ids: Vec<DataAssetId>,
+    sorted_font_ids: Vec<DataAssetId>,
 }
 
 impl Editor {
@@ -94,10 +96,12 @@ impl Editor {
             mod_effect_combo_ids: std::array::from_fn(|i| format!("project_prop_mod_event_effect_id_{}", i)),
             selected_tab: EditorTab::Data,
             data_table_item_editor: DataTableItemEditor::new(),
+            sorted_pal_sprite_ids: Vec::new(),
             sorted_mod_data_ids: Vec::new(),
             sorted_player_char_ids: Vec::new(),
             sorted_world_ids: Vec::new(),
             sorted_room_ids: Vec::new(),
+            sorted_font_ids: Vec::new(),
         }
     }
 
@@ -106,22 +110,30 @@ impl Editor {
     }
 
     fn clear_sorted_ids(&mut self) {
+        self.sorted_pal_sprite_ids.clear();
         self.sorted_mod_data_ids.clear();
         self.sorted_player_char_ids.clear();
         self.sorted_world_ids.clear();
         self.sorted_room_ids.clear();
+        self.sorted_font_ids.clear();
     }
 
     fn sort_ids(&mut self, store: &DataStore) {
         self.data_table_item_editor.sort_indices(&store.tables);
 
-        if self.sorted_mod_data_ids.len() != store.asset_ids.mods.len() ||
+        if self.sorted_pal_sprite_ids.len() != store.asset_ids.pal_sprites.len() ||
+            self.sorted_mod_data_ids.len() != store.asset_ids.mods.len() ||
             self.sorted_player_char_ids.len() != store.asset_ids.player_chars.len() ||
             self.sorted_world_ids.len() != store.asset_ids.worlds.len() ||
-            self.sorted_room_ids.len() != store.asset_ids.rooms.len() {
+            self.sorted_room_ids.len() != store.asset_ids.rooms.len() ||
+            self.sorted_font_ids.len() != store.asset_ids.fonts.len() {
                 self.clear_sorted_ids();
             }
 
+        if self.sorted_pal_sprite_ids.is_empty() {
+            store.asset_ids.pal_sprites.copy_to(&mut self.sorted_pal_sprite_ids);
+            data_store::utils::sort_asset_ids_by_name(&mut self.sorted_pal_sprite_ids, &store.assets.pal_sprites);
+        }
         if self.sorted_mod_data_ids.is_empty() {
             store.asset_ids.mods.copy_to(&mut self.sorted_mod_data_ids);
             data_store::utils::sort_asset_ids_by_name(&mut self.sorted_mod_data_ids, &store.assets.mods);
@@ -137,6 +149,10 @@ impl Editor {
         if self.sorted_room_ids.is_empty() {
             store.asset_ids.rooms.copy_to(&mut self.sorted_room_ids);
             data_store::utils::sort_asset_ids_by_name(&mut self.sorted_room_ids, &store.assets.rooms);
+        }
+        if self.sorted_font_ids.is_empty() {
+            store.asset_ids.fonts.copy_to(&mut self.sorted_font_ids);
+            data_store::utils::sort_asset_ids_by_name(&mut self.sorted_font_ids, &store.assets.fonts);
         }
     }
 
@@ -212,6 +228,26 @@ impl Editor {
             .num_columns(2)
             .spacing([8.0, 2.0])
             .show(ui, |ui| {
+                ui.label("Menu Font:");
+                Self::show_optional_asset_id_editor(
+                    ui,
+                    "project_prop_menu_font_id",
+                    &store.assets.fonts,
+                    &self.sorted_font_ids,
+                    &mut store.game_info.menu_font_id,
+                );
+                ui.end_row();
+
+                ui.label("Title Pal Sprite:");
+                Self::show_optional_asset_id_editor(
+                    ui,
+                    "project_prop_title_pal_sprite_id",
+                    &store.assets.pal_sprites,
+                    &self.sorted_pal_sprite_ids,
+                    &mut store.game_info.title_pal_sprite_id,
+                );
+                ui.end_row();
+
                 ui.label("Title MOD:");
                 Self::show_optional_asset_id_editor(
                     ui,

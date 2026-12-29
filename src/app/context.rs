@@ -6,11 +6,9 @@ use crate::platform::{
 };
 use crate::image::TextureManager;
 use crate::data_store::{
+    DataStoreMetadata,
     DataAssetId,
     StringLogger,
-};
-use crate::data_store::metadata::{
-    DataStoreMetadata,
 };
 
 use super::{
@@ -158,25 +156,12 @@ impl AppWindowTracker {
     }
 }
 
-pub struct WindowEguiContext<'a> {
-    pub ctx: &'a egui::Context,
-    pub window: &'a eframe::Frame,
-}
-
-impl<'a> WindowEguiContext<'a> {
-    pub fn new(ctx: &'a egui::Context, window: &'a eframe::Frame) -> Self {
-        WindowEguiContext {
-            ctx,
-            window,
-        }
-    }
-}
-
 pub struct WindowContext<'a> {
     pub window_space: egui::Rect,
     pub vga_bits_per_pixel: u8,
     pub world_tiles_per_block: u32,
     pub egui: WindowEguiContext<'a>,
+    pub store_metadata: &'a mut DataStoreMetadata,
     pub tex_man: &'a mut TextureManager,
     pub dialogs: &'a mut AppDialogs,
     pub sys_dialogs: &'a mut SysDialogs,
@@ -185,11 +170,16 @@ pub struct WindowContext<'a> {
     pub sound_player: &'a mut SoundPlayer,
     pub window_tracker: &'a mut AppWindowTracker,
     pub gamepad_manager: &'a mut GamepadManager,
-    pub store_metadata: &'a mut DataStoreMetadata,
-    pub image_clipboard: ImageClipboardData,
-    pub map_clipboard: MapClipboardData,
-    pub keyboard_pressed: Option<KeyboardPressed>,
-    pub editor_actions: Vec<super::EditorAction>,
+    pub image_clipboard: &'a mut ImageClipboardData,
+    pub map_clipboard: &'a mut MapClipboardData,
+    pub keyboard_pressed: &'a mut Option<KeyboardPressed>,
+    pub editor_actions: &'a mut Vec<super::EditorAction>,
+    pub show_game_only: &'a mut bool,
+}
+
+pub struct WindowEguiContext<'a> {
+    pub ctx: &'a egui::Context,
+    pub window: &'a eframe::Frame,
 }
 
 impl<'a> WindowContext<'a> {
@@ -213,6 +203,21 @@ impl<'a> WindowContext<'a> {
         self.window_tracker.get_top_non_editor_id(self.egui.ctx) == Some(window_id)
     }
 
+    pub fn get_zoom_factor(&self) -> f32 {
+        self.egui.ctx.zoom_factor()
+    }
+
+    // bring to the top the layer among `ids` that's closest to the top
+    pub fn bring_topmost_to_top(&self, ids: &HashSet<egui::Id>) -> Option<egui::Id> {
+        let top_layer_id = self.window_tracker.get_topmost_of(ids, self.egui.ctx);
+        if let Some(layer_id) = top_layer_id {
+            self.egui.ctx.move_to_top(layer_id);
+            Some(layer_id.id)
+        } else {
+            None
+        }
+    }
+
     pub fn set_dialog_open(&mut self, dialog_id: egui::Id, open: bool) {
         self.window_tracker.set_dialog_open(dialog_id, open);
     }
@@ -229,18 +234,74 @@ impl<'a> WindowContext<'a> {
         self.dialogs.open_gamepad_mapping_dialog(self.window_tracker);
     }
 
-    // bring to the top the layer among `ids` that's closest to the top
-    pub fn bring_topmost_to_top(&self, ids: &HashSet<egui::Id>) -> Option<egui::Id> {
-        let top_layer_id = self.window_tracker.get_topmost_of(ids, self.egui.ctx);
-        if let Some(layer_id) = top_layer_id {
-            self.egui.ctx.move_to_top(layer_id);
-            Some(layer_id.id)
-        } else {
-            None
+    pub fn add_editor_action(&mut self, action: super::EditorAction) {
+        self.editor_actions.push(action);
+    }
+}
+
+pub struct WindowContextData {
+    pub tex_man: TextureManager,
+    pub dialogs: AppDialogs,
+    pub sys_dialogs: SysDialogs,
+    pub logger: StringLogger,
+    pub settings: AppSettings,
+    pub sound_player: SoundPlayer,
+    pub window_tracker: AppWindowTracker,
+    pub gamepad_manager: GamepadManager,
+    pub image_clipboard: ImageClipboardData,
+    pub map_clipboard: MapClipboardData,
+    pub keyboard_pressed: Option<KeyboardPressed>,
+    pub editor_actions: Vec<super::EditorAction>,
+    pub show_game_only: bool,
+}
+
+impl WindowContextData {
+    pub fn new(ctx: &egui::Context, settings: AppSettings, logger: StringLogger) -> Self {
+        WindowContextData {
+            logger,
+            settings,
+            sys_dialogs: SysDialogs::new(ctx.clone()),
+            dialogs: AppDialogs::new(),
+            tex_man: TextureManager::new(),
+            sound_player: SoundPlayer::new(),
+            window_tracker: AppWindowTracker::new(),
+            gamepad_manager: GamepadManager::new(),
+            image_clipboard: ImageClipboardData::Empty,
+            map_clipboard: MapClipboardData::Empty,
+            keyboard_pressed: None,
+            editor_actions: Vec::new(),
+            show_game_only: false,
         }
     }
 
-    pub fn add_editor_action(&mut self, action: super::EditorAction) {
-        self.editor_actions.push(action);
+    pub fn get_context<'a>(
+        &'a mut self,
+        ctx: &'a egui::Context,
+        window: &'a eframe::Frame,
+        store_metadata: &'a mut DataStoreMetadata,
+        window_space: egui::Rect,
+        vga_bits_per_pixel: u8,
+        world_tiles_per_block: u32,
+    ) -> WindowContext<'a> {
+        WindowContext {
+            window_space,
+            vga_bits_per_pixel,
+            world_tiles_per_block,
+            store_metadata,
+            egui: WindowEguiContext { ctx, window },
+            tex_man: &mut self.tex_man,
+            dialogs: &mut self.dialogs,
+            sys_dialogs: &mut self.sys_dialogs,
+            logger: &mut self.logger,
+            settings: &mut self.settings,
+            sound_player: &mut self.sound_player,
+            window_tracker: &mut self.window_tracker,
+            gamepad_manager: &mut self.gamepad_manager,
+            image_clipboard: &mut self.image_clipboard,
+            map_clipboard: &mut self.map_clipboard,
+            keyboard_pressed: &mut self.keyboard_pressed,
+            editor_actions: &mut self.editor_actions,
+            show_game_only: &mut self.show_game_only,
+        }
     }
 }

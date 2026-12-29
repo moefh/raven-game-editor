@@ -145,14 +145,11 @@ impl GameRoomState {
     }
 }
 
-pub struct GameState {
+pub struct GameRunState {
     pub room_x: i32,
     pub room_y: i32,
     pub room: GameRoomState,
     pub hud_disabled: bool,
-    pub mod_data_id: Option<DataAssetId>,
-    pub mod_volume: u16,
-    pub mod_suspend_on_pause: bool,
     pub activated_effect_ids: BTreeSet<u16>,
     pub acquired_upgrade_ids: BTreeSet<u16>,
     pub acquired_collectable_ids: BTreeSet<u16>,
@@ -162,15 +159,12 @@ pub struct GameState {
     pub timers: Vec<GameTimer>,
 }
 
-impl GameState {
+impl GameRunState {
     pub fn new() -> Self {
-        GameState {
+        GameRunState {
             room_x: 0,
             room_y: 0,
             hud_disabled: false,
-            mod_data_id: None,
-            mod_volume: 0,
-            mod_suspend_on_pause: false,
             activated_effect_ids: BTreeSet::new(),
             acquired_upgrade_ids: BTreeSet::new(),
             acquired_collectable_ids: BTreeSet::new(),
@@ -184,7 +178,6 @@ impl GameState {
 
     pub fn reset(&mut self) {
         self.hud_disabled = false;
-        self.mod_data_id = None;
         self.activated_effect_ids.clear();
         self.acquired_upgrade_ids.clear();
         self.acquired_collectable_ids.clear();

@@ -78,7 +78,7 @@ impl SettingsWindow {
                                 ui.ctx().set_zoom_factor(((zoom - 0.1) * 10.0).round() / 10.0);
                             }
                         }
-                        ui.menu_button(format!("{:3.1}x", wc.egui.ctx.zoom_factor()), |ui| {
+                        ui.menu_button(format!("{:3.1}x", wc.get_zoom_factor()), |ui| {
                             egui::gui_zoom::zoom_menu_buttons(ui);
                         });
                         if ui.button("\u{2795}").on_hover_text("Zoom in").clicked() {

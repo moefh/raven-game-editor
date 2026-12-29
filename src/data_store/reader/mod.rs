@@ -151,6 +151,8 @@ static PRE_PROCESSOR_DEFS: LazyLock<HashMap<String, ValueDef>> = LazyLock::new(|
         // game info
         (String::from("GAME_LOAD_ROOM_EFFECT_ID"), ValueDef::U16),
         (String::from("GAME_MOD_EVENT_EFFECT_IDS"), ValueDef::U16Array),
+        (String::from("GAME_START_MENU_FONT_ID"), ValueDef::AssetRef),
+        (String::from("GAME_START_TITLE_PAL_SPRITE_ID"), ValueDef::AssetRef),
         (String::from("GAME_START_TITLE_MOD_DATA_ID"), ValueDef::AssetRef),
         (String::from("GAME_START_PLAYER_CHAR_ID"), ValueDef::AssetRef),
         (String::from("GAME_START_WORLD_ID"), ValueDef::AssetRef),
@@ -1343,6 +1345,8 @@ impl<'a> ProjectDataReader<'a> {
     }
 
     fn create_game_info(&self, values: &ValueStruct) -> Result<DataStoreGameInfo> {
+        let menu_font_ref = values.get_asset_ref("GAME_START_MENU_FONT_ID")?;
+        let title_pal_sprite_ref = values.get_asset_ref("GAME_START_TITLE_PAL_SPRITE_ID")?;
         let title_mod_data_ref = values.get_asset_ref("GAME_START_TITLE_MOD_DATA_ID")?;
         let player_char_ref = values.get_asset_ref("GAME_START_PLAYER_CHAR_ID")?;
         let start_world_ref = values.get_asset_ref("GAME_START_WORLD_ID")?;
@@ -1355,6 +1359,8 @@ impl<'a> ProjectDataReader<'a> {
         let world_tiles_per_block = values.get_u8("GAME_WORLD_TILES_PER_BLOCK")? as u32;
 
         Ok(DataStoreGameInfo {
+            menu_font_id: menu_font_ref.get_asset_id_or_none(&self.data)?,
+            title_pal_sprite_id: title_pal_sprite_ref.get_asset_id_or_none(&self.data)?,
             title_mod_data_id: title_mod_data_ref.get_asset_id_or_none(&self.data)?,
             player_char_id: player_char_ref.get_asset_id_or_none(&self.data)?,
             start_world_id: start_world_ref.get_asset_id_or_none(&self.data)?,

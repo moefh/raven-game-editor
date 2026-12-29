@@ -619,11 +619,11 @@ impl MapEditorWidget {
         self.set_undo_target(map_data);
         self.lift_selection(map_data);
         if let Some((_, frag)) = self.selection.take_layer_fragment() {
-            wc.map_clipboard = MapClipboardData::MapLayerFragment(frag);
+            *wc.map_clipboard = MapClipboardData::MapLayerFragment(frag);
             return;
         }
         if let Some((_, frag)) = self.selection.take_whole_fragment() {
-            wc.map_clipboard = MapClipboardData::MapWholeFragment(frag);
+            *wc.map_clipboard = MapClipboardData::MapWholeFragment(frag);
         }
     }
 
@@ -632,10 +632,10 @@ impl MapEditorWidget {
 
         match &self.selection {
             MapSelection::LayerFragment(_, frag) => {
-                wc.map_clipboard = MapClipboardData::MapLayerFragment(frag.clone());
+                *wc.map_clipboard = MapClipboardData::MapLayerFragment(frag.clone());
             }
             MapSelection::WholeFragment(_, frag) => {
-                wc.map_clipboard = MapClipboardData::MapWholeFragment(frag.clone());
+                *wc.map_clipboard = MapClipboardData::MapWholeFragment(frag.clone());
             }
             MapSelection::Rect(..) => {
                 if let Some(sel_rect) = self.selection.get_rect() &&
@@ -644,13 +644,13 @@ impl MapEditorWidget {
                         match self.tool {
                             MapTool::SelectLayer => {
                                 if let Some(frag) = MapLayerFragment::copy_map(map_data, self.edit_layer, map_rect) {
-                                    wc.map_clipboard = MapClipboardData::MapLayerFragment(frag.clone());
+                                    *wc.map_clipboard = MapClipboardData::MapLayerFragment(frag.clone());
                                 }
                             }
 
                             MapTool::SelectAllLayers => {
                                 if let Some(frag) = MapWholeFragment::copy_map(map_data, map_rect) {
-                                    wc.map_clipboard = MapClipboardData::MapWholeFragment(frag.clone());
+                                    *wc.map_clipboard = MapClipboardData::MapWholeFragment(frag.clone());
                                 }
                             }
 

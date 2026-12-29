@@ -50,7 +50,7 @@ impl GameTestWindow {
         let default_rect = self.base.default_rect(wc, default_size.x, default_size.y);
         self.base.show_window(wc, default_rect, [340.0, 320.0], |ui, wc, base| {
             let action = base.show_title_bar(ui, Some(IMAGES.pico), "Game Test");
-            self.display.show(ui, wc, base.id, store, game_test);
+            self.display.show(ui, wc, Some(base.id), store, game_test);
             action
         })
     }
@@ -161,7 +161,7 @@ impl GameTestDisplay {
         &mut self,
         ui: &mut egui::Ui,
         wc: &mut WindowContext,
-        window_id: egui::Id,
+        window_id: Option<egui::Id>,
         store: &DataStore,
         game_test: &mut GameTest,
     ) {

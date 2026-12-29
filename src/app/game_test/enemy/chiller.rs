@@ -10,7 +10,7 @@ use super::{
     GameAssets,
 };
 use super::super::{
-    GameState,
+    GameRunState,
     GameAction,
 };
 
@@ -50,7 +50,7 @@ impl Chiller {
         _enemy: &mut EnemyInfo,
         _dir: RoomEntityDirection,
         _state: u8,
-        _game_state: &mut GameState,
+        _game_state: &mut GameRunState,
         _game_assets: &GameAssets,
     ) {
     }
@@ -65,7 +65,7 @@ impl Chiller {
         &mut self,
         enemy: &mut EnemyInfo,
         player: &Player,
-        game_state: &mut GameState,
+        game_state: &mut GameRunState,
         game_assets: &GameAssets,
         anim: &SpriteAnimation,
     ) {

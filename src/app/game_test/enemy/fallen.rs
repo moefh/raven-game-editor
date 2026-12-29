@@ -9,7 +9,9 @@ use super::{
     EnemyAnimLoop,
     GameAssets,
 };
-use super::super::GameState;
+use super::super::{
+    GameRunState,
+};
 
 pub struct Fallen {}
 
@@ -24,7 +26,7 @@ impl Fallen {
         _enemy: &mut EnemyInfo,
         _dir: RoomEntityDirection,
         _state: u8,
-        _game_state: &mut GameState,
+        _game_state: &mut GameRunState,
         _game_assets: &GameAssets,
     ) {
     }
@@ -33,7 +35,7 @@ impl Fallen {
         &mut self,
         _enemy: &mut EnemyInfo,
         _player: &Player,
-        _game_state: &GameState,
+        _game_state: &GameRunState,
         _game_assets: &GameAssets,
         _anim: &SpriteAnimation,
     ) {

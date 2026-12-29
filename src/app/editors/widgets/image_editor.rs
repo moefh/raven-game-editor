@@ -719,11 +719,11 @@ impl<ImageAsset> ImageEditorWidget<ImageAsset> where ImageAsset: ImageCollection
                 };
                 let image_rect = ImageRect::from_rect(sel_rect, image);
                 if let Some(frag) = image.copy_fragment(image.get_asset_id(), self.selected_image, image_rect) {
-                    wc.image_clipboard = ImageClipboardData::Image(frag.take_pixels());
+                    *wc.image_clipboard = ImageClipboardData::Image(frag.take_pixels());
                 }
             }
             ImageSelection::Fragment(_, frag) => {
-                wc.image_clipboard = ImageClipboardData::Image(frag.pixels.clone());
+                *wc.image_clipboard = ImageClipboardData::Image(frag.pixels.clone());
             }
             _ => {}
         }
@@ -734,7 +734,7 @@ impl<ImageAsset> ImageEditorWidget<ImageAsset> where ImageAsset: ImageCollection
 
         self.lift_selection(image, fill_color);
         if let Some((_, frag)) = self.selection.take_fragment() {
-            wc.image_clipboard = ImageClipboardData::Image(frag.take_pixels());
+            *wc.image_clipboard = ImageClipboardData::Image(frag.take_pixels());
         }
     }
 
@@ -754,7 +754,7 @@ impl<ImageAsset> ImageEditorWidget<ImageAsset> where ImageAsset: ImageCollection
     pub fn paste(&mut self, wc: &mut WindowContext, image: &mut ImageAsset) {
         if self.readonly { return; }
 
-        if let ImageClipboardData::Image(pixels) = &wc.image_clipboard {
+        if let ImageClipboardData::Image(pixels) = wc.image_clipboard {
             let pos = self.get_paste_position();
             self.tool = ImageDrawingTool::Select;
             self.drop_selection(image);

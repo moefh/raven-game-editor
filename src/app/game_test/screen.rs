@@ -6,17 +6,22 @@ use crate::image::{
     DynamicImage,
 };
 use crate::data_store::{
+    DataStore,
     Tileset,
     MapData,
+    Font,
     RoomTriggerType,
     RoomTriggerAnimationLayer,
 };
 
 use super::{
     get_trigger_prompt_button,
+    MENU_TITLE,
+    MENU_PAUSE,
+    GameMenu,
     GameAssets,
     GameAssetFont,
-    GameState,
+    GameTestStateData,
     RoomPosition,
     RoomSize,
     DarknessState,
@@ -36,12 +41,29 @@ use super::super::editors::{
 };
 
 pub struct RenderInfo<'a> {
+    pub store: &'a DataStore,
+    pub state: &'a GameTestStateData,
+    pub menu_font: &'a Font,
+}
+
+impl<'a> RenderInfo<'a> {
+    pub fn load(state: &'a GameTestStateData, store: &'a DataStore) -> Option<RenderInfo<'a>> {
+        let menu_font = store.game_info.menu_font_id.and_then(|id| store.assets.fonts.get(&id))?;
+        Some(RenderInfo {
+            store,
+            state,
+            menu_font,
+        })
+    }
+}
+
+pub struct RenderGameRunInfo<'a> {
     pub room_size: RoomSize,
     pub hud_height: i32,
     pub map_animation_step: u32,
     pub hud: &'a Hud,
     pub assets: &'a GameAssets<'a>,
-    pub state: &'a GameState,
+    pub state: &'a GameTestStateData,
     pub player: &'a Player,
     pub darkness: &'a DarknessState,
     pub enemies: &'a [Enemy],
@@ -51,13 +73,27 @@ pub struct RenderInfo<'a> {
 
 pub struct GameScreen {
     pub framebuffer: DynamicImage,
+    //scratch: Vec<u8>,
 }
 
 impl GameScreen {
     pub fn new(width: u32, height: u32) -> Self {
         GameScreen {
             framebuffer: DynamicImage::new(width, height, 1),
+            //scratch: Vec::with_capacity(width as usize * height as usize),
         }
+    }
+
+    fn width(&self) -> i32 {
+        self.framebuffer.pixels.width as i32
+    }
+
+    fn height(&self) -> i32 {
+        self.framebuffer.pixels.height as i32
+    }
+
+    pub fn clear(&mut self, color: u8) {
+        self.framebuffer.data_mut().fill(color);
     }
 
     fn fill_screen_to(&mut self, start: usize, end: usize, color: u8) {
@@ -73,12 +109,12 @@ impl GameScreen {
     fn draw_image<I: ImageCollection>(&mut self, image: &I, image_num: u32, x: i32, y: i32, transparent: bool) {
         let w = image.width() as i32;
         let h = image.height() as i32;
-        let screen_w = self.framebuffer.pixels.width as i32;
-        let screen_h = self.framebuffer.pixels.height as i32;
+        let screen_w = self.width();
+        let screen_h = self.height();
         if x < -w || y < -h || x >= screen_w || y >= screen_h { return; }
 
         let sstride = image.width() as usize;
-        let dstride = self.framebuffer.pixels.width as usize;
+        let dstride = screen_w as usize;
 
         let (sx, dx, sw) = if x < 0 { (x.unsigned_abs() as usize, 0, (w+x) as usize) } else { (0, x as usize, w as usize) };
         let (sy, dy, sh) = if y < 0 { (y.unsigned_abs() as usize, 0, (h+y) as usize) } else { (0, y as usize, h as usize) };
@@ -111,12 +147,12 @@ impl GameScreen {
     fn draw_image_mirror<I: ImageCollection>(&mut self, image: &I, image_num: u32, x: i32, y: i32, transparent: bool) {
         let w = image.width() as i32;
         let h = image.height() as i32;
-        let screen_w = self.framebuffer.pixels.width as i32;
-        let screen_h = self.framebuffer.pixels.height as i32;
+        let screen_w = self.width();
+        let screen_h = self.height();
         if x < -w || y < -h || x >= screen_w || y >= screen_h { return; }
 
         let sstride = image.width() as usize;
-        let dstride = self.framebuffer.pixels.width as usize;
+        let dstride = screen_w as usize;
 
         let (sx, dx, sw) = if x < 0 { (x.unsigned_abs() as usize, 0, (w+x) as usize) } else { (0, x as usize, w as usize) };
         let (sy, dy, sh) = if y < 0 { (y.unsigned_abs() as usize, 0, (h+y) as usize) } else { (0, y as usize, h as usize) };
@@ -155,7 +191,7 @@ impl GameScreen {
         if x < -w || y < -h { return; }
 
         let sstride = image.width() as usize;
-        let dstride = self.framebuffer.pixels.width as usize;
+        let dstride = self.width() as usize;
 
         let (sx, dx, sw) = if x < 0 { (x.unsigned_abs() as usize, 0, (w+x) as usize) } else { (0, x as usize, w as usize) };
         let (sy, dy, sh) = if y < 0 { (y.unsigned_abs() as usize, 0, (h+y) as usize) } else { (0, y as usize, h as usize) };
@@ -179,7 +215,7 @@ impl GameScreen {
         if x < -w || y < -h { return; }
 
         let sstride = image.width() as usize;
-        let dstride = self.framebuffer.pixels.width as usize;
+        let dstride = self.width() as usize;
 
         let (sx, dx, sw) = if x < 0 { (x.unsigned_abs() as usize, 0, (w+x) as usize) } else { (0, x as usize, w as usize) };
         let (sy, dy, sh) = if y < 0 { (y.unsigned_abs() as usize, 0, (h+y) as usize) } else { (0, y as usize, h as usize) };
@@ -198,10 +234,10 @@ impl GameScreen {
         }
     }
 
-    fn get_animation_tile(&self, x: u32, y: u32, info: &RenderInfo) -> u8 {
-        if x >= info.state.room.width || y >= info.state.room.height { return MapData::NO_TILE; }
+    fn get_animation_tile(&self, x: u32, y: u32, info: &RenderGameRunInfo) -> u8 {
+        if x >= info.state.run.room.width || y >= info.state.run.room.height { return MapData::NO_TILE; }
 
-        let anim = info.state.room.fx[(y * info.state.room.width + x) as usize] >> 4;
+        let anim = info.state.run.room.fx[(y * info.state.run.room.width + x) as usize] >> 4;
         if anim == 0x0f {
             MapData::NO_TILE
         } else {
@@ -209,24 +245,24 @@ impl GameScreen {
         }
     }
 
-    fn calc_parallax_pos(&self, info: &RenderInfo) -> RoomPosition {
+    fn calc_parallax_pos(&self, info: &RenderGameRunInfo) -> RoomPosition {
         if info.assets.room.parallax.width == 0 || info.assets.room.parallax.height == 0 {
             return RoomPosition::new(0, 0);
         }
-        let draw_width = self.framebuffer.pixels.width as i32;
-        let draw_height = self.framebuffer.pixels.height as i32 - info.hud_height;
+        let draw_width = self.width();
+        let draw_height = self.height() - info.hud_height;
         let room_w = info.room_size.width as i32 - draw_width;
         let room_h = info.room_size.height as i32 - draw_height;
         let para_x = if room_w <= 0 { 0 } else {
-            info.state.room_x * (info.assets.room.parallax.width as i32 * Tileset::TILE_SIZE as i32 - draw_width) / room_w
+            info.state.run.room_x * (info.assets.room.parallax.width as i32 * Tileset::TILE_SIZE as i32 - draw_width) / room_w
         };
         let para_y = if room_h <= 0 { 0 } else {
-            info.state.room_y * (info.assets.room.parallax.height as i32 * Tileset::TILE_SIZE as i32 - draw_height) / room_h
+            info.state.run.room_y * (info.assets.room.parallax.height as i32 * Tileset::TILE_SIZE as i32 - draw_height) / room_h
         };
         RoomPosition::new(para_x, para_y)
     }
 
-    fn draw_room_parallax_tiles(&mut self, info: &RenderInfo) {
+    fn draw_room_parallax_tiles(&mut self, info: &RenderGameRunInfo) {
         let pos = self.calc_parallax_pos(info);
         if let Some(tileset) = info.assets.room.parallax.tileset_id.and_then(|id| info.assets.store.assets.tilesets.get(&id)) {
             for y in 0..info.assets.room.parallax.height {
@@ -242,8 +278,8 @@ impl GameScreen {
         }
     }
 
-    fn draw_room_map_tiles(&mut self, info: &RenderInfo, layer_tiles: &[u8], layer: MapLayer) {
-        let room_w = info.state.room.width;
+    fn draw_room_map_tiles(&mut self, info: &RenderGameRunInfo, layer_tiles: &[u8], layer: MapLayer) {
+        let room_w = info.state.run.room.width;
         for room_map in info.assets.room.maps.iter() {
             if let Some(map_data) = info.assets.store.assets.maps.get(&room_map.map_id) &&
                 let Some(tileset) = info.assets.store.assets.tilesets.get(&map_data.tileset_id) {
@@ -274,8 +310,8 @@ impl GameScreen {
                                 self.draw_image(
                                     tileset,
                                     tile as u32,
-                                    (tile_x * Tileset::TILE_SIZE) as i32 - info.state.room_x,
-                                    (tile_y * Tileset::TILE_SIZE) as i32 - info.state.room_y + info.hud_height,
+                                    (tile_x * Tileset::TILE_SIZE) as i32 - info.state.run.room_x,
+                                    (tile_y * Tileset::TILE_SIZE) as i32 - info.state.run.room_y + info.hud_height,
                                     true,
                                 );
                             }
@@ -285,14 +321,14 @@ impl GameScreen {
         }
     }
 
-    fn draw_room_bg(&mut self, info: &RenderInfo) {
+    fn draw_room_bg(&mut self, info: &RenderGameRunInfo) {
         self.draw_room_parallax_tiles(info);
-        self.draw_room_map_tiles(info, &info.state.room.bb, MapLayer::Background2);
-        self.draw_room_map_tiles(info, &info.state.room.bg, MapLayer::Background);
+        self.draw_room_map_tiles(info, &info.state.run.room.bb, MapLayer::Background2);
+        self.draw_room_map_tiles(info, &info.state.run.room.bg, MapLayer::Background);
     }
 
-    fn draw_room_fg(&mut self, info: &RenderInfo) {
-        self.draw_room_map_tiles(info, &info.state.room.fg, MapLayer::Foreground);
+    fn draw_room_fg(&mut self, info: &RenderGameRunInfo) {
+        self.draw_room_map_tiles(info, &info.state.run.room.fg, MapLayer::Foreground);
     }
 
     fn draw_sprite<I: ImageCollection>(
@@ -340,15 +376,15 @@ impl GameScreen {
         x: i32,
         y: i32,
         direction: Direction,
-        info: &RenderInfo,
+        info: &RenderGameRunInfo,
     ) {
         match direction {
             Direction::Left => {
                 self.draw_image_mirror(
                     image,
                     frame,
-                    x - info.state.room_x,
-                    y - info.state.room_y + info.hud_height,
+                    x - info.state.run.room_x,
+                    y - info.state.run.room_y + info.hud_height,
                     true
                 );
             }
@@ -356,8 +392,8 @@ impl GameScreen {
                 self.draw_image(
                     image,
                     frame,
-                    x - info.state.room_x,
-                    y - info.state.room_y + info.hud_height,
+                    x - info.state.run.room_x,
+                    y - info.state.run.room_y + info.hud_height,
                     true
                 );
             }
@@ -370,12 +406,12 @@ impl GameScreen {
         x: i32,
         y: i32,
         direction: Direction,
-        info: &RenderInfo,
+        info: &RenderGameRunInfo,
     ) {
         if let Some(draw) = anim.get_draw_info(
             info.assets.store,
-            x - info.state.room_x,
-            y - info.state.room_y + info.hud_height,
+            x - info.state.run.room_x,
+            y - info.state.run.room_y + info.hud_height,
             direction,
         ) {
             self.draw_sprite(draw.sprite, draw.frame, draw.x, draw.y, direction, true);
@@ -389,19 +425,19 @@ impl GameScreen {
         y: i32,
         direction: Direction,
         color: u8,
-        info: &RenderInfo,
+        info: &RenderGameRunInfo,
     ) {
         if let Some(draw) = anim.get_draw_info(
             info.assets.store,
-            x - info.state.room_x,
-            y - info.state.room_y + info.hud_height,
+            x - info.state.run.room_x,
+            y - info.state.run.room_y + info.hud_height,
             direction,
         ) {
             self.draw_sprite_mask(draw.sprite, draw.frame, draw.x, draw.y, direction, color);
         }
     }
 
-    fn draw_player(&mut self, info: &RenderInfo) {
+    fn draw_player(&mut self, info: &RenderGameRunInfo) {
         let x = info.player.x;
         let y = info.player.y;
         let dir = info.player.direction;
@@ -413,7 +449,7 @@ impl GameScreen {
         }
     }
 
-    fn draw_player_weapon(&mut self, info: &RenderInfo) {
+    fn draw_player_weapon(&mut self, info: &RenderGameRunInfo) {
         if ! info.player.draw_weapon { return; }
         let x = info.player.x;
         let y = info.player.y;
@@ -425,7 +461,7 @@ impl GameScreen {
         }
     }
 
-    fn draw_bullets(&mut self, info: &RenderInfo) {
+    fn draw_bullets(&mut self, info: &RenderGameRunInfo) {
         for bullet in info.bullets {
             self.draw_room_anim(
                 &bullet.anim,
@@ -437,7 +473,7 @@ impl GameScreen {
         }
     }
 
-    fn draw_enemies(&mut self, info: &RenderInfo) {
+    fn draw_enemies(&mut self, info: &RenderGameRunInfo) {
         for enemy in info.enemies {
             let x = enemy.info.x + enemy.info.draw_off_x;
             let y = enemy.info.y + enemy.info.draw_off_y;
@@ -449,7 +485,7 @@ impl GameScreen {
         }
     }
 
-    fn draw_room_triggers(&mut self, info: &RenderInfo) {
+    fn draw_room_triggers(&mut self, info: &RenderGameRunInfo) {
         for trigger in &info.assets.room.triggers {
             match trigger.trigger_type {
                 RoomTriggerType::GetUpgrade {
@@ -459,10 +495,10 @@ impl GameScreen {
                     deny_flag_id,
                     ..
                 } => {
-                    let reqs_ok = info.state.meets_flag_reqs(req_flag_id, deny_flag_id) &&
-                        info.state.meets_effect_req(req_effect_id);
+                    let reqs_ok = info.state.run.meets_flag_reqs(req_flag_id, deny_flag_id) &&
+                        info.state.run.meets_effect_req(req_effect_id);
                     if reqs_ok &&
-                        ! info.state.is_upgrade_set(get_upgrade_id) &&
+                        ! info.state.run.is_upgrade_set(get_upgrade_id) &&
                         let Some(item) = info.assets.store.tables.upgrade.items.get(get_upgrade_id as usize) &&
                         let Some(sprite) = info.assets.store.assets.sprites.get(&item.sprite_id) {
                             self.draw_room_sprite(sprite, 0, trigger.x as i32, trigger.y as i32, Direction::Right, info);
@@ -476,10 +512,10 @@ impl GameScreen {
                     deny_flag_id,
                     ..
                 } => {
-                    let reqs_ok = info.state.meets_flag_reqs(req_flag_id, deny_flag_id) &&
-                        info.state.meets_effect_req(req_effect_id);
+                    let reqs_ok = info.state.run.meets_flag_reqs(req_flag_id, deny_flag_id) &&
+                        info.state.run.meets_effect_req(req_effect_id);
                     if reqs_ok &&
-                        ! info.state.is_collectable_set(get_collectable_id) &&
+                        ! info.state.run.is_collectable_set(get_collectable_id) &&
                         let Some(item) = info.assets.store.tables.collectable.items.get(get_collectable_id as usize) &&
                         let Some(sprite) = info.assets.store.assets.sprites.get(&item.sprite_id) {
                             self.draw_room_sprite(sprite, 0, trigger.x as i32, trigger.y as i32, Direction::Right, info);
@@ -493,10 +529,10 @@ impl GameScreen {
                     deny_flag_id,
                     ..
                 } => {
-                    let reqs_ok = info.state.meets_flag_reqs(req_flag_id, deny_flag_id) &&
-                        info.state.meets_effect_req(req_effect_id);
+                    let reqs_ok = info.state.run.meets_flag_reqs(req_flag_id, deny_flag_id) &&
+                        info.state.run.meets_effect_req(req_effect_id);
                     if reqs_ok &&
-                        info.state.acquired_pickups.get(&trigger.trigger_id).unwrap_or(&u16::MAX) == &0 &&
+                        info.state.run.acquired_pickups.get(&trigger.trigger_id).unwrap_or(&u16::MAX) == &0 &&
                         let Some(item) = info.assets.store.tables.pickup.items.get(get_pickup_id as usize) &&
                         let Some(sprite) = info.assets.store.assets.sprites.get(&item.sprite_id) {
                             self.draw_room_sprite(sprite, 0, trigger.x as i32, trigger.y as i32, Direction::Right, info);
@@ -521,7 +557,7 @@ impl GameScreen {
         x
     }
 
-    fn draw_room_trigger_prompt(&mut self, prompt_id: u16, rect: &CollisionRect, info: &RenderInfo) {
+    fn draw_room_trigger_prompt(&mut self, prompt_id: u16, rect: &CollisionRect, info: &RenderGameRunInfo) {
         let player_anim = info.assets.char_anim;
         let player_rect = CollisionRect::new(info.player.x, info.player.y, player_anim.clip_rect.w, player_anim.clip_rect.h);
         if player_rect.intersects_rect(rect) &&
@@ -530,8 +566,8 @@ impl GameScreen {
                let (button, text) = get_trigger_prompt_button(&prompt.value);
                let text_width = font.text_width(text);
                let font_height = font.height();
-               let x = rect.x - text_width/2 - info.state.room_x;
-               let y = rect.y - 6 - font_height - info.state.room_y + info.hud_height;
+               let x = rect.x - text_width/2 - info.state.run.room_x;
+               let y = rect.y - 6 - font_height - info.state.run.room_y + info.hud_height;
 
                let x = if let Some(button) = button {
                    let sprite = info.assets.gamepad_sprite;
@@ -554,7 +590,7 @@ impl GameScreen {
            }
     }
 
-    fn draw_room_trigger_prompts(&mut self, info: &RenderInfo) {
+    fn draw_room_trigger_prompts(&mut self, info: &RenderGameRunInfo) {
         for trigger in &info.assets.room.triggers {
             match trigger.trigger_type {
                 RoomTriggerType::WallButton {
@@ -568,9 +604,9 @@ impl GameScreen {
                     deny_flag_id,
                     ..
                 } => {
-                    if ! info.state.is_effect_activated(set_effect_id) {
-                        let has_reqs = info.state.meets_flag_reqs(req_flag_id, deny_flag_id) &&
-                            info.state.meets_effect_req(req_effect_id);
+                    if ! info.state.run.is_effect_activated(set_effect_id) {
+                        let has_reqs = info.state.run.meets_flag_reqs(req_flag_id, deny_flag_id) &&
+                            info.state.run.meets_effect_req(req_effect_id);
                         let rect = CollisionRect {
                             x: trigger.x as i32,
                             y: trigger.y as i32,
@@ -589,9 +625,9 @@ impl GameScreen {
                     deny_flag_id,
                     ..
                 } => {
-                    let has_flag_requirements = info.state.meets_flag_reqs(req_flag_id, deny_flag_id);
+                    let has_flag_requirements = info.state.run.meets_flag_reqs(req_flag_id, deny_flag_id);
                     if has_flag_requirements &&
-                        ! info.state.is_collectable_set(get_collectable_id) &&
+                        ! info.state.run.is_collectable_set(get_collectable_id) &&
                         let Some(item) = info.assets.store.tables.collectable.items.get(get_collectable_id as usize) &&
                         let Some(sprite) = info.assets.store.assets.sprites.get(&item.sprite_id) {
                             let rect = CollisionRect {
@@ -609,7 +645,7 @@ impl GameScreen {
         }
     }
 
-    fn draw_fx_display(&mut self, info: &RenderInfo, layer: RoomTriggerAnimationLayer) {
+    fn draw_fx_display(&mut self, info: &RenderGameRunInfo, layer: RoomTriggerAnimationLayer) {
         for fx_display in info.fx_display {
             if fx_display.layer == layer {
                 self.draw_room_anim(
@@ -623,11 +659,11 @@ impl GameScreen {
         }
     }
 
-    fn draw_hud(&mut self, info: &RenderInfo) {
-        let hud_fill_len = (info.hud_height as u32 * self.framebuffer.pixels.width) as usize;
-        let screen_w = self.framebuffer.pixels.width as i32;
+    fn draw_hud(&mut self, info: &RenderGameRunInfo) {
+        let screen_w = self.width();
+        let hud_fill_len = (info.hud_height * screen_w) as usize;
         self.framebuffer.data_mut()[..hud_fill_len].fill(0);
-        if ! info.state.hud_disabled {
+        if ! info.state.run.hud_disabled {
             let energy_x = 2;
             let energy_y = 0;
             let cup_amount = (info.player.health & 0x7f) as i32;
@@ -642,7 +678,7 @@ impl GameScreen {
                 if cup_amount != 0 {
                     let bar_h = ((cup_amount + 1) >> 3).clamp(1, 16);
                     let bar_y = 8 + 16 - bar_h;
-                    let fb_width = self.framebuffer.pixels.width as i32;
+                    let fb_width = self.width();
                     for y in bar_y..24 {
                         let pos = ((energy_y+y) * fb_width + energy_x) as usize;
                         self.fill_screen_len(pos, 32, 0x07);
@@ -690,12 +726,12 @@ impl GameScreen {
         }
     }
 
-    fn draw_room_darkness_black_outside(&mut self, shape: &DarknessShape, x: i32, y: i32, color: u8, info: &RenderInfo) {
-        let shape_x = x - shape.num_rows as i32 / 2 - info.state.room_x;
-        let shape_y = y - shape.num_rows as i32 / 2 - info.state.room_y + info.hud_height;
+    fn draw_room_darkness_black_outside(&mut self, shape: &DarknessShape, x: i32, y: i32, color: u8, info: &RenderGameRunInfo) {
+        let shape_x = x - shape.num_rows as i32 / 2 - info.state.run.room_x;
+        let shape_y = y - shape.num_rows as i32 / 2 - info.state.run.room_y + info.hud_height;
 
-        let screen_w = self.framebuffer.pixels.width as usize;
-        let screen_h = self.framebuffer.pixels.height as usize;
+        let screen_w = self.width() as usize;
+        let screen_h = self.height() as usize;
         if shape_y > info.hud_height {
             self.fill_screen_len(
                 info.hud_height as usize * screen_w,
@@ -723,12 +759,12 @@ impl GameScreen {
         }
     }
 
-    fn draw_darkness(&mut self, info: &RenderInfo) {
+    fn draw_darkness(&mut self, info: &RenderGameRunInfo) {
         if ! info.darkness.enabled { return; }
 
         if info.darkness.radius>>8 == 0 {
-            let screen_w = self.framebuffer.pixels.width as usize;
-            let screen_h = self.framebuffer.pixels.height as usize;
+            let screen_w = self.width() as usize;
+            let screen_h = self.height() as usize;
             self.fill_screen_to(info.hud_height as usize * screen_w, screen_w*screen_h, 0);
             return;
         }
@@ -743,7 +779,7 @@ impl GameScreen {
         }
     }
 
-    pub fn render(&mut self, info: &RenderInfo) {
+    pub fn render_game(&mut self, info: &RenderGameRunInfo) {
         self.framebuffer.data_mut().fill(0);
         self.draw_room_bg(info);
         self.draw_player(info);
@@ -758,5 +794,66 @@ impl GameScreen {
         self.draw_fx_display(info, RoomTriggerAnimationLayer::Darkness);
         self.draw_room_trigger_prompts(info);
         self.draw_hud(info);
+    }
+
+    fn draw_hline(&mut self, x: i32, y: i32, w: i32, color: u8) {
+        let screen_w = self.width();
+        let start = (y * screen_w + x) as usize;
+        self.fill_screen_len(start, w as usize, color);
+    }
+
+    fn draw_menu(&mut self, menu: &GameMenu, cur_option: u8, font: &Font) {
+        if menu.width < 2 || menu.height < 2 { return; }
+        let screen_w = self.width();
+        let screen_h = self.height();
+        let x = (screen_w - menu.width) / 2;
+        let y = menu.top + (screen_h - menu.height - menu.top) / 2;
+        if x < 0 || x + menu.width > screen_w || y < 0 || y + menu.height > screen_h { return; }
+
+        for i in 0..menu.height-2 {
+            let y = y + i + 1;
+            self.draw_hline(x, y, 1, 0xff);
+            self.draw_hline(x+menu.width-1, y, 1, 0xff);
+            let color = if i >= 4 && cur_option as i32 == (i - 4) / 12 { 0x89 } else { 0 };
+            self.draw_hline(x+1, y, menu.width-2, color);
+        }
+        self.draw_hline(x, y, menu.width, 0xff);
+        self.draw_hline(x, y+menu.height-1, menu.width, 0xff);
+
+        let font_w = font.width as i32;
+        let font = GameAssetFont::Fixed(font);
+        for (item_num, item_text) in menu.items.iter().enumerate() {
+            //let color = if cur_option as usize == item_num { 0x
+            let x = (screen_w - item_text.len() as i32 * font_w) / 2;
+            let y = y + 8 + 12*item_num as i32;
+            self.draw_text(&font, x, y, item_text, 0xff);
+        }
+    }
+
+    pub fn render_title(&mut self, info: &RenderInfo) {
+        self.framebuffer.data_mut().fill(0);
+        if let Some(pal_sprite) = info.store.game_info.title_pal_sprite_id.and_then(|id| {
+            info.store.assets.pal_sprites.get(&id)
+        }) {
+            let menu = MENU_TITLE;
+            let x = (self.width() - pal_sprite.width as i32) / 2;
+            let y = (self.height() - pal_sprite.height as i32 - menu.top) / 2;
+            self.draw_image(pal_sprite, 0, x, y, true);
+            self.draw_menu(&menu, info.state.title.item, info.menu_font);
+        }
+    }
+
+    pub fn render_pause(&mut self, info: &RenderInfo) {
+        self.framebuffer.data_mut().fill(0);
+        let menu = MENU_PAUSE;
+        self.draw_menu(&menu, info.state.pause.item, info.menu_font);
+    }
+
+    pub fn render_fade_out(&mut self, _info: &RenderInfo) {
+        self.framebuffer.data_mut().fill(0);
+    }
+
+    pub fn render_fade_in(&mut self, _info: &RenderInfo) {
+        self.framebuffer.data_mut().fill(0);
     }
 }

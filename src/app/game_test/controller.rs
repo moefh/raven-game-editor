@@ -1,3 +1,8 @@
+use crate::data_store::{
+    DataStore,
+    PlayerChar,
+    Sprite,
+};
 pub use crate::platform::gamepad_buttons::{*};
 
 use super::WindowContext;
@@ -9,6 +14,44 @@ pub const INTERACT_BUTTON: u32 = GAMEPAD_SNES_X;
 pub const ALT_BUTTON: u32 = GAMEPAD_LB;
 pub const ALT_CYCLE_SUIT_BUTTON: u32 = GAMEPAD_SNES_X;
 pub const ALT_CYCLE_WEAPON_BUTTON: u32 = GAMEPAD_SNES_A;
+
+#[derive(Clone, Copy, PartialEq)]
+pub enum GameTestGamepadType {
+    Nintendo,
+    Keyboard,
+    Playstation,
+    XBox,
+}
+
+impl GameTestGamepadType {
+    pub fn items() -> impl Iterator<Item=Self> {
+        [
+            Self::Keyboard,
+            Self::Playstation,
+            Self::Nintendo,
+            Self::XBox,
+        ].into_iter()
+    }
+
+    pub fn text(self) -> &'static str {
+        match self {
+            Self::Nintendo => { "nintendo" }
+            Self::Keyboard => { "keyboard" }
+            Self::Playstation => { "playstation" }
+            Self::XBox => { "xbox" }
+        }
+    }
+
+    pub fn get_sprite<'a>(self, player_char: &PlayerChar, store: &'a DataStore) -> Option<&'a Sprite> {
+        let sprite_id = match self {
+            Self::Nintendo => { player_char.msg_nintendo_gamepad_sprite_id }
+            Self::Keyboard => { player_char.msg_keyboard_gamepad_sprite_id }
+            Self::Playstation => { player_char.msg_psx_gamepad_sprite_id }
+            Self::XBox => { player_char.msg_xbox_gamepad_sprite_id }
+        };
+        store.assets.sprites.get(&sprite_id)
+    }
+}
 
 pub struct Controller {
     cur: u32,

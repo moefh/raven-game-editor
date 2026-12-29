@@ -559,10 +559,6 @@ impl MapClipboardData {
     pub fn is_none(&self) -> bool {
         matches!(self, MapClipboardData::Empty)
     }
-
-    pub fn take(&mut self) -> MapClipboardData {
-        std::mem::replace(self, MapClipboardData::Empty)
-    }
 }
 
 pub trait MapTileFixer {

@@ -47,10 +47,6 @@ impl ImageClipboardData {
     pub fn is_some(&self) -> bool {
         matches!(self, ImageClipboardData::Image(_))
     }
-
-    pub fn take(&mut self) -> ImageClipboardData {
-        std::mem::replace(self, ImageClipboardData::Empty)
-    }
 }
 
 #[derive(Copy, Clone, PartialEq, Eq)]

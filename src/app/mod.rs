@@ -31,16 +31,11 @@ use crate::misc::asset_defs::{
     get_asset_type_display_name,
 };
 use crate::misc::IMAGES;
-use crate::image::TextureManager;
 
 use widgets::{
     menu_item,
     menu_item_no_image,
     menu_item_no_image_with_submenu,
-};
-use editors::{
-    ImageClipboardData,
-    MapClipboardData,
 };
 
 pub use editors::{
@@ -49,7 +44,7 @@ pub use editors::{
 };
 pub use context::{
     WindowContext,
-    WindowEguiContext,
+    WindowContextData,
     AppWindowTracker,
 };
 pub use sys_dialogs::{
@@ -77,7 +72,6 @@ pub use asset_io::{*};
 pub use asset_utils::{*};
 pub use crate::platform::{
     KeyboardPressed,
-    GamepadManager,
     SoundPlayer,
 };
 
@@ -120,26 +114,18 @@ pub struct RavenEditorApp {
     project_path: Option<std::path::PathBuf>,
     project_filename: String,
     project_path_changed: bool,
-    logger: StringLogger,
-    sys_dialogs: SysDialogs,
-    dialogs: AppDialogs,
+
     windows: AppWindows,
     editors: EditorStore,
-    image_clipboard: ImageClipboardData,
-    map_clipboard: MapClipboardData,
-    tex_manager: TextureManager,
-    sound_player: SoundPlayer,
-    settings: AppSettings,
     recent_projects: recent_projects::RecentProjects,
     confirmation_dialog_action: Option<ConfirmationDialogAction>,
     text_input_dialog_action: Option<TextInputDialogAction>,
-    keyboard_pressed: Option<KeyboardPressed>,
-    gamepad_manager: GamepadManager,
     game_test: game_test::GameTest,
-    window_tracker: AppWindowTracker,
     asset_tree: widgets::StoreAssetTree,
     asset_io: AssetImportExport,
     user_confirmed_close: bool,
+
+    context: WindowContextData,
 }
 
 impl RavenEditorApp {
@@ -151,41 +137,31 @@ impl RavenEditorApp {
     pub fn new(cc: &eframe::CreationContext<'_>, is_wasm: bool, logger: StringLogger, settings: AppSettings) -> Self {
         let mut app = RavenEditorApp {
             is_wasm,
-            logger,
-            settings,
+            context: WindowContextData::new(&cc.egui_ctx, settings, logger),
             reset_egui_context: false,
             store: DataStore::new(),
             metadata: DataStoreMetadata::new(),
             project_path: None,
             project_filename: String::new(),
             project_path_changed: true,
-            sys_dialogs: sys_dialogs::SysDialogs::new(cc.egui_ctx.clone()),
-            dialogs: dialogs::AppDialogs::new(),
             editors: EditorStore::new(),
             windows: windows::AppWindows::new(),
-            image_clipboard: ImageClipboardData::Empty,
-            map_clipboard: MapClipboardData::Empty,
-            tex_manager: TextureManager::new(),
-            sound_player: SoundPlayer::new(),
             confirmation_dialog_action: None,
             text_input_dialog_action: None,
-            keyboard_pressed: None,
-            gamepad_manager: GamepadManager::new(),
             game_test: game_test::GameTest::new(),
-            window_tracker: AppWindowTracker::new(),
             asset_tree: widgets::StoreAssetTree::new(),
             recent_projects: recent_projects::RecentProjects::new(),
             asset_io: AssetImportExport::new(),
             user_confirmed_close: false,
             wasm_editor_is_dirty: Arc::new(Mutex::new(false)),
         };
-        app.window_tracker.reset(&app.editors.egui_id_to_asset_id, app.windows.get_ids());
+        app.context.window_tracker.reset(&app.editors.egui_id_to_asset_id, app.windows.get_ids());
         if ! is_wasm {
-            app.recent_projects.load(&mut app.logger);
-            app.sys_dialogs.load_paths(&mut app.logger);
+            app.recent_projects.load(&mut app.context.logger);
+            app.context.sys_dialogs.load_paths(&mut app.context.logger);
         }
         app.editors.clear(&app.store);
-        app.logger.log(app.sound_player.init_info());
+        app.context.logger.log(app.context.sound_player.init_info());
         app.setup_egui_context(&cc.egui_ctx);
         app
     }
@@ -203,7 +179,7 @@ impl RavenEditorApp {
     }
 
     pub fn setup_egui_context(&self, ctx: &egui::Context) {
-        if self.settings.start_maximized {
+        if self.context.settings.start_maximized {
             ctx.send_viewport_cmd(egui::ViewportCommand::Maximized(true));
         }
         egui_extras::install_image_loaders(ctx);
@@ -225,8 +201,8 @@ impl RavenEditorApp {
             style.visuals.faint_bg_color = style.visuals.window_fill;
             Self::fix_visuals(&mut style.visuals);
         });
-        ctx.set_zoom_factor(get_setting_zoom(self.settings.zoom));
-        match self.settings.theme.as_str() {
+        ctx.set_zoom_factor(get_setting_zoom(self.context.settings.zoom));
+        match self.context.settings.theme.as_str() {
             "light" => ctx.set_theme(egui::ThemePreference::Light),
             "dark" => ctx.set_theme(egui::ThemePreference::Dark),
             "system" => ctx.set_theme(egui::ThemePreference::System),
@@ -246,11 +222,11 @@ impl RavenEditorApp {
     pub fn export_header(&mut self, ctx: &egui::Context, file: SysDialogOpenFile) -> bool {
         match crate::data_store::write_header_def(&self.store.project_prefix).and_then(|content| file.write_string(content)) {
             Ok(()) => {
-                self.logger.log(format!("Exported header to {}", file.filename()));
+                self.context.logger.log(format!("Exported header to {}", file.filename()));
                 true
             }
             Err(e) => {
-                self.logger.log(format!("ERROR writing header content to {}:\n{}", file.filename(), e));
+                self.context.logger.log(format!("ERROR writing header content to {}:\n{}", file.filename(), e));
                 self.open_message_box(
                     "Error Exportint Header",
                     "Error exporting header.\n\nConsult the log window for details."
@@ -263,12 +239,12 @@ impl RavenEditorApp {
 
     pub fn open(&mut self, ctx: &egui::Context, file: SysDialogOpenFile) {
         if let Some(path) = file.path() && let Some(dir) = path.parent() {
-            self.sys_dialogs.set_path_for_id("project", dir);
+            self.context.sys_dialogs.set_path_for_id("project", dir);
         }
-        self.logger.log(format!("READING FILE {}", file.filename()));
-        match file.read_string().and_then(|content| data_store::deserialize_project(content, &mut self.logger)) {
+        self.context.logger.log(format!("READING FILE {}", file.filename()));
+        match file.read_string().and_then(|content| data_store::deserialize_project(content, &mut self.context.logger)) {
             Ok(proj_file) => {
-                self.logger.log("DONE: project read");
+                self.context.logger.log("DONE: project read");
                 self.load_project(proj_file.store, proj_file.metadata);
                 self.set_project_path(file.path().map(|p| p.to_owned()), file.filename());
                 if let Some(path) = file.path() {
@@ -276,7 +252,7 @@ impl RavenEditorApp {
                 }
             },
             Err(e) => {
-                self.logger.log(format!("ERROR: {}", e));
+                self.context.logger.log(format!("ERROR: {}", e));
                 self.open_message_box(
                     "Error Reading Project",
                     &format!("Error reading project: {}.\n\nConsult the log window for details.", e)
@@ -342,11 +318,11 @@ impl RavenEditorApp {
     }
 
     fn write_project(&mut self, ctx: &egui::Context, file: SysDialogOpenFile) -> bool {
-        self.logger.log("WRITING PROJECT");
+        self.context.logger.log("WRITING PROJECT");
         self.prepare_for_saving();
-        match self.store.serialize_project(&self.metadata, &mut self.logger).and_then(|content| file.write_string(content)) {
+        match self.store.serialize_project(&self.metadata, &mut self.context.logger).and_then(|content| file.write_string(content)) {
             Ok(()) => {
-                self.logger.log(format!("DONE: project saved to {}", file.filename()));
+                self.context.logger.log(format!("DONE: project saved to {}", file.filename()));
                 self.set_project_path(file.path().map(|p| p.to_owned()), file.filename());
                 if let Some(path) = file.path() {
                     self.recent_projects.add(path);
@@ -355,7 +331,7 @@ impl RavenEditorApp {
                 true
             }
             Err(e) => {
-                self.logger.log(format!("ERROR:\n{}", e));
+                self.context.logger.log(format!("ERROR:\n{}", e));
                 self.open_message_box(
                     "Error Writing Project",
                     "Error writing project.\n\nConsult the log window for details."
@@ -367,7 +343,7 @@ impl RavenEditorApp {
     }
 
     pub fn save_as(&mut self, window: &eframe::Frame) {
-        self.sys_dialogs.save_file(
+        self.context.sys_dialogs.save_file(
             Some(window),
             Self::SAVE_PROJECT_SYS_DLG_ID.to_owned(),
             "project",
@@ -394,15 +370,15 @@ impl RavenEditorApp {
     }
 
     fn load_project(&mut self, store: DataStore, metadata: DataStoreMetadata) {
-        self.editors.clear(&store);
-        self.tex_manager.clear();
-        self.windows.clear_project();
-        self.game_test.clear();
         self.store = store;
         self.metadata = metadata;
-        self.tex_manager.set_bits_per_pixel(self.store.vga_bits_per_pixel);
+        self.editors.clear(&self.store);
+        self.windows.clear_project();
+        self.game_test.clear();
         self.editors.create_editors_for_new_store(&self.store);
-        self.window_tracker.reset(&self.editors.egui_id_to_asset_id, self.windows.get_ids());
+        self.context.tex_man.clear();
+        self.context.tex_man.set_bits_per_pixel(self.store.vga_bits_per_pixel);
+        self.context.window_tracker.reset(&self.editors.egui_id_to_asset_id, self.windows.get_ids());
         self.reset_egui_context = true;
     }
 
@@ -438,18 +414,18 @@ impl RavenEditorApp {
     }
 
     fn open_message_box(&mut self, title: &str, text: &str) {
-        self.dialogs.open_message_box(&mut self.window_tracker, title, text);
+        self.context.dialogs.open_message_box(&mut self.context.window_tracker, title, text);
     }
 
     fn open_confirm_exit_dialog(&mut self) {
-        self.dialogs.open_confirm_exit_dialog(&mut self.window_tracker);
+        self.context.dialogs.open_confirm_exit_dialog(&mut self.context.window_tracker);
     }
 
     fn open_confirmation_dialog_for(&mut self, action: ConfirmationDialogAction) {
         match action {
             ConfirmationDialogAction::NewProject => {
-                self.dialogs.open_confirmation_dialog(
-                    &mut self.window_tracker,
+                self.context.dialogs.open_confirmation_dialog(
+                    &mut self.context.window_tracker,
                     "Unsaved Changes",
                     "The current project has been modified.\n\nDiscard changes?",
                     "Yes",
@@ -458,8 +434,8 @@ impl RavenEditorApp {
             }
             ConfirmationDialogAction::DeleteAsset(asset_id) => {
                 if let Some(asset) = self.store.assets.get_asset(asset_id) {
-                    self.dialogs.open_confirmation_dialog(
-                        &mut self.window_tracker,
+                    self.context.dialogs.open_confirmation_dialog(
+                        &mut self.context.window_tracker,
                         "Remove Asset",
                         format!("Remove asset '{}'?", asset.name),
                         "Yes",
@@ -477,8 +453,8 @@ impl RavenEditorApp {
         match action {
             TextInputDialogAction::RenameAssetFolder(asset_type, tree_node_id) => {
                 if let Some(name) = self.asset_tree.get_node_name(asset_type, tree_node_id) {
-                    self.dialogs.open_text_input_dialog(
-                        &mut self.window_tracker,
+                    self.context.dialogs.open_text_input_dialog(
+                        &mut self.context.window_tracker,
                         "Rename Folder",
                         "Name:",
                         name,
@@ -493,8 +469,8 @@ impl RavenEditorApp {
 
             TextInputDialogAction::RenameAsset(asset_type, asset_id) => {
                 if let Some(asset) = self.store.assets.get_asset(asset_id) {
-                    self.dialogs.open_text_input_dialog(
-                        &mut self.window_tracker,
+                    self.context.dialogs.open_text_input_dialog(
+                        &mut self.context.window_tracker,
                         format!("Rename {}", get_asset_type_display_name(asset_type).unwrap_or("Asset")),
                         "Name:",
                         &asset.name,
@@ -511,19 +487,30 @@ impl RavenEditorApp {
     }
 
     fn show_dialogs(&mut self, ui: &mut egui::Ui) {
-        self.dialogs.show_non_response_dialogs(ui, &mut self.window_tracker, &self.sys_dialogs, &mut self.settings);
+        self.context.dialogs.show_non_response_dialogs(
+            ui,
+            &mut self.context.window_tracker,
+            &self.context.sys_dialogs,
+            &mut self.context.settings,
+        );
 
-        self.dialogs.show_gamepad_mapping_dialog(ui, &mut self.window_tracker, &self.sys_dialogs, &mut self.settings, &mut self.gamepad_manager);
+        self.context.dialogs.show_gamepad_mapping_dialog(
+            ui,
+            &mut self.context.window_tracker,
+            &self.context.sys_dialogs,
+            &mut self.context.settings,
+            &mut self.context.gamepad_manager,
+        );
 
         // confirm exit dialog
-        let confirm_exit_dialog_result = self.dialogs.show_confirm_exit_dialog(ui, &mut self.window_tracker, &self.sys_dialogs);
+        let confirm_exit_dialog_result = self.context.dialogs.show_confirm_exit_dialog(ui, &mut self.context.window_tracker, &self.context.sys_dialogs);
         if confirm_exit_dialog_result == DialogResult::Yes {
             self.user_confirmed_close = true;
             ui.send_viewport_cmd(egui::ViewportCommand::Close);
         }
 
         // confirmation dialog
-        let confirmation_dialog_result = self.dialogs.show_confirmation_dialog(ui, &mut self.window_tracker, &self.sys_dialogs);
+        let confirmation_dialog_result = self.context.dialogs.show_confirmation_dialog(ui, &mut self.context.window_tracker, &self.context.sys_dialogs);
         if confirmation_dialog_result != DialogResult::None {
             if let Some(action) = &self.confirmation_dialog_action {
                 match action {
@@ -534,7 +521,7 @@ impl RavenEditorApp {
                     }
                     ConfirmationDialogAction::DeleteAsset(asset_id) => {
                         if confirmation_dialog_result == DialogResult::Yes {
-                            remove_asset(*asset_id, &mut self.store, &mut self.metadata, &mut self.editors, &mut self.window_tracker);
+                            remove_asset(*asset_id, &mut self.store, &mut self.metadata, &mut self.editors, &mut self.context.window_tracker);
                         }
                     }
                 }
@@ -543,20 +530,20 @@ impl RavenEditorApp {
         }
 
         // text input dialog
-        let text_input_dialog_result = self.dialogs.show_text_input_dialog(ui, &mut self.window_tracker, &self.sys_dialogs);
+        let text_input_dialog_result = self.context.dialogs.show_text_input_dialog(ui, &mut self.context.window_tracker, &self.context.sys_dialogs);
         if text_input_dialog_result != DialogResult::None {
             if let Some(action) = &self.text_input_dialog_action {
                 match action {
                     TextInputDialogAction::RenameAssetFolder(asset_type, tree_node_id) => {
                         if text_input_dialog_result == DialogResult::Yes {
-                            let new_name = self.dialogs.get_text_input_dialog_input();
+                            let new_name = self.context.dialogs.get_text_input_dialog_input();
                             self.rename_asset_folder(*asset_type, *tree_node_id, new_name);
                         }
                     }
                     TextInputDialogAction::RenameAsset(_asset_type, asset_id) => {
                         if text_input_dialog_result == DialogResult::Yes &&
                             let Some(asset) = self.store.assets.get_asset_mut(*asset_id) {
-                                asset.name = self.dialogs.get_text_input_dialog_input();
+                                asset.name = self.context.dialogs.get_text_input_dialog_input();
                             }
                     }
                 }
@@ -565,9 +552,9 @@ impl RavenEditorApp {
         }
     }
 
-    fn show_menu_bar(&mut self, ui: &mut egui::Ui, window: &mut eframe::Frame) {
+    fn show_menu_bar(&mut self, ui: &mut egui::Ui, window: &eframe::Frame) {
         egui::Panel::top("main_menu").show(ui, |ui| {
-            self.sys_dialogs.block_ui(ui);
+            self.context.sys_dialogs.block_ui(ui);
 
             let file_save_shortcut = egui::KeyboardShortcut::new(egui::Modifiers::COMMAND, egui::Key::S);
             if ui.input_mut(|i| i.consume_shortcut(&file_save_shortcut)) {
@@ -593,7 +580,7 @@ impl RavenEditorApp {
                     }
                     ui.separator();
                     if ui.add(menu_item(IMAGES.open, " Open...")).clicked() {
-                        self.sys_dialogs.open_file(
+                        self.context.sys_dialogs.open_file(
                             Some(window),
                             Self::OPEN_PROJECT_SYS_DLG_ID.to_owned(),
                             "project",
@@ -655,7 +642,7 @@ impl RavenEditorApp {
                                 None,
                                 &mut self.store,
                                 &mut self.editors,
-                                &mut self.window_tracker,
+                                &mut self.context.window_tracker,
                             ) {
                                 Ok(asset_id) => {
                                     self.editors.activate_editor(ui.ctx(), asset_id);
@@ -677,7 +664,7 @@ impl RavenEditorApp {
                 });
                 ui.menu_button("Tools", |ui| {
                     if ui.add(menu_item(IMAGES.export, " Export header...")).clicked() {
-                        self.sys_dialogs.save_file(
+                        self.context.sys_dialogs.save_file(
                             Some(window),
                             Self::EXPORT_HEADER_SYS_DLG_ID.to_owned(),
                             "project",
@@ -705,16 +692,16 @@ impl RavenEditorApp {
                     }
                     ui.separator();
                     if ui.add(menu_item(IMAGES.pico, " About")).clicked() {
-                        self.dialogs.open_about(&mut self.window_tracker);
+                        self.context.dialogs.open_about(&mut self.context.window_tracker);
                     }
                 });
             });
         });
     }
 
-    fn show_toolbar(&mut self, ui: &mut egui::Ui, window: &mut eframe::Frame) {
+    fn show_toolbar(&mut self, ui: &mut egui::Ui, window: &eframe::Frame) {
         egui::Panel::top("main_toolbar").show(ui, |ui| {
-            self.sys_dialogs.block_ui(ui);
+            self.context.sys_dialogs.block_ui(ui);
 
             ui.horizontal(|ui| {
                 let spacing = ui.spacing().item_spacing;
@@ -728,7 +715,7 @@ impl RavenEditorApp {
                     }
                 }
                 if ui.add(egui::Button::image(IMAGES.open).frame_when_inactive(false)).on_hover_text("Open Project").clicked() {
-                    self.sys_dialogs.open_file(
+                    self.context.sys_dialogs.open_file(
                         Some(window),
                         Self::OPEN_PROJECT_SYS_DLG_ID.to_owned(),
                         "project",
@@ -777,7 +764,7 @@ impl RavenEditorApp {
 
     fn show_footer(&mut self, ui: &mut egui::Ui) {
         egui::Panel::bottom("footer").show(ui, |ui| {
-            self.sys_dialogs.block_ui(ui);
+            self.context.sys_dialogs.block_ui(ui);
             ui.add_space(2.0);
 
             ui.horizontal(|ui| {
@@ -800,7 +787,7 @@ impl RavenEditorApp {
         self.asset_tree.update(&self.store);
         egui::Panel::left("asset_tree").resizable(false).exact_size(Self::ASSET_TREE_PANEL_WIDTH).show(ui, |ui| {
             ui.add_space(2.0);
-            self.sys_dialogs.block_ui(ui);
+            self.context.sys_dialogs.block_ui(ui);
             egui::ScrollArea::both().auto_shrink([false, false]).show(ui, |ui| {
                 for asset_def in ASSET_DEFS {
                     let mut folder_action = AssetTreeAction::None;
@@ -863,7 +850,7 @@ impl RavenEditorApp {
                                     self.asset_tree.get_node_name(asset_def.asset_type, *tree_node_id),
                                     &mut self.store,
                                     &mut self.editors,
-                                    &mut self.window_tracker,
+                                    &mut self.context.window_tracker,
                                 ) {
                                     Ok(asset_id) => {
                                         self.editors.activate_editor(ui.ctx(), asset_id);
@@ -915,7 +902,7 @@ impl RavenEditorApp {
                                     &mut self.store,
                                     &mut self.metadata,
                                     &mut self.editors,
-                                    &mut self.window_tracker,
+                                    &mut self.context.window_tracker,
                                 ) {
                                     Ok(asset_id) => {
                                         self.editors.activate_editor(ui.ctx(), asset_id);
@@ -939,40 +926,29 @@ impl RavenEditorApp {
     fn show_windows(&mut self, ui: &mut egui::Ui, window: &eframe::Frame) -> Vec<AppWindowAction> {
         let frame = egui::Frame::NONE.fill(ui.visuals().panel_fill);
         let window_space = egui::CentralPanel::default().frame(frame).show(ui, |ui| {
-            self.sys_dialogs.block_ui(ui);
+            self.context.sys_dialogs.block_ui(ui);
             // big empty space where project windows will be placed
             ui.available_rect_before_wrap()
         }).inner;
-        let mut win_ctx = WindowContext {
-            window_space,
-            vga_bits_per_pixel: self.store.vga_bits_per_pixel,
-            world_tiles_per_block: self.store.game_info.world_tiles_per_block,
-            egui: WindowEguiContext::new(ui.ctx(), window),
-            tex_man: &mut self.tex_manager,
-            sys_dialogs: &mut self.sys_dialogs,
-            dialogs: &mut self.dialogs,
-            logger: &mut self.logger,
-            settings: &mut self.settings,
-            sound_player: &mut self.sound_player,
-            window_tracker: &mut self.window_tracker,
-            gamepad_manager: &mut self.gamepad_manager,
-            store_metadata: &mut self.metadata,
-            map_clipboard: self.map_clipboard.take(),
-            image_clipboard: self.image_clipboard.take(),
-            keyboard_pressed: self.keyboard_pressed.take(),
-            editor_actions: Vec::new(),
-        };
-
         self.editors.refresh_room_names(&self.store.assets.rooms);
+
+        let mut context = self.context.get_context(
+            ui.ctx(),
+            window,
+            &mut self.metadata,
+            window_space,
+            self.store.vga_bits_per_pixel,
+            self.store.game_info.world_tiles_per_block,
+        );
 
         // if some window was closed, focus the window that's closest to the top (if any)
         if self.editors.iter().any(|e| e.closed_last_frame) || self.windows.some_closed_last_frame {
             // try editor windows
             let open_editor_ids = self.editors.get_open_ids().collect();
-            if win_ctx.bring_topmost_to_top(&open_editor_ids).is_none() {
+            if context.bring_topmost_to_top(&open_editor_ids).is_none() {
                 // try non-editor windows
                 let open_window_ids = self.windows.get_open_ids().collect();
-                win_ctx.bring_topmost_to_top(&open_window_ids);
+                context.bring_topmost_to_top(&open_window_ids);
             }
             for e in self.editors.iter_mut() {
                 e.closed_last_frame = false;
@@ -981,7 +957,7 @@ impl RavenEditorApp {
 
         for tileset in self.store.assets.tilesets.iter_mut() {
             if let Some(editor) = self.editors.tilesets.get_mut(&tileset.asset.id) {
-                editor.show(&mut win_ctx, tileset);
+                editor.show(&mut context, tileset);
             }
         }
         for map in self.store.assets.maps.iter_mut() {
@@ -990,7 +966,7 @@ impl RavenEditorApp {
                     &self.store.assets.tilesets,
                     &self.store.assets.tile_anims
                 );
-                editor.show(&mut win_ctx, map, &self.store.asset_ids, &assets);
+                editor.show(&mut context, map, &self.store.asset_ids, &assets);
             }
         }
         for room in self.store.assets.rooms.iter_mut() {
@@ -1007,7 +983,7 @@ impl RavenEditorApp {
                     room_names: &self.editors.room_names,
                     tables: &self.store.tables,
                 };
-                editor.show(&mut win_ctx, room, &self.store.asset_ids, &assets);
+                editor.show(&mut context, room, &self.store.asset_ids, &assets);
             }
         }
         for world in self.store.assets.worlds.iter_mut() {
@@ -1017,47 +993,47 @@ impl RavenEditorApp {
                     &self.store.assets.maps,
                     &self.store.assets.tilesets,
                 );
-                editor.show(&mut win_ctx, world, &mut assets);
+                editor.show(&mut context, world, &mut assets);
             }
         }
         for sprite in self.store.assets.sprites.iter_mut() {
             if let Some(editor) = self.editors.sprites.get_mut(&sprite.asset.id) {
-                editor.show(&mut win_ctx, sprite);
+                editor.show(&mut context, sprite);
             }
         }
         for pal_sprite in self.store.assets.pal_sprites.iter_mut() {
             if let Some(editor) = self.editors.pal_sprites.get_mut(&pal_sprite.asset.id) {
-                editor.show(&mut win_ctx, pal_sprite);
+                editor.show(&mut context, pal_sprite);
             }
         }
         for anim in self.store.assets.animations.iter_mut() {
             if let Some(editor) = self.editors.animations.get_mut(&anim.asset.id) {
-                editor.show(&mut win_ctx, anim, &self.store.asset_ids, &mut self.store.assets.sprites);
+                editor.show(&mut context, anim, &self.store.asset_ids, &mut self.store.assets.sprites);
             }
         }
         for tanim in self.store.assets.tile_anims.iter_mut() {
             if let Some(editor) = self.editors.tile_anims.get_mut(&tanim.asset.id) {
-                editor.show(&mut win_ctx, tanim, &self.store.asset_ids, &mut self.store.assets.tilesets);
+                editor.show(&mut context, tanim, &self.store.asset_ids, &mut self.store.assets.tilesets);
             }
         }
         for sfx in self.store.assets.sfxs.iter_mut() {
             if let Some(editor) = self.editors.sfxs.get_mut(&sfx.asset.id) {
-                editor.show(&mut win_ctx, sfx);
+                editor.show(&mut context, sfx);
             }
         }
         for mod_data in self.store.assets.mods.iter_mut() {
             if let Some(editor) = self.editors.mods.get_mut(&mod_data.asset.id) {
-                editor.show(&mut win_ctx, mod_data);
+                editor.show(&mut context, mod_data);
             }
         }
         for font in self.store.assets.fonts.iter_mut() {
             if let Some(editor) = self.editors.fonts.get_mut(&font.asset.id) {
-                editor.show(&mut win_ctx, font);
+                editor.show(&mut context, font);
             }
         }
         for pfont in self.store.assets.prop_fonts.iter_mut() {
             if let Some(editor) = self.editors.prop_fonts.get_mut(&pfont.asset.id) {
-                editor.show(&mut win_ctx, pfont);
+                editor.show(&mut context, pfont);
             }
         }
         for pchar in self.store.assets.player_chars.iter_mut() {
@@ -1071,7 +1047,7 @@ impl RavenEditorApp {
                     asset_ids: &self.store.asset_ids,
                     tables: &self.store.tables,
                 };
-                editor.show(&mut win_ctx, pchar, &assets);
+                editor.show(&mut context, pchar, &assets);
             }
         }
         for enemy in self.store.assets.enemies.iter_mut() {
@@ -1080,15 +1056,15 @@ impl RavenEditorApp {
                     animations: &self.store.assets.animations,
                     asset_ids: &self.store.asset_ids,
                 };
-                editor.show(&mut win_ctx, enemy, &assets);
+                editor.show(&mut context, enemy, &assets);
             }
         }
 
-        let window_actions = self.windows.show(&mut win_ctx, &mut self.store, &mut self.game_test);
+        let window_actions = self.windows.show(&mut context, &mut self.store, &mut self.game_test);
 
-        for editor_action in std::mem::take(&mut win_ctx.editor_actions) {
+        for editor_action in std::mem::take(context.editor_actions) {
             editor_action.run(
-                &mut win_ctx,
+                &mut context,
                 &mut self.store,
                 &mut self.editors,
                 &mut self.windows,
@@ -1097,10 +1073,23 @@ impl RavenEditorApp {
             );
         }
 
-        self.map_clipboard = win_ctx.map_clipboard.take();
-        self.image_clipboard = win_ctx.image_clipboard.take();
-
         window_actions
+    }
+
+    fn show_game_test(&mut self, ui: &mut egui::Ui, window: &eframe::Frame) -> Vec<AppWindowAction> {
+        let egui_ctx = ui.ctx().clone();
+        let mut context = self.context.get_context(
+            &egui_ctx,
+            window,
+            &mut self.metadata,
+            egui::Rect::ZERO,
+            self.store.vga_bits_per_pixel,
+            self.store.game_info.world_tiles_per_block,
+        );
+        egui::CentralPanel::default().show(ui, |ui| {
+            self.game_test.show(ui, &mut context, None, &self.store);
+        });
+        Vec::new()
     }
 }
 
@@ -1112,27 +1101,27 @@ impl eframe::App for RavenEditorApp {
         // the info away to be used in the WindowContext.
         for event in &raw_input.events {
             if let Some(key_pressed) = platform::get_event_key(event) {
-                self.keyboard_pressed = Some(key_pressed);
+                self.context.keyboard_pressed = Some(key_pressed);
             }
         }
     }
 
     fn on_exit(&mut self) {
-        self.recent_projects.save(&mut self.logger);
-        self.sys_dialogs.save_paths(&mut self.logger);
+        self.recent_projects.save(&mut self.context.logger);
+        self.context.sys_dialogs.save_paths(&mut self.context.logger);
     }
 
     fn ui(&mut self, ui: &mut egui::Ui, window: &mut eframe::Frame) {
-        if let Some(SysDialogResponse::File(file)) = self.sys_dialogs.get_response_for(Self::SAVE_PROJECT_SYS_DLG_ID) {
+        if let Some(SysDialogResponse::File(file)) = self.context.sys_dialogs.get_response_for(Self::SAVE_PROJECT_SYS_DLG_ID) {
             self.write_project(ui.ctx(), file);
         }
-        if let Some(SysDialogResponse::File(file)) = self.sys_dialogs.get_response_for(Self::OPEN_PROJECT_SYS_DLG_ID) {
+        if let Some(SysDialogResponse::File(file)) = self.context.sys_dialogs.get_response_for(Self::OPEN_PROJECT_SYS_DLG_ID) {
             self.open(ui.ctx(), file);
         }
-        if let Some(SysDialogResponse::File(file)) = self.sys_dialogs.get_response_for(Self::EXPORT_HEADER_SYS_DLG_ID) {
+        if let Some(SysDialogResponse::File(file)) = self.context.sys_dialogs.get_response_for(Self::EXPORT_HEADER_SYS_DLG_ID) {
             self.export_header(ui.ctx(), file);
         }
-        if self.asset_io.check_dialog_response(&mut self.sys_dialogs, &mut self.store, &self.metadata, &mut self.logger) {
+        if self.asset_io.check_dialog_response(&mut self.context.sys_dialogs, &mut self.store, &self.metadata, &mut self.context.logger) {
             self.open_message_box(
                 "Error",
                 "Error importing or exporting asset.\n\nConsult the log window for details."
@@ -1164,14 +1153,19 @@ impl eframe::App for RavenEditorApp {
             self.project_path_changed = false;
         }
 
-        self.editors.update_dirty_flags(&self.store);
         self.show_dialogs(ui);
-        self.show_menu_bar(ui, window);
-        self.show_toolbar(ui, window);
-        self.show_footer(ui);
-        self.show_asset_tree(ui);
 
-        for window_action in self.show_windows(ui, window).into_iter() {
+        let actions = if self.context.show_game_only {
+            self.show_game_test(ui, window)
+        } else {
+            self.editors.update_dirty_flags(&self.store);
+            self.show_menu_bar(ui, window);
+            self.show_toolbar(ui, window);
+            self.show_footer(ui);
+            self.show_asset_tree(ui);
+            self.show_windows(ui, window)
+        };
+        for window_action in actions.into_iter() {
             match window_action {
                 AppWindowAction::None => {
                 }

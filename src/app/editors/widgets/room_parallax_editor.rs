@@ -432,14 +432,14 @@ impl RoomParallaxEditorWidget {
         self.set_undo_target(room);
         self.lift_selection(room);
         if let Some((_, frag)) = self.selection.take_layer_fragment() {
-            wc.map_clipboard = MapClipboardData::MapLayerFragment(frag);
+            *wc.map_clipboard = MapClipboardData::MapLayerFragment(frag);
         }
     }
 
     pub fn copy(&mut self, wc: &mut WindowContext, room: &mut Room) {
         match &self.selection {
             RoomParallaxSelection::LayerFragment(_, frag) => {
-                wc.map_clipboard = MapClipboardData::MapLayerFragment(frag.clone());
+                *wc.map_clipboard = MapClipboardData::MapLayerFragment(frag.clone());
             }
             RoomParallaxSelection::Rect(..) => {
                 if let Some(sel_rect) = self.selection.get_rect() &&
@@ -447,7 +447,7 @@ impl RoomParallaxEditorWidget {
                     let Some(room_rect) = MapRect::from_parallax(sel_rect, &room.parallax) &&
                     self.tool == RoomParallaxTool::Select &&
                     let Some(frag) = MapLayerFragment::copy_room_parallax(&room.parallax, room_rect) {
-                        wc.map_clipboard = MapClipboardData::MapLayerFragment(frag.clone());
+                        *wc.map_clipboard = MapClipboardData::MapLayerFragment(frag.clone());
                     }
             }
             _ => {}

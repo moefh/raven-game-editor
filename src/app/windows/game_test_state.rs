@@ -142,7 +142,7 @@ impl GameTestStateDisplay {
 
     fn show_effects(&mut self, ui: &mut egui::Ui, _wc: &mut WindowContext, store: &mut DataStore, game_test: &mut GameTest) {
         egui::CentralPanel::default().show(ui, |ui| {
-            for &effect_id in &game_test.state.activated_effect_ids {
+            for &effect_id in &game_test.state.run.activated_effect_ids {
                 if let Some(effect_name) = store.tables.effect.names.get(effect_id as usize) {
                     ui.label(format!("{}: {}", effect_id, effect_name));
                 }
@@ -152,7 +152,7 @@ impl GameTestStateDisplay {
 
     fn show_collectables(&mut self, ui: &mut egui::Ui, _wc: &mut WindowContext, store: &mut DataStore, game_test: &mut GameTest) {
         egui::CentralPanel::default().show(ui, |ui| {
-            for &item_id in &game_test.state.acquired_collectable_ids {
+            for &item_id in &game_test.state.run.acquired_collectable_ids {
                 if let Some(item) = store.tables.collectable.items.get(item_id as usize) {
                     ui.label(format!("{}: {}", item_id, item.name));
                 }
@@ -162,7 +162,7 @@ impl GameTestStateDisplay {
 
     fn show_upgrades(&mut self, ui: &mut egui::Ui, _wc: &mut WindowContext, store: &mut DataStore, game_test: &mut GameTest) {
         egui::CentralPanel::default().show(ui, |ui| {
-            for &item_id in &game_test.state.acquired_upgrade_ids {
+            for &item_id in &game_test.state.run.acquired_upgrade_ids {
                 if let Some(item) = store.tables.upgrade.items.get(item_id as usize) {
                     ui.label(format!("{}: {}", item_id, item.name));
                 }

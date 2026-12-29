@@ -518,6 +518,14 @@ impl<'a> ProjectDataWriter<'a> {
         self.write("// ================================================================\n");
         self.write("\n");
 
+        let menu_font_ident = self.ident.get_asset_ident_or_none(
+            DataAssetType::Font,
+            self.store.game_info.menu_font_id,
+        )?;
+        let title_pal_sprite_ident = self.ident.get_asset_ident_or_none(
+            DataAssetType::PalSprite,
+            self.store.game_info.title_pal_sprite_id,
+        )?;
         let title_mod_data_ident = self.ident.get_asset_ident_or_none(
             DataAssetType::ModData,
             self.store.game_info.title_mod_data_id,
@@ -540,6 +548,8 @@ impl<'a> ProjectDataWriter<'a> {
         self.write_game_value("GAME_LOAD_ROOM_EFFECT_ID", self.store.game_info.load_room_effect_id)?;
         self.write_game_value_array("GAME_MOD_EVENT_EFFECT_IDS", &self.store.game_info.mod_event_effect_ids)?;
 
+        self.write_game_value("GAME_START_MENU_FONT_ID", &menu_font_ident)?;
+        self.write_game_value("GAME_START_TITLE_PAL_SPRITE_ID", &title_pal_sprite_ident)?;
         self.write_game_value("GAME_START_TITLE_MOD_DATA_ID", &title_mod_data_ident)?;
         self.write_game_value("GAME_START_PLAYER_CHAR_ID", &player_char_ident)?;
         self.write_game_value("GAME_START_WORLD_ID", &start_world_ident)?;

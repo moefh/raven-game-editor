@@ -12,7 +12,7 @@ use super::{
 use super::consts::{*};
 use super::super::collision::{*};
 use super::super::{
-    GameState,
+    GameRunState,
     GameAction,
     GameAssets,
 };
@@ -82,7 +82,7 @@ impl Hopper {
         _enemy: &mut EnemyInfo,
         _dir: RoomEntityDirection,
         _state: u8,
-        _game_state: &mut GameState,
+        _game_state: &mut GameRunState,
         _game_assets: &GameAssets,
     ) {
     }
@@ -91,7 +91,7 @@ impl Hopper {
         &mut self,
         enemy: &mut EnemyInfo,
         player: &Player,
-        game_state: &mut GameState,
+        game_state: &mut GameRunState,
         game_assets: &GameAssets,
         anim: &SpriteAnimation,
     ) {

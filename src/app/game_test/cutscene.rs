@@ -5,7 +5,7 @@ use crate::data_store::{
 
 use super::{
     GameAssets,
-    GameState,
+    GameRunState,
     GameAction,
     Player,
     PlayerState,
@@ -15,7 +15,7 @@ use super::{
 
 struct ActionData<'a> {
     assets: &'a GameAssets<'a>,
-    state: &'a mut GameState,
+    state: &'a mut GameRunState,
     player: &'a mut Player,
     //enemies: &'a mut Vec<Enemy>,
     darkness: &'a mut DarknessState,
@@ -125,7 +125,7 @@ impl CutsceneState {
     pub fn abort(
         &mut self,
         assets: &GameAssets,
-        state: &mut GameState,
+        state: &mut GameRunState,
         player: &mut Player,
         _enemies: &mut Vec<Enemy>,
         darkness: &mut DarknessState,
@@ -150,7 +150,7 @@ impl CutsceneState {
     pub fn tick_engine(
         &mut self,
         assets: &GameAssets,
-        state: &mut GameState,
+        state: &mut GameRunState,
         player: &mut Player,
         _enemies: &mut Vec<Enemy>,
         darkness: &mut DarknessState,

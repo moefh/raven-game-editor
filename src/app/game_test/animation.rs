@@ -7,8 +7,14 @@ use crate::data_store::{
 };
 
 use super::{
-    EMPTY_ANIMATION_LOOP,
     Direction,
+};
+
+const EMPTY_ANIMATION_LOOP: SpriteAnimationLoop = SpriteAnimationLoop {
+    name_id: String::new(),
+    frame_indices: Vec::new(),
+    dont_loop: false,
+    frame_speed: 64,
 };
 
 pub struct AnimationDrawInfo<'a> {
