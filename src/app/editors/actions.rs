@@ -66,7 +66,7 @@ impl EditorAction {
                 for room in store.assets.rooms.iter() {
                     for room_map in &room.maps {
                         if room_map.map_id == map_id {
-                            game_test.set_room(Some(room.asset.id), store);
+                            game_test.set_room(wc, Some(room.asset.id), store);
                             windows.collection.game_test.open(wc.egui.ctx);
                             return;
                         }
@@ -80,7 +80,7 @@ impl EditorAction {
             }
 
             EditorAction::StartGameRunnerOnRoom { room_id } => {
-                game_test.set_room(Some(room_id), store);
+                game_test.set_room(wc, Some(room_id), store);
                 windows.collection.game_test.open(wc.egui.ctx);
             }
 

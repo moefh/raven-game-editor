@@ -82,7 +82,7 @@ impl GameTestDisplay {
         }
     }
 
-    fn show_room_combo(&mut self, ui: &mut egui::Ui, store: &DataStore, game_test: &mut GameTest) {
+    fn show_room_combo(&mut self, ui: &mut egui::Ui, wc: &mut WindowContext, store: &DataStore, game_test: &mut GameTest) {
         let cur_room_name = if let Some(room) = game_test.room_id.and_then(|room_id| store.assets.rooms.get(&room_id)) {
             &room.asset.name
         } else {
@@ -100,7 +100,7 @@ impl GameTestDisplay {
                 }
             });
         if game_test.room_id != sel_room_id {
-            game_test.set_room(sel_room_id, store);
+            game_test.set_room(wc, sel_room_id, store);
         }
     }
 
@@ -115,13 +115,13 @@ impl GameTestDisplay {
             ui.add_space(2.0);
             ui.horizontal(|ui| {
                 ui.label("Room:");
-                self.show_room_combo(ui, store, game_test);
+                self.show_room_combo(ui, wc, store, game_test);
 
                 if ui.add_enabled(
                     game_test.room_id.is_some(),
                     egui::Button::image(IMAGES.reload)
                 ).on_hover_text("Restart room").clicked() {
-                    game_test.set_room(game_test.room_id, store);
+                    game_test.set_room(wc, game_test.room_id, store);
                 }
 
                 ui.separator();

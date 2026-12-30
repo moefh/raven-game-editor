@@ -11,6 +11,7 @@ mod util;
 mod font;
 mod screen;
 mod menu;
+pub mod state_machine;
 pub mod controller;
 pub mod collision;
 
@@ -58,6 +59,11 @@ use animation::{*};
 use controller::{*};
 use collision::{*};
 use run_state::{*};
+use state_machine::{
+    GameTestState,
+    GameTestStateData,
+    GameTestAfterRenderAction,
+};
 use screen::{
     RenderGameRunInfo,
     RenderInfo,
@@ -159,89 +165,6 @@ impl ModState {
     }
 }
 
-struct TitleStateData {
-    item: u8,
-    init: bool,
-}
-
-struct PauseStateData {
-    item: u8,
-}
-
-struct FadeStateData {
-    frame: u8,
-    next_state: GameTestState,
-}
-
-#[derive(Clone, Copy, Debug)]
-pub enum GameTestState {
-    Title,
-    Run,
-    Pause,
-    FadeOut,
-    FadeIn,
-}
-
-pub struct GameTestStateData {
-    state: GameTestState,
-    next_state: Option<GameTestState>,
-    pub run: GameRunState,
-    title: TitleStateData,
-    pause: PauseStateData,
-    fade: FadeStateData,
-}
-
-impl GameTestStateData {
-    fn new() -> Self {
-        GameTestStateData {
-            state: GameTestState::Title,
-            next_state: None,
-            run: GameRunState::new(),
-            title: TitleStateData { item: 0, init: false },
-            pause: PauseStateData { item: 0 },
-            fade: FadeStateData { frame: 0, next_state: GameTestState::Title },
-        }
-    }
-
-    fn enter_title(&mut self, fade: bool) {
-        if fade {
-            self.enter_fade_in(GameTestState::Title);
-        } else {
-            self.next_state = Some(GameTestState::Title);
-        }
-        self.title.init = false;
-    }
-
-    fn enter_pause(&mut self, fade: bool) {
-        if fade {
-            self.enter_fade_in(GameTestState::Pause);
-        } else {
-            self.next_state = Some(GameTestState::Pause);
-        }
-        self.pause.item = 0;
-    }
-
-    fn enter_run(&mut self, fade: bool) {
-        if fade {
-            self.enter_fade_in(GameTestState::Run);
-        } else {
-            self.next_state = Some(GameTestState::Run);
-        }
-    }
-
-    fn enter_fade_in(&mut self, next_state: GameTestState) {
-        self.next_state = Some(GameTestState::FadeIn);
-        self.fade.next_state = next_state;
-        self.fade.frame = 0;
-    }
-
-    fn enter_fade_out(&mut self, next_state: GameTestState) {
-        self.next_state = Some(GameTestState::FadeOut);
-        self.fade.next_state = next_state;
-        self.fade.frame = 0;
-    }
-}
-
 struct RoomChangeInfo {
     src_door_index: usize,
 }
@@ -277,6 +200,8 @@ impl GameTest {
     pub const SCREEN_SIZE: Vec2 = Vec2 { x: Self::WIDTH as f32, y: Self::HEIGHT as f32 };
     pub const HUD_HEIGHT: i32 = 32;
 
+    const FADE_OUT_FRAMES_PER_SHADE: u8 = 6;
+
     pub fn new() -> Self {
         GameTest {
             room_id: None,
@@ -304,8 +229,13 @@ impl GameTest {
         }
     }
 
-    fn load_asset_ids(&mut self, room_id: DataAssetId, store: &DataStore) -> Result<(), String> {
-        let game_assets = GameAssets::load(
+    fn load_asset_ids(
+        &mut self,
+        wc: &mut WindowContext,
+        room_id: DataAssetId,
+        store: &DataStore,
+    ) -> Result<(), String> {
+        let mut game_assets = GameAssets::load(
             room_id,
             self.player.suit_index,
             self.gamepad_type,
@@ -314,17 +244,17 @@ impl GameTest {
             String::from("error loading player character assets")
         })?;
         self.hud.load_asset_ids(&game_assets);
-        self.load_room(&game_assets);
         self.player.load(&game_assets);
+        self.load_room(wc, &mut game_assets);
         Ok(())
     }
 
-    pub fn set_room(&mut self, room_id: Option<DataAssetId>, store: &DataStore) {
+    pub fn set_room(&mut self, wc: &mut WindowContext, room_id: Option<DataAssetId>, store: &DataStore) {
         self.clear();
         self.room_id = room_id;
         if let Some(room_id) = room_id {
-            self.state.enter_run(true);
-            self.required_assets_message = self.load_asset_ids(room_id, store).err();
+            self.state.enter_run_game(true);
+            self.required_assets_message = self.load_asset_ids(wc, room_id, store).err();
         } else {
             self.state.enter_title(true);
         }
@@ -417,6 +347,13 @@ impl GameTest {
             }
         }
         None
+    }
+
+    fn run_game_actions(&mut self, wc: &mut WindowContext, game_assets: &mut GameAssets) {
+        while ! self.state.run.actions.is_empty() {
+            let action = self.state.run.actions.remove(0);
+            self.run_game_action(wc, &action, game_assets);
+        }
     }
 
     fn run_game_action(
@@ -560,10 +497,15 @@ impl GameTest {
         wc: &mut WindowContext,
         game_assets: &mut GameAssets,
     ) -> Option<RoomChangeInfo> {
-        if self.cutscene.is_enabled() &&
-            self.cutscene.tick_engine(game_assets, &mut self.state.run, &mut self.player, &mut self.enemies, &mut self.darkness) {
-                self.stop_cutscene(false);
-            }
+        if self.cutscene.is_enabled() && self.cutscene.tick_engine(
+            game_assets,
+            &mut self.state.run,
+            &mut self.player,
+            &mut self.enemies,
+            &mut self.darkness,
+        ) {
+            self.stop_cutscene(false);
+        }
         if self.darkness.enabled {
             self.darkness.tick_engine();
         }
@@ -617,15 +559,12 @@ impl GameTest {
         }
         self.state.run.timers.retain(|timer| timer.frames_left > 0);
 
-        while ! self.state.run.actions.is_empty() {
-            let action = self.state.run.actions.remove(0);
-            self.run_game_action(wc, &action, game_assets);
-        }
+        self.run_game_actions(wc, game_assets);
 
         room_change
     }
 
-    fn load_room(&mut self, game_assets: &GameAssets) {
+    fn load_room(&mut self, wc: &mut WindowContext, game_assets: &mut GameAssets) {
         self.room_id = Some(game_assets.room.asset.id);
         self.enemies.clear();
         self.bullets.clear();
@@ -636,6 +575,7 @@ impl GameTest {
         self.state.run.room_x = 0;
         self.state.run.room_y = 0;
         self.state.run.room.load_state_room(game_assets);
+
         if game_assets.store.game_info.load_room_effect_id != u16::MAX {
             self.state.run.activate_effect(
                 game_assets.store.game_info.load_room_effect_id,
@@ -643,7 +583,21 @@ impl GameTest {
                 &mut self.enemies,
                 false,
             );
+            self.run_game_actions(wc, game_assets);
         }
+
+        // allow the cutscene to run for one frame to avoid rendering
+        // the screen before the cutscene can affect any change:
+        if self.cutscene.is_enabled() && self.cutscene.tick_engine(
+            game_assets,
+            &mut self.state.run,
+            &mut self.player,
+            &mut self.enemies,
+            &mut self.darkness,
+        ) {
+            self.stop_cutscene(false);
+        }
+
         self.loaded_this_frame = true;
     }
 
@@ -677,8 +631,146 @@ impl GameTest {
         }
     }
 
+    fn update_game(
+        &mut self,
+        ui: &mut egui::Ui,
+        wc: &mut WindowContext,
+        game_assets: &mut Option<GameAssets>,
+    ) -> Option<()> {
+        let game_assets = game_assets.as_mut()?;
+
+        if ui.input(|i| { i.key_pressed(egui::Key::Escape) }) {
+            self.state.enter_pause();
+        }
+
+        if self.advance_frame_counter(wc) {
+            if self.cutscene.is_enabled() {
+                if self.controller.pressed(INTERACT_BUTTON) {
+                    self.abort_cutscene(game_assets);
+                }
+            } else {
+                self.player.control(&self.controller, self.frame_counter, game_assets, &self.state.run);
+            }
+            if let Some(room_change) = self.tick_engine(wc, game_assets) &&
+                let Some(door) = game_assets.room.triggers.get(room_change.src_door_index) &&
+                let RoomTriggerType::Door { dest_room_id, dest_trigger_id, .. } = door.trigger_type {
+                    self.state.enter_room_transition(state_machine::RoomTransitionData {
+                        loaded: false,
+                        dest_room_id: Some(dest_room_id),
+                        dest_trigger_id,
+                        player_dx: self.player.x - door.x as i32,
+                        player_dy: self.player.y - door.y as i32,
+                    });
+                }
+        }
+
+        None
+    }
+
+    fn update_title(&mut self, ui: &mut egui::Ui, wc: &mut WindowContext, store: &DataStore) {
+        if ! self.state.title.init {
+            self.state.title.init = true;
+            self.state.title.item = 0;
+            if let Some(mod_data_id) = store.game_info.title_mod_data_id {
+                self.wake_up_audio(wc);
+                self.start_mod(mod_data_id, true, 0x100, store);
+            }
+        }
+        if self.window_has_focus && control_menu_arrows(ui, &mut self.state.title.item, MENU_TITLE.items.len()) {
+            match self.state.title.item {
+                0 => { // new game
+                    self.state.enter_load_game(None, true);
+                    self.mod_state.mod_data_id = None;
+                }
+                2 => { // test room
+                    // TODO: test room
+                }
+                _ => {}
+            }
+        }
+    }
+
+    fn update_pause(&mut self, ui: &mut egui::Ui, _wc: &mut WindowContext, _store: &DataStore) {
+        if self.window_has_focus && control_menu_arrows(ui, &mut self.state.pause.item, MENU_PAUSE.items.len()) {
+            match self.state.pause.item {
+                0 => { // continue
+                    self.state.enter_run_game(false);
+                }
+                3 => { // quit to title
+                    self.state.enter_fade_out(GameTestState::Title, None);
+                }
+                _ => {}
+            }
+        }
+    }
+
+    fn update_room_transition(&mut self, _ui: &mut egui::Ui, wc: &mut WindowContext, store: &DataStore) -> Option<()> {
+        if self.state.room_transition.loaded {
+            self.state.enter_run_game(true);
+            return None;
+        }
+
+        let state_machine::RoomTransitionData {
+            dest_room_id,
+            dest_trigger_id,
+            player_dx,
+            player_dy,
+            ..
+        } = self.state.room_transition;
+        let mut game_assets = GameAssets::load(
+            dest_room_id?,
+            self.player.suit_index,
+            self.gamepad_type,
+            store,
+        )?;
+        let dest_trigger = game_assets.room.triggers.iter().find(|tr| tr.trigger_id == dest_trigger_id)?;
+
+        self.load_room(wc, &mut game_assets);
+        self.place_player_at_door_exit(dest_trigger, player_dx, player_dy, game_assets.char_anim);
+        self.state.room_transition.loaded = true;
+        None
+    }
+
+    fn update_load_game(&mut self, _ui: &mut egui::Ui, wc: &mut WindowContext, store: &DataStore) {
+        self.clear();
+        self.room_id = match self.state.load_game.game_slot {
+            None => { store.game_info.start_room_id }
+            Some(_) => { None }
+        };
+        if let Some(room_id) = self.room_id {
+            self.required_assets_message = self.load_asset_ids(wc, room_id, store).err();
+            self.state.enter_run_game(true);
+        } else {
+            self.state.enter_title(true);
+        }
+    }
+
+    fn update_fade_in(&mut self, _ui: &mut egui::Ui, _wc: &mut WindowContext, _store: &DataStore) {
+        self.state.fade.frame += 1;
+        if (self.state.fade.frame + 1) / Self::FADE_OUT_FRAMES_PER_SHADE >= 2 {
+            self.state.next_state = Some(self.state.fade.next_state);
+        }
+    }
+
+    fn update_fade_out(&mut self, _ui: &mut egui::Ui, _wc: &mut WindowContext, _store: &DataStore) {
+        self.state.fade.frame += 1;
+        if (self.state.fade.frame + 1) / Self::FADE_OUT_FRAMES_PER_SHADE >= 3 {
+            self.state.next_state = Some(self.state.fade.next_state);
+        }
+    }
+
+    fn run_after_render_action(&mut self) {
+        match self.state.after_render_action.take() {
+            GameTestAfterRenderAction::None => {}
+            GameTestAfterRenderAction::SaveToScratch { clear } => {
+                self.screen.save_to_scratch();
+                if clear { self.screen.clear(0x00); }
+            }
+        }
+    }
+
     // ================================================
-    // === DISPLAY
+    // === RENDER
     // ================================================
 
     fn follow_action(&mut self, assets: &GameAssets) {
@@ -731,160 +823,76 @@ impl GameTest {
         self.state.run.room.width == room_size.width && self.state.run.room.height == room_size.height
     }
 
-    fn update_state(
-        &mut self,
-        wc: &mut WindowContext,
-        game_assets: &mut GameAssets,
-    ) {
-        if self.cutscene.is_enabled() {
-            if self.controller.pressed(INTERACT_BUTTON) {
-                self.abort_cutscene(game_assets);
-            }
-        } else {
-            self.player.control(&self.controller, self.frame_counter, game_assets, &self.state.run);
-        }
-        if let Some(room_change) = self.tick_engine(wc, game_assets) &&
-            let Some(door) = game_assets.room.triggers.get(room_change.src_door_index) &&
-            let RoomTriggerType::Door { dest_room_id, dest_trigger_id, .. } = door.trigger_type &&
-            let Some(dest_room) = game_assets.store.assets.rooms.get(&dest_room_id) &&
-            let Some(dest_trigger) = dest_room.triggers.iter().find(|tr| tr.trigger_id == dest_trigger_id) {
-                game_assets.room = dest_room;
-                self.load_room(game_assets);
-                let dx = self.player.x - door.x as i32;
-                let dy = self.player.y - door.y as i32;
-                self.place_player_at_door_exit(dest_trigger, dx, dy, game_assets.char_anim);
-            }
-    }
+    fn show_game(&mut self, wc: &mut WindowContext, game_assets: &mut Option<GameAssets>) -> Option<()> {
+        let game_assets = game_assets.as_mut()?;
 
-    fn show_game(&mut self, ui: &mut egui::Ui, wc: &mut WindowContext, store: &DataStore) {
-        let room_id = match self.room_id {
-            None => { return; }
-            Some(room_id) => { room_id }
-        };
-
-        if ui.input(|i| { i.key_pressed(egui::Key::Escape) }) {
-            self.state.enter_pause(true);
-        }
-
-        let mut game_assets = match GameAssets::load(
-            room_id,
-            self.player.suit_index,
-            self.gamepad_type,
-            store,
-        ) {
-            Some(assets) => { assets }
-            None => {
-                let message = self.required_assets_message.as_deref().unwrap_or("Required assets not found");
-                ui.label(message);
-                return;
-            }
-        };
-
-        if ! self.check_room_size(&game_assets) {
-            self.load_room(&game_assets);
-        }
-        if self.advance_frame_counter(wc) {
-            self.update_state(wc, &mut game_assets);
-        }
         if self.loaded_this_frame {
-            // don't draw on the same frame we loaded the room to avoid
-            // showing the screen before the cutscene (if any) can kick in
             self.loaded_this_frame = false;
             self.wake_up_audio(wc);
-        } else {
-            self.player.update_draw_info(&game_assets);
-            for enemy in self.enemies.iter_mut() { enemy.update_draw_info(store); }
-            for bullet in self.bullets.iter_mut() { bullet.update_draw_info(store); }
-            for fx_display in self.fx_display.iter_mut() { fx_display.update_draw_info(store); }
-
-            let room_size = get_room_size(game_assets.room, game_assets.store);
-            self.follow_action(&game_assets);
-            self.clip_scroll(room_size);
-
-            let info = RenderGameRunInfo {
-                room_size,
-                hud_height: Self::HUD_HEIGHT,
-                map_animation_step: self.map_animation_step,
-                assets: &game_assets,
-                state: &self.state,
-                player: &self.player,
-                darkness: &self.darkness,
-                enemies: &self.enemies,
-                bullets: &self.bullets,
-                fx_display: &self.fx_display,
-                hud: &self.hud,
-            };
-            self.screen.render_game(&info);
         }
+
+        self.player.update_draw_info(game_assets);
+        for enemy in self.enemies.iter_mut() { enemy.update_draw_info(game_assets.store); }
+        for bullet in self.bullets.iter_mut() { bullet.update_draw_info(game_assets.store); }
+        for fx_display in self.fx_display.iter_mut() { fx_display.update_draw_info(game_assets.store); }
+
+        let room_size = get_room_size(game_assets.room, game_assets.store);
+        self.follow_action(game_assets);
+        self.clip_scroll(room_size);
+
+        let info = RenderGameRunInfo {
+            room_size,
+            hud_height: Self::HUD_HEIGHT,
+            map_animation_step: self.map_animation_step,
+            assets: game_assets,
+            state: &self.state,
+            player: &self.player,
+            darkness: &self.darkness,
+            enemies: &self.enemies,
+            bullets: &self.bullets,
+            fx_display: &self.fx_display,
+            hud: &self.hud,
+        };
+        self.screen.render_game(&info);
+
+        None
     }
 
-    fn show_title(&mut self, ui: &mut egui::Ui, wc: &mut WindowContext, store: &DataStore) {
-        if ! self.state.title.init {
-            self.state.title.init = true;
-            self.state.title.item = 0;
-            if let Some(mod_data_id) = store.game_info.title_mod_data_id {
-                self.wake_up_audio(wc);
-                self.start_mod(mod_data_id, true, 0x100, store);
-            }
-        }
-        if self.window_has_focus && control_menu_arrows(ui, &mut self.state.title.item, MENU_TITLE.items.len()) {
-            match self.state.title.item {
-                0 => { // new game
-                    self.mod_state.mod_data_id = None;
-                    self.set_room(store.game_info.start_room_id, store);
-                    self.state.title.init = false;
-                }
-                2 => { // test room
-                    // TODO: test room
-                }
-                _ => {}
-            }
-        }
-
+    fn show_title(&mut self, _wc: &mut WindowContext, store: &DataStore) {
         if let Some(info) = RenderInfo::load(&self.state, store) {
             self.screen.render_title(&info);
         } else {
-            self.screen.clear(0xc0);
+            self.screen.clear(0x40);
         }
     }
 
-    fn show_pause(&mut self, ui: &mut egui::Ui, _wc: &mut WindowContext, store: &DataStore) {
-        if self.window_has_focus && control_menu_arrows(ui, &mut self.state.pause.item, MENU_PAUSE.items.len()) {
-            match self.state.pause.item {
-                0 => { // continue
-                    self.state.enter_run(false);
-                }
-                3 => { // quit to title
-                    self.state.enter_fade_out(GameTestState::Title);
-                }
-                _ => {}
-            }
-        }
-
+    fn show_pause(&mut self, _wc: &mut WindowContext, store: &DataStore) {
         if let Some(info) = RenderInfo::load(&self.state, store) {
             self.screen.render_pause(&info);
         } else {
-            self.screen.clear(0xc0);
+            self.screen.clear(0x40);
         }
     }
 
-    fn show_fade_in(&mut self, _ui: &mut egui::Ui, _wc: &mut WindowContext, store: &DataStore) {
-        self.state.next_state = Some(self.state.fade.next_state);
-        if let Some(info) = RenderInfo::load(&self.state, store) {
-            self.screen.render_fade_in(&info);
-        } else {
-            self.screen.clear(0xc0);
-        }
+    fn show_room_transition(&mut self, _wc: &mut WindowContext, _store: &DataStore) {
+        self.screen.clear(0x00);
     }
 
-    fn show_fade_out(&mut self, _ui: &mut egui::Ui, _wc: &mut WindowContext, store: &DataStore) {
-        self.state.next_state = Some(GameTestState::FadeIn);
-        if let Some(info) = RenderInfo::load(&self.state, store) {
-            self.screen.render_fade_out(&info);
-        } else {
-            self.screen.clear(0xc0);
-        }
+    fn show_load_game(&mut self, _wc: &mut WindowContext, _store: &DataStore) {
+        self.screen.clear(0x40);
     }
+
+    fn show_fade_in(&mut self, _wc: &mut WindowContext, _store: &DataStore) {
+        self.screen.render_fade(self.state.fade.frame / Self::FADE_OUT_FRAMES_PER_SHADE);
+    }
+
+    fn show_fade_out(&mut self, _wc: &mut WindowContext, _store: &DataStore) {
+        self.screen.render_fade(2 - self.state.fade.frame / Self::FADE_OUT_FRAMES_PER_SHADE);
+    }
+
+    // ================================================
+    // === SHOW
+    // ================================================
 
     fn tick_music(&mut self, wc: &mut WindowContext, store: &DataStore) {
         if let Some(mod_data) = self.mod_state.mod_data_id.and_then(|id| store.assets.mods.get(&id)) {
@@ -901,21 +909,69 @@ impl GameTest {
         }
     }
 
+    fn load_game_assets<'a>(
+        &mut self,
+        ui: &mut egui::Ui,
+        wc: &mut WindowContext,
+        store: &'a DataStore,
+    ) -> Option<GameAssets<'a>> {
+        let room_id = self.room_id?;
+
+        let mut game_assets = match GameAssets::load(
+            room_id,
+            self.player.suit_index,
+            self.gamepad_type,
+            store,
+        ) {
+            Some(assets) => { assets }
+            None => {
+                let message = self.required_assets_message.as_deref().unwrap_or("Required assets not found");
+                ui.label(message);
+                return None;
+            }
+        };
+
+        if ! self.check_room_size(&game_assets) {
+            self.load_room(wc, &mut game_assets);
+        }
+        Some(game_assets)
+    }
+
     pub fn show(&mut self, ui: &mut egui::Ui, wc: &mut WindowContext, window_id: Option<egui::Id>, store: &DataStore) {
         self.window_has_focus = window_id.is_none_or(|window_id| wc.is_window_on_top(window_id));
         self.controller.update(ui, wc);
         self.tick_music(wc, store);
-        match self.state.state {
-            GameTestState::Title => { self.show_title(ui, wc, store); }
-            GameTestState::Run => { self.show_game(ui, wc, store); }
-            GameTestState::FadeIn => { self.show_fade_in(ui, wc, store); }
-            GameTestState::FadeOut => { self.show_fade_out(ui, wc, store); }
-            GameTestState::Pause => { self.show_pause(ui, wc, store); }
-        }
-        self.draw_screen(ui, wc);
         if let Some(next_state) = self.state.next_state {
-            self.state.state = next_state;
+            self.state.update_state = next_state;
         }
+        let mut game_assets = self.load_game_assets(ui, wc, store);
+        match self.state.update_state {
+            GameTestState::Title => { self.update_title(ui, wc, store); }
+            GameTestState::RunGame => { self.update_game(ui, wc, &mut game_assets); }
+            GameTestState::Pause => { self.update_pause(ui, wc, store); }
+            GameTestState::RoomTransition => { self.update_room_transition(ui, wc, store); }
+            GameTestState::LoadGame => { self.update_load_game(ui, wc, store); }
+            GameTestState::FadeIn => { self.update_fade_in(ui, wc, store); }
+            GameTestState::FadeOut => { self.update_fade_out(ui, wc, store); }
+        }
+        match self.state.render_state.take().unwrap_or(self.state.update_state) {
+            GameTestState::Title => { self.show_title(wc, store); }
+            GameTestState::RunGame => {
+                if game_assets.is_some() {
+                    self.show_game(wc, &mut game_assets);
+                } else {
+                    let mut game_assets = self.load_game_assets(ui, wc, store);
+                    self.show_game(wc, &mut game_assets);
+                }
+            }
+            GameTestState::RoomTransition => { self.show_room_transition(wc, store); }
+            GameTestState::LoadGame => { self.show_load_game(wc, store); }
+            GameTestState::FadeIn => { self.show_fade_in(wc, store); }
+            GameTestState::FadeOut => { self.show_fade_out(wc, store); }
+            GameTestState::Pause => { self.show_pause(wc, store); }
+        }
+        self.run_after_render_action();
+        self.draw_screen(ui, wc);
         ui.input(|i| { if i.key_pressed(egui::Key::Tab) { *wc.show_game_only = ! *wc.show_game_only; } });
         if self.window_has_focus {
             wc.request_game_run_repaint();

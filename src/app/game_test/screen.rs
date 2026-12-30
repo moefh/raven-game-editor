@@ -73,14 +73,14 @@ pub struct RenderGameRunInfo<'a> {
 
 pub struct GameScreen {
     pub framebuffer: DynamicImage,
-    //scratch: Vec<u8>,
+    scratch: Vec<u8>,
 }
 
 impl GameScreen {
     pub fn new(width: u32, height: u32) -> Self {
         GameScreen {
             framebuffer: DynamicImage::new(width, height, 1),
-            //scratch: Vec::with_capacity(width as usize * height as usize),
+            scratch: vec![0x00; width as usize * height as usize],
         }
     }
 
@@ -94,6 +94,33 @@ impl GameScreen {
 
     pub fn clear(&mut self, color: u8) {
         self.framebuffer.data_mut().fill(color);
+    }
+
+    pub fn save_to_scratch(&mut self) {
+        self.scratch.copy_from_slice(self.framebuffer.data());
+    }
+
+    pub fn darken_from_scratch(&mut self, level: u8) {
+        match level {
+            3 => {
+                self.framebuffer.data_mut().copy_from_slice(&self.scratch);
+            }
+            2 => {
+                let screen = self.framebuffer.data_mut();
+                for (i, c) in self.scratch.iter().enumerate() {
+                    screen[i] = (c >> 1) & 0x5b;
+                }
+            }
+            1 => {
+                let screen = self.framebuffer.data_mut();
+                for (i, c) in self.scratch.iter().enumerate() {
+                    screen[i] = (c >> 2) & 0x09;
+                }
+            }
+            _ => {
+                self.clear(0);
+            }
+        }
     }
 
     fn fill_screen_to(&mut self, start: usize, end: usize, color: u8) {
@@ -668,7 +695,7 @@ impl GameScreen {
             let energy_y = 0;
             let cup_amount = (info.player.health & 0x7f) as i32;
             let num_cups = (info.player.health >> 7) as i32;
-            let max_cups = ((info.player.max_health >> 7) - 1) as i32;
+            let max_cups = (info.player.max_health >> 7).saturating_sub(1) as i32;
             let (cup_amount, num_cups) = if cup_amount != 0 || num_cups == 0 { (cup_amount, num_cups) } else {
                 (0x7f, num_cups-1)
             };
@@ -844,16 +871,12 @@ impl GameScreen {
     }
 
     pub fn render_pause(&mut self, info: &RenderInfo) {
-        self.framebuffer.data_mut().fill(0);
+        self.darken_from_scratch(2);
         let menu = MENU_PAUSE;
         self.draw_menu(&menu, info.state.pause.item, info.menu_font);
     }
 
-    pub fn render_fade_out(&mut self, _info: &RenderInfo) {
-        self.framebuffer.data_mut().fill(0);
-    }
-
-    pub fn render_fade_in(&mut self, _info: &RenderInfo) {
-        self.framebuffer.data_mut().fill(0);
+    pub fn render_fade(&mut self, level: u8) {
+        self.darken_from_scratch(level);
     }
 }
