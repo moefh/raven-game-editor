@@ -7,6 +7,7 @@ pub struct Font {
 
 impl Font {
     pub const FIRST_CHAR: u32 = 32;
+    pub const LAST_CHAR: u32 = Self::FIRST_CHAR + Self::NUM_CHARS - 1;
     pub const NUM_CHARS: u32 = 96;
     pub const BG_COLOR: u8 = 0b00_111_000;
     pub const FG_COLOR: u8 = 0b11_111_111;

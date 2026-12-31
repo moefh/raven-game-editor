@@ -34,7 +34,7 @@ impl<'a> GameAssetFont<'a> {
     }
 
     pub fn char_index(ch: u8) -> usize {
-        (ch as u32 - PropFont::FIRST_CHAR).min(PropFont::NUM_CHARS-1) as usize
+        ((ch as u32).clamp(Font::FIRST_CHAR, Font::LAST_CHAR) - Font::FIRST_CHAR) as usize
     }
 
     pub fn height(&self) -> i32 {

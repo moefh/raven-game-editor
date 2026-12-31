@@ -20,7 +20,7 @@ pub const MENU_TITLE: GameMenu = GameMenu {
 
 pub const MENU_PAUSE: GameMenu = GameMenu {
     top: 32,
-    width: 120,
+    width: 110,
     height: 10+4*12,
     items: &[
         "Continue",

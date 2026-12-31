@@ -576,10 +576,15 @@ impl GameScreen {
         for ch in text.bytes() {
             let n = GameAssetFont::char_index(ch) as u32;
             match font {
-                GameAssetFont::Fixed(font) => { self.draw_image_mask(*font, n, x, y, color) }
-                GameAssetFont::Prop(font) => { self.draw_image_mask(*font, n, x, y, color) }
-            };
-            x += font.char_width(ch) + 1;
+                GameAssetFont::Fixed(font) => {
+                    self.draw_image_mask(*font, n, x, y, color);
+                }
+                GameAssetFont::Prop(font) => {
+                    self.draw_image_mask(*font, n, x, y, color);
+                    x += 1;
+                }
+            }
+            x += font.char_width(ch);
         }
         x
     }
@@ -851,8 +856,7 @@ impl GameScreen {
         let font_w = font.width as i32;
         let font = GameAssetFont::Fixed(font);
         for (item_num, item_text) in menu.items.iter().enumerate() {
-            //let color = if cur_option as usize == item_num { 0x
-            let x = (screen_w - item_text.len() as i32 * font_w) / 2;
+            let x = (screen_w - item_text.len() as i32 * font_w) / 2 + 1;
             let y = y + 8 + 12*item_num as i32;
             self.draw_text(&font, x, y, item_text, 0xff);
         }
