@@ -13,6 +13,7 @@ pub struct TitleStateData {
 
 pub struct PauseStateData {
     pub init: bool,
+    pub frames: u8,
     pub menu_item: u8,
 }
 
@@ -101,7 +102,7 @@ impl GameTestStateData {
             after_render_action: GameTestAfterRenderAction::None,
             run: GameRunState::new(),
             title: TitleStateData { menu_item: 0, init: false },
-            pause: PauseStateData { menu_item: 0, init: false },
+            pause: PauseStateData { menu_item: 0, init: false, frames: 0 },
             room_transition: RoomTransitionData::new(),
             load_game: LoadGameData { game_slot: None },
             fade: FadeStateData { frame: 0, next_state: GameTestState::Title },

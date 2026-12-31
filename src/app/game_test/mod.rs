@@ -195,6 +195,7 @@ pub struct GameTest {
     last_game_runner_step: u32,
     required_assets_message: Option<String>,
     window_has_focus: bool,
+    show_game_only_toggle_frames: u32,
 }
 
 impl GameTest {
@@ -231,6 +232,7 @@ impl GameTest {
             map_animation_step: 0,
             last_game_runner_step: 0,
             window_has_focus: false,
+            show_game_only_toggle_frames: 0,
         }
     }
 
@@ -707,13 +709,18 @@ impl GameTest {
     fn update_pause(&mut self, _wc: &mut WindowContext, _store: &DataStore) {
         if ! self.state.pause.init {
             self.state.pause.init = true;
+            self.state.pause.frames = 10;
             if self.mod_state.suspend_on_pause {
                 self.mod_state.player.set_state(self.mod_state.play_loop, true);
             }
         }
 
+        if self.state.pause.frames != 0 {
+            self.state.pause.frames -= 1;
+        }
+
         if self.window_has_focus {
-            if self.controller.pressed(START_BUTTON) {
+            if self.controller.pressed(START_BUTTON) && self.state.pause.frames == 0 {
                 self.state.enter_run_game(GameTestFade::None);
                 self.mod_state.player.set_state(self.mod_state.play_loop, self.mod_state.pause);
             } else if control_menu_arrows(
@@ -1011,7 +1018,12 @@ impl GameTest {
         self.run_after_render_action();
         self.draw_screen(ui, wc);
         if self.window_has_focus {
-            if self.controller.pressed(GAMEPAD_LT) { *wc.show_game_only = ! *wc.show_game_only; }
+            if self.show_game_only_toggle_frames != 0 {
+                self.show_game_only_toggle_frames -= 1;
+            } else if self.controller.pressed(GAMEPAD_LT) {
+                *wc.show_game_only = ! *wc.show_game_only;
+                self.show_game_only_toggle_frames = 10;
+            }
             wc.request_game_run_repaint();
         }
     }
