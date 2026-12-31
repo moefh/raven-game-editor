@@ -774,14 +774,15 @@ impl GameScreen {
             );
         }
         for (y, row) in shape.rows.iter().enumerate().take(shape.num_rows) {
-            if y as i32 + shape_y < 0 || y + shape_y as usize >= screen_h { continue; }
+            if y as i32 + shape_y < 0 || (y as i32 + shape_y) as usize >= screen_h { continue; }
+            let y = (y as i32 + shape_y) as usize;
             let xs = row.xs as i32 + shape_x;
             let xe = row.xe as i32 + shape_x;
             if xs > 0 {
-                self.fill_screen_len((y+shape_y as usize)*screen_w, xs as usize, color);
+                self.fill_screen_len(y*screen_w, xs as usize, color);
             }
             if xe >= 0 && (xe as usize) < screen_w {
-                self.fill_screen_len((y+shape_y as usize)*screen_w + xe as usize, screen_w - xe as usize, color);
+                self.fill_screen_len(y*screen_w + xe as usize, screen_w - xe as usize, color);
             }
         }
     }

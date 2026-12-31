@@ -80,6 +80,7 @@ pub struct GameTestStateData {
     pub render_state: Option<GameTestState>,
     pub next_state: Option<GameTestState>,
     pub after_render_action: GameTestAfterRenderAction,
+    pub room_changed: bool,
 }
 
 impl GameTestStateData {
@@ -88,6 +89,7 @@ impl GameTestStateData {
             update_state: GameTestState::Title,
             render_state: None,
             next_state: None,
+            room_changed: false,
             after_render_action: GameTestAfterRenderAction::None,
             run: GameRunState::new(),
             title: TitleStateData { item: 0, init: false },
