@@ -1,3 +1,5 @@
+use super::controller::{*};
+
 pub struct GameMenu<'a> {
     pub top: i32,
     pub width: i32,
@@ -28,24 +30,24 @@ pub const MENU_PAUSE: GameMenu = GameMenu {
     ],
 };
 
-pub fn control_menu_arrows(ui: &mut egui::Ui, cur_option: &mut u8, num_options: usize) -> bool {
-    ui.input(|i| {
-        if i.key_pressed(egui::Key::ArrowUp) {
-            *cur_option = if *cur_option == 0 {
-                (num_options as u8).saturating_sub(1)
-            } else {
-                *cur_option - 1
-            };
-            false
-        } else if i.key_pressed(egui::Key::ArrowDown) {
-            *cur_option = if (*cur_option + 1) as usize == num_options {
-                0
-            } else {
-                cur_option.saturating_add(1)
-            };
-            false
+pub fn control_menu_arrows(controller: &Controller, cur_option: &mut u8, num_options: usize) -> bool {
+    if controller.pressed(GAMEPAD_UP) {
+        *cur_option = if *cur_option == 0 {
+            (num_options as u8).saturating_sub(1)
         } else {
-            i.key_pressed(egui::Key::Space) || i.key_pressed(egui::Key::C)
-        }
-    })
+            *cur_option - 1
+        };
+        false
+    } else if controller.pressed(GAMEPAD_DOWN) {
+        *cur_option = if (*cur_option + 1) as usize == num_options {
+            0
+        } else {
+            cur_option.saturating_add(1)
+        };
+        false
+    } else {
+        controller.pressed(JUMP_BUTTON) ||
+            controller.pressed(SHOOT_BUTTON) ||
+            controller.pressed(INTERACT_BUTTON)
+    }
 }

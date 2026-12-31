@@ -7,6 +7,7 @@ pub use crate::platform::gamepad_buttons::{*};
 
 use super::WindowContext;
 
+pub const START_BUTTON: u32 = GAMEPAD_START;
 pub const JUMP_BUTTON: u32 = GAMEPAD_SNES_B;
 pub const SHOOT_BUTTON: u32 = GAMEPAD_SNES_A;
 pub const INTERACT_BUTTON: u32 = GAMEPAD_SNES_X;
@@ -82,7 +83,9 @@ impl Controller {
                 if i.key_down(egui::Key::Space) { GAMEPAD_SNES_B } else { 0 } |
                 if i.key_down(egui::Key::Z) { GAMEPAD_SNES_A } else { 0 } |
                 if i.key_down(egui::Key::X) { GAMEPAD_SNES_Y } else { 0 } |
-                if i.key_down(egui::Key::C) { GAMEPAD_SNES_X } else { 0 };
+                if i.key_down(egui::Key::C) { GAMEPAD_SNES_X } else { 0 } |
+                if i.key_down(egui::Key::Escape) { GAMEPAD_START } else { 0 } |
+                if i.key_down(egui::Key::Tab) { GAMEPAD_LT } else { 0 };
         });
     }
 

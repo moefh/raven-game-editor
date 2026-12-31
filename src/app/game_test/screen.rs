@@ -867,14 +867,14 @@ impl GameScreen {
             let x = (self.width() - pal_sprite.width as i32) / 2;
             let y = (self.height() - pal_sprite.height as i32 - menu.top) / 2;
             self.draw_image(pal_sprite, 0, x, y, true);
-            self.draw_menu(&menu, info.state.title.item, info.menu_font);
+            self.draw_menu(&menu, info.state.title.menu_item, info.menu_font);
         }
     }
 
     pub fn render_pause(&mut self, info: &RenderInfo) {
         self.darken_from_scratch(2);
         let menu = MENU_PAUSE;
-        self.draw_menu(&menu, info.state.pause.item, info.menu_font);
+        self.draw_menu(&menu, info.state.pause.menu_item, info.menu_font);
     }
 
     pub fn render_fade(&mut self, level: u8) {

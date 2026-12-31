@@ -7,12 +7,13 @@ use super::{
 };
 
 pub struct TitleStateData {
-    pub item: u8,
+    pub menu_item: u8,
     pub init: bool,
 }
 
 pub struct PauseStateData {
-    pub item: u8,
+    pub init: bool,
+    pub menu_item: u8,
 }
 
 pub struct FadeStateData {
@@ -42,6 +43,13 @@ impl RoomTransitionData {
 
 pub struct LoadGameData {
     pub game_slot: Option<u8>,
+}
+
+#[derive(Clone, Copy, Debug)]
+pub enum GameTestFade {
+    None,
+    FadeIn,
+    FadeOut { from_state: Option<GameTestState> },
 }
 
 #[derive(Clone, Copy, Debug)]
@@ -92,35 +100,37 @@ impl GameTestStateData {
             room_changed: false,
             after_render_action: GameTestAfterRenderAction::None,
             run: GameRunState::new(),
-            title: TitleStateData { item: 0, init: false },
-            pause: PauseStateData { item: 0 },
+            title: TitleStateData { menu_item: 0, init: false },
+            pause: PauseStateData { menu_item: 0, init: false },
             room_transition: RoomTransitionData::new(),
             load_game: LoadGameData { game_slot: None },
             fade: FadeStateData { frame: 0, next_state: GameTestState::Title },
         }
     }
 
-    pub fn enter_title(&mut self, fade: bool) {
-        if fade {
-            self.enter_fade_in(GameTestState::Title);
-        } else {
-            self.next_state = Some(GameTestState::Title);
+    fn set_next_state(&mut self, state: GameTestState, fade: GameTestFade) {
+        match fade {
+            GameTestFade::None => { self.next_state = Some(state); }
+            GameTestFade::FadeIn => { self.enter_fade_in(state); }
+            GameTestFade::FadeOut { from_state } => { self.enter_fade_out(state, from_state); }
         }
+    }
+
+    pub fn enter_title(&mut self, fade: GameTestFade) {
+        self.set_next_state(GameTestState::Title, fade);
         self.title.init = false;
+        self.title.menu_item = 0;
     }
 
     pub fn enter_pause(&mut self) {
         self.next_state = Some(GameTestState::Pause);
         self.after_render_action = GameTestAfterRenderAction::SaveToScratch { clear: false };
-        self.pause.item = 0;
+        self.pause.init = false;
+        self.pause.menu_item = 0;
     }
 
-    pub fn enter_run_game(&mut self, fade_in: bool) {
-        if fade_in {
-            self.enter_fade_in(GameTestState::RunGame);
-        } else {
-            self.next_state = Some(GameTestState::RunGame);
-        }
+    pub fn enter_run_game(&mut self, fade: GameTestFade) {
+        self.set_next_state(GameTestState::RunGame, fade);
     }
 
     pub fn enter_room_transition(&mut self, room_transition: RoomTransitionData) {
@@ -128,12 +138,8 @@ impl GameTestStateData {
         self.room_transition = room_transition;
     }
 
-    pub fn enter_load_game(&mut self, game_slot: Option<u8>, fade_out: bool) {
-        if fade_out {
-            self.enter_fade_out(GameTestState::LoadGame, None);
-        } else {
-            self.next_state = Some(GameTestState::LoadGame);
-        }
+    pub fn enter_load_game(&mut self, game_slot: Option<u8>, fade: GameTestFade) {
+        self.set_next_state(GameTestState::LoadGame, fade);
         self.load_game.game_slot = game_slot;
     }
 
