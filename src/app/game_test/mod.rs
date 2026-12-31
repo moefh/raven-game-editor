@@ -201,6 +201,8 @@ impl GameTest {
     pub const HUD_HEIGHT: i32 = 32;
 
     const FADE_OUT_FRAMES_PER_SHADE: u8 = 6;
+    const SAVEGAME_SLOT_TEST_ROOM: u8 = 0;
+    const TEST_ROOM_NAME: &str = "test/hub";
 
     pub fn new() -> Self {
         GameTest {
@@ -683,7 +685,8 @@ impl GameTest {
                     self.mod_state.mod_data_id = None;
                 }
                 2 => { // test room
-                    // TODO: test room
+                    self.state.enter_load_game(Some(Self::SAVEGAME_SLOT_TEST_ROOM), true);
+                    self.mod_state.mod_data_id = None;
                 }
                 _ => {}
             }
@@ -691,15 +694,19 @@ impl GameTest {
     }
 
     fn update_pause(&mut self, ui: &mut egui::Ui, _wc: &mut WindowContext, _store: &DataStore) {
-        if self.window_has_focus && control_menu_arrows(ui, &mut self.state.pause.item, MENU_PAUSE.items.len()) {
-            match self.state.pause.item {
-                0 => { // continue
-                    self.state.enter_run_game(false);
+        if self.window_has_focus {
+            if ui.input(|i| { i.key_pressed(egui::Key::Escape) }) {
+                self.state.enter_run_game(false);
+            } else if control_menu_arrows(ui, &mut self.state.pause.item, MENU_PAUSE.items.len()) {
+                match self.state.pause.item {
+                    0 => { // continue
+                        self.state.enter_run_game(false);
+                    }
+                    3 => { // quit to title
+                        self.state.enter_fade_out(GameTestState::Title, None);
+                    }
+                    _ => {}
                 }
-                3 => { // quit to title
-                    self.state.enter_fade_out(GameTestState::Title, None);
-                }
-                _ => {}
             }
         }
     }
@@ -734,8 +741,15 @@ impl GameTest {
     fn update_load_game(&mut self, _ui: &mut egui::Ui, wc: &mut WindowContext, store: &DataStore) {
         self.clear();
         self.room_id = match self.state.load_game.game_slot {
-            None => { store.game_info.start_room_id }
-            Some(_) => { None }
+            None => {
+                store.game_info.start_room_id
+            }
+            Some(Self::SAVEGAME_SLOT_TEST_ROOM) => {
+                super::get_room_by_name(store, Self::TEST_ROOM_NAME).map(|room| room.asset.id)
+            }
+            Some(_) => {
+                None
+            }
         };
         if let Some(room_id) = self.room_id {
             self.required_assets_message = self.load_asset_ids(wc, room_id, store).err();
